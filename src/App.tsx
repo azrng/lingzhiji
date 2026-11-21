@@ -13,6 +13,7 @@ import MeditateModal from './components/MeditateModal'
 import CommissionModal from './components/CommissionModal'
 import WarehouseModal from './components/WarehouseModal'
 import CodexModal from './components/CodexModal'
+import AlchemyModal from './components/AlchemyModal'
 import BreakthroughFlash from './components/BreakthroughFlash'
 import DebugPanel from './components/DebugPanel'
 import StartScreen from './screens/StartScreen'
@@ -44,6 +45,7 @@ function GameScreen() {
   const commissionOpen = useUiStore((s) => s.commissionOpen)
   const warehouseOpen = useUiStore((s) => s.warehouseOpen)
   const codexOpen = useUiStore((s) => s.codexOpen)
+  const alchemyOpen = useUiStore((s) => s.alchemyOpen)
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
 
@@ -99,6 +101,7 @@ function GameScreen() {
       {phase !== 'quota' && commissionOpen && <CommissionModal />}
       {phase !== 'quota' && warehouseOpen && <WarehouseModal />}
       {phase !== 'quota' && codexOpen && <CodexModal />}
+      {phase !== 'quota' && alchemyOpen && <AlchemyModal />}
       {phase !== 'quota' && meditateOpen && <MeditateModal />}
       {milestonePending && <MilestoneScreen />}
       {tutorialStep > 0 && phase !== 'quota' && <Tutorial />}

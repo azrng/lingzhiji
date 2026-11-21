@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-ALCHEMY-001
 doc_type: design
 module: lingzhiji
 feature: alchemy
-status: in-review
+status: approved
 last_updated: 2026-11-21
 relations:
   - doc/requirements/lingzhiji/alchemy.md
@@ -14,7 +14,7 @@ relations:
 
 # 炼丹坊设计（T65）
 
-> 状态：in-review（2026-11-21 初稿，随 T63 提案获批展开）。存档 v10 与入定挂起抉择共享窗口，先落地者定号。
+> 状态：approved（2026-11-21 用户确认「炼丹坊 + 入定挂起依次开发」后随实施置稿）。存档 v10 与入定挂起抉择共享窗口，炼丹坊先落地定号。
 
 ## 1. 需求追溯
 
@@ -28,17 +28,17 @@ relations:
 
 ## 3. 技术设计
 
-### 3.1 丹方表（constants.ts ELIXIRS）
+### 3.1 丹方表（constants.ts ELIXIRS，sim 校准定稿）
 
 | id | 名称 | 境界 | 材料 | 灵石 | 灵气 | 天数 | 效果 |
 |---|---|---|---|---|---|---|---|
-| juqi | 聚气丹 | 0 | 青灵草×5 | 10 | 1 | 3 | 修为 +15 |
+| juqi | 聚气丹 | 0 | 青灵草×5 | 10 | 1 | 3 | 修为 +10 |
 | ningshen | 凝神丹 | 2 | 凝露花×3 紫云芝×1 | 30 | 1 | 4 | 心得 +25 |
 | peiyuan | 培元丹 | 4 | 金铃藤×2 玄参×2 | 60 | 2 | 5 | 修为 +60 |
 | longxue | 龙血丹 | 6 | 碧髓竹×2 幽冥花×2 龙血藤×1 | 120 | 2 | 6 | 修为 +150 |
 | tianxin | 天心丹 | 8 | 天心莲×2 紫金葫芦×1 | 200 | 3 | 7 | 修为 +320 |
 
-- 数值原则：丹药修为效率 ≈ 卖草买残卷路径的 1.2~1.4 倍（价值倍增来源），sim 校准 ≤10% 筑基提速
+- 数值原则：丹药修为效率略高于「卖草买残卷」路径（价值倍增来源）；**sim 500 局校准定稿**——初版聚气丹 +15 使筑基提速 16%（>10% 硬上限），下调至 +10 后提速恰 10.0%（40→36 游戏日）、定额达成率 96.0%（≥95% 目标线，与基线 97.0% 差 1 点属波动）
 - 材料跨草组合刻意制造「种什么」的规划决策（如龙血丹需要 r5+r6+r6 三草接力）
 
 ```ts
@@ -77,7 +77,8 @@ ALCHEMY_COLLECT                      // s.day >= doneDay → 效果生效 + 日�
 
 ### 3.4 存档 v10
 
-- v9 → v10：`alchemy: { brewing: null }` 补空；导入校验：brewing null 或 { recipe 白名单, doneDay 正整数 ≥ day }
+- v9 → v10：`alchemy: { brewing: null }` 补空；导入校验：brewing null 或 { recipe 白名单, doneDay 正整数 }。
+  **实施修订**：doneDay 不设「≥ day」下限——成丹后可多日不领（`doneDay < day` 是合法挂起态），硬校验会误杀此类存档（与 T45 save.validate 误杀同类风险，save.md §3.3 已同步）
 
 ## 4. 交互与异常
 

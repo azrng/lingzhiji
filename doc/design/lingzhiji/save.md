@@ -50,6 +50,7 @@ relations:
 - **v6 → v7（2026-11-19 奇遇系统，已落地）**：补 `encounter` 空状态（`{ queued: null, cooldowns: {}, seenOnce: [] }`）——旧档无奇遇历史从零起掷；导入校验覆盖入队/冷却键 id 白名单、传说限次记录只收传说档且无重复（见 encounters.md §3.5）
 - **v7 → v8（2026-11-19 市场事件，已落地）**：补 `market` 空状态（`{ current: null, next: null }`——当月无事件，下个 15 日正常预掷）；清理 `pendingTomorrow.marketMult` 残留（全局行情随旧「坊市行情」事件移除）；导入校验覆盖 current/next 事件 id 白名单（见 market-events.md §3.2）
 - **v8 → v9（2026-11-19 图鉴与变异，已落地）**：草药 6→15——`seeds`/`inventory` 补 9 个新键（默认 0）；补 `codex`（`{ unlocked, harvested, mutants }`，由库存反推初始解锁、计数从零起）；残缺记录（缺旧 6 草键的脏档）保持原样交 validate 拦截不静默重建；导入校验覆盖 codex 全草键与数值域（见 herb-codex.md §3.5）
+- **v9 → v10（2026-11-21 炼丹坊 / 入定挂起抉择，已落地；两功能共享 v10 窗口，炼丹坊先落地定号）**：补 `alchemy = { brewing: null }` 空炉位；导入校验 brewing 为 null 或 `{ 丹方 id 白名单, doneDay 正整数 }`——**doneDay 不设 ≥ day 下限**（成丹后可多日不领，`doneDay < day` 是合法挂起态，硬校验会误杀存档）；入定挂起抉择随后在同一迁移内补 `encounter.pendingChoice`（见 encounter-choices.md §3.5）
 - 后续结构变更继续在 `migrations: ((old) => new)[]` 顺序迁移链追加；迁移只在新版本代码中新增，旧档读入即升格后入库——该链是 M2+ 内容扩展的标准通道
 - 二期境界扩展等按 PRD §5.2 要求保留已有修为、种植、资源与学习记录，不得清空进度
 

@@ -124,7 +124,7 @@ describe('存档 v9（herb-codex.md §3.5）', () => {
     delete (v8.inventory as Record<string, number>).bisui
     v8.inventory.ninglu = 4 // 旧档已有库存 → 迁移后解锁
     const migrated = applyMigrations({ version: 8, savedAt: 1, game: v8 } as SaveData)
-    expect(migrated.version).toBe(9)
+    expect(migrated.version).toBe(10)
     expect(migrated.game.seeds.bisui).toBe(0)
     expect(migrated.game.inventory.bisui).toBe(0)
     expect(migrated.game.inventory.ninglu).toBe(4)
@@ -145,8 +145,8 @@ describe('存档 v9（herb-codex.md §3.5）', () => {
     expect(dirty((g) => { g.codex.jinling.harvested = 3 })).toBeNull()
   })
 
-  it('SAVE_VERSION 升至 9；HERB_BY_ID 白名单含 15 草', () => {
-    expect(SAVE_VERSION).toBe(9)
+  it('SAVE_VERSION 升至 10；HERB_BY_ID 白名单含 15 草', () => {
+    expect(SAVE_VERSION).toBe(10)
     expect(Object.keys(HERB_BY_ID).length).toBe(15)
   })
 })

@@ -11,7 +11,7 @@ relations:
   - doc/design/lingzhiji/save.md
 ---
 
-# 入定挂起抉择设计（T64）
+# 入定挂起抉择设计
 
 > 状态：in-review（2026-11-21 初稿，随 T63 提案获批展开）。存档 v10 与炼丹坊共享窗口，先落地者定号。
 

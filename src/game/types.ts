@@ -1,6 +1,8 @@
 // 灵植记 · 核心类型定义（CON-LINGZHIJI-SAVE-001 落地点，契约草案落地后为唯一事实来源）
 
 export type LibId = 'cet4' | 'cet6'
+// 丹方 id 由 constants.ELIXIRS 白名单定义（炼丹坊，随存档 v10）；此处 type-only 前向引用
+export type ElixirId = import('./constants').ElixirId
 export type CharacterId = 'junior-sister' | 'senior-brother' | 'senior-sister' | 'sweeping-monk' | 'junior-brother' | 'eldest-brother' | 'bookworm' | 'old-herbalist'
 
 export type HerbId =
@@ -170,6 +172,12 @@ export interface CodexEntry {
   mutants: number
 }
 
+// 炼丹坊（DES-LINGZHIJI-ALCHEMY-001，随存档 v10）：全局唯一炉位——null = 空闲；
+// 占用期间记录丹方与成丹日（doneDay = 开炼日 + 丹方天数，领取时比对，不入库存丹药）
+export interface AlchemyState {
+  brewing: { recipe: ElixirId; doneDay: number } | null
+}
+
 export interface Resources {
   stones: number
   contribution: number
@@ -213,6 +221,7 @@ export interface GameState {
   encounter: EncounterState // 奇遇（v7）：预掷入队/冷却/传说限次三类持久状态
   market: MarketState // 市场事件（v8）：当月生效 + 15 日预掷的下月事件
   codex: Record<HerbId, CodexEntry> // 灵植图鉴（v9）：解锁/收获计数/变异计数
+  alchemy: AlchemyState // 炼丹坊（v10）：全局炉位状态
   quizDaily: { done: boolean; session: QuizSession | null }
   learning: Learning
   realDay: RealDayState
@@ -286,3 +295,5 @@ export type GameAction =
   | { type: 'COMMISSION_ACCEPT'; offerId: string } // 灵植堂委托：接取（0 AP，每月最多 1 份）
   | { type: 'COMMISSION_DELIVER' } // 灵植堂委托：交付活跃委托（库存不足零副作用）
   | { type: 'COMMISSION_ABANDON' } // 灵植堂委托：放弃活跃委托（无惩罚，当月资格不退还）
+  | { type: 'ALCHEMY_BREW'; recipe: ElixirId } // 炼丹坊：开炼（0 AP，一次性扣材料/灵石/灵气，占炉位）
+  | { type: 'ALCHEMY_COLLECT' } // 炼丹坊：领取成丹（成丹即服：修为/心得直接生效，炉位释放）

@@ -265,4 +265,48 @@ test.describe('灵植记 · 玩家旅程', () => {
     const after = await readSave(page)
     expect(after.fields[0].status).toBe('empty')
   })
+
+  test('炼丹坊：收获青灵草开炼聚气丹，入定催成后领取修为（DES-LINGZHIJI-ALCHEMY-001）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await finishDailyQuiz(page, 'fullScore')
+    // 种一块青灵草并入定 5 天催熟（与入定用例同路径）
+    await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
+    const plantDialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
+    await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
+    await expect(plantDialog).toBeHidden()
+    await clickButton(page.getByRole('button', { name: '入定', exact: true }))
+    const meditateDialog = page.getByRole('dialog', { name: '入定' })
+    await meditateDialog.locator('input[type="range"]').fill('5')
+    await clickButton(meditateDialog.getByRole('button', { name: '入定 5 天' }))
+    await clickButton(page.getByRole('dialog', { name: '入定 · 已出关' }).getByRole('button', { name: '回到灵田' }))
+    await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
+
+    // 打开炼丹坊：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）可直接开炼
+    await clickButton(page.getByRole('button', { name: '炼丹', exact: true }))
+    const dialog = page.getByRole('dialog', { name: '炼丹坊' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('🔥 炉位空闲 · 可开新炉')).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '开炼' }).first())
+    await expect(dialog.getByText(/炼制中 · 聚气丹/)).toBeVisible()
+
+    // 炉位互斥：炼制中全部开炼按钮禁用
+    await expect(dialog.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
+
+    // 入定 3 天催成（doneDay = 开炼日 + 3），炼丹按钮亮「丹成可领」徽记
+    await clickButton(dialog.getByRole('button', { name: '关闭炼丹坊' }))
+    await clickButton(page.getByRole('button', { name: '入定', exact: true }))
+    const med2 = page.getByRole('dialog', { name: '入定' })
+    await med2.locator('input[type="range"]').fill('3')
+    await clickButton(med2.getByRole('button', { name: '入定 3 天' }))
+    await clickButton(page.getByRole('dialog', { name: '入定 · 已出关' }).getByRole('button', { name: '回到灵田' }))
+    await expect(page.getByRole('button', { name: /丹成可领/ })).toBeVisible()
+
+    // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放
+    await clickButton(page.getByRole('button', { name: /丹成可领/ }))
+    await clickButton(page.getByRole('dialog', { name: '炼丹坊' }).getByRole('button', { name: '领取' }))
+    await expect(page.getByRole('dialog', { name: '炼丹坊' }).getByText('🔥 炉位空闲 · 可开新炉')).toBeVisible()
+    const saved = await readSave(page)
+    // 修为 = 丹药 +10 即服 + 收获修为（≥5 株青灵草 ×1，上品/变异掷点浮动），炉位已释放
+    expect(saved.cultivation).toBeGreaterThanOrEqual(15)
+  })
 })

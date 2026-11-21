@@ -1,13 +1,13 @@
 // 存档（save.md）：localStorage 唯一读写点；版本校验、Base64 导码、损坏恢复。
 // UI 与 store 禁止直用 localStorage。storage 参数默认注入，测试传内存实现。
 import { realDayIndex } from './clock'
-import { DAILY_AP, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
 import { grade } from './srs'
 import type { GameState, HerbId, ReasonCode } from './types'
 
 // 键名与版本号解耦：保持 v1 键名避免玩家丢档，版本演进只走 SAVE_VERSION + migrations
 export const SAVE_KEY = 'lingzhiji.save.v1'
-export const SAVE_VERSION = 9
+export const SAVE_VERSION = 10
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -179,6 +179,13 @@ export function validate(game: unknown): ReasonCode | null {
       const c = v as unknown as Record<string, unknown>
       return isHerbId(k) && typeof c === 'object' && c !== null && isBool(c.unlocked) && nonNegInt(c.harvested) && nonNegInt(c.mutants)
     }) &&
+    // 炼丹炉位（v10，DES-LINGZHIJI-ALCHEMY-001 §3.4）：空或 { 丹方白名单, 成丹日正整数 }。
+    // doneDay 不做 ≥ day 下限校验：成丹后可多日不领（doneDay < day 是合法挂起态），硬校验会误杀存档
+    typeof g.alchemy === 'object' && g.alchemy !== null &&
+    (g.alchemy.brewing === null ||
+      (typeof g.alchemy.brewing === 'object' &&
+        isStr(g.alchemy.brewing.recipe) && g.alchemy.brewing.recipe in ELIXIR_BY_ID &&
+        nonNegInt(g.alchemy.brewing.doneDay) && (g.alchemy.brewing.doneDay as number) >= 1)) &&
     typeof g.quizDaily === 'object' && g.quizDaily !== null && isBool(g.quizDaily.done) &&
     typeof g.learning === 'object' && g.learning !== null &&
     (g.learning.currentLib === 'cet4' || g.learning.currentLib === 'cet6') &&
@@ -461,6 +468,16 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
         ...(inventory ? { inventory } : {}),
         ...(codex ? { codex } : {}),
       },
+    }
+  },
+  // v9 → v10（DES-LINGZHIJI-ALCHEMY-001 §3.4，T65 炼丹坊；与入定挂起抉择共享 v10 窗口，先落地者定号）：
+  // 补空炉位——旧档无炼制中丹方，从空炉开始；脏档保持原样交 validate 拦截
+  (data) => {
+    if (data.version !== 9) return data
+    return {
+      ...data,
+      version: 10,
+      game: { ...data.game, alchemy: { brewing: null } },
     }
   },
 ]

@@ -2,6 +2,7 @@
 // dispatch 克隆状态后交各模块就地修改，永不抛异常，失败返回 reason（architecture.md §5）。
 import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
 import { realDayIndex } from './clock'
+import * as alchemy from './alchemy'
 import * as commissions from './commissions'
 import { convertRate, dayInMonth, monthOf } from './economy'
 import * as economy from './economy'
@@ -44,6 +45,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     encounter: { queued: null, cooldowns: {}, seenOnce: [] }, // 奇遇（v7）：开局无入队/冷却/限次记录
     market: { current: null, next: null }, // 市场事件（v8）：首月无事件，第 1 月 15 日预掷第 2 月事件
     codex: Object.fromEntries(HERBS.map((h) => [h.id, { unlocked: false, harvested: 0, mutants: 0 }])) as GameState['codex'], // 图鉴（v9）：开局全未解锁
+    alchemy: alchemy.defaultAlchemy(), // 炼丹坊（v10）：开局炉位空闲
     quizDaily: { done: false, session: null },
     learning: {
       currentLib: 'cet4',
@@ -511,6 +513,13 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
         break
       case 'COMMISSION_ABANDON':
         err = commissions.abandon(state)
+        break
+      case 'ALCHEMY_BREW':
+        // 炼丹坊（v10）：两动作均 0 AP；月末定额交互中被 phase 门控整体拒绝
+        err = alchemy.brew(state, action.recipe)
+        break
+      case 'ALCHEMY_COLLECT':
+        err = alchemy.collect(state)
         break
     }
   }

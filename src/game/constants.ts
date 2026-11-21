@@ -212,6 +212,32 @@ export const MARKET_EVENTS: MarketEventDef[] = [
 
 export const MARKET_EVENT_BY_ID = Object.fromEntries(MARKET_EVENTS.map((e) => [e.id, e])) as Record<MarketEventId, MarketEventDef>
 
+// ---- 炼丹坊（DES-LINGZHIJI-ALCHEMY-001，随存档 v10）：灵草+灵石+灵气→丹药→修为/心得的第二条转化线。
+// 5 丹方跨境界组合（材料刻意跨草接力，制造「种什么」的规划决策）；炉位全局 1 个、成丹即服不入库存。
+// 数值原则：丹药修为效率略高于「卖草买残卷」（价值倍增来源），sim 校准筑基提速 ≤10% 为硬性验收 ----
+export type ElixirId = 'juqi' | 'ningshen' | 'peiyuan' | 'longxue' | 'tianxin'
+
+export interface ElixirDef {
+  id: ElixirId
+  name: string
+  realm: number // 开炼境界下标
+  herbs: Partial<Record<HerbId, number>> // 材料灵草与株数
+  stones: number // 灵石消耗
+  qi: number // 灵气消耗
+  days: number // 炼制天数（doneDay = 开炼日 + days；入定批量推进 s.day 天然使成丹相对提前）
+  effect: { kind: 'cultivation' | 'insight'; amount: number } // 成丹即服：修为走 gainCultivation 统一口
+}
+
+export const ELIXIRS: ElixirDef[] = [
+  { id: 'juqi', name: '聚气丹', realm: 0, herbs: { qingling: 5 }, stones: 10, qi: 1, days: 3, effect: { kind: 'cultivation', amount: 10 } },
+  { id: 'ningshen', name: '凝神丹', realm: 2, herbs: { ninglu: 3, ziyun: 1 }, stones: 30, qi: 1, days: 4, effect: { kind: 'insight', amount: 25 } },
+  { id: 'peiyuan', name: '培元丹', realm: 4, herbs: { jinling: 2, xuanshen: 2 }, stones: 60, qi: 2, days: 5, effect: { kind: 'cultivation', amount: 60 } },
+  { id: 'longxue', name: '龙血丹', realm: 6, herbs: { bisui: 2, youming: 2, longxue: 1 }, stones: 120, qi: 2, days: 6, effect: { kind: 'cultivation', amount: 150 } },
+  { id: 'tianxin', name: '天心丹', realm: 8, herbs: { tianxin: 2, zijinhu: 1 }, stones: 200, qi: 3, days: 7, effect: { kind: 'cultivation', amount: 320 } },
+]
+
+export const ELIXIR_BY_ID = Object.fromEntries(ELIXIRS.map((e) => [e.id, e])) as Record<ElixirId, ElixirDef>
+
 // 明日预告池（time-decouple.md §3.6）：行情 / 灵潮 / 天象 / 后山四类氛围钩子；
 // 首版纯文案不绑定真实事件触发（预告 ≠ 必然发生），由 drawTomorrowHint 按 rngState 确定性抽取
 export const TOMORROW_HINTS: string[] = [

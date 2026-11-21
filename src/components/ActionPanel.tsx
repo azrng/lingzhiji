@@ -17,11 +17,16 @@ export default function ActionPanel() {
   const setCommissionOpen = useUiStore((s) => s.setCommissionOpen)
   const setWarehouseOpen = useUiStore((s) => s.setWarehouseOpen)
   const setCodexOpen = useUiStore((s) => s.setCodexOpen)
+  const setAlchemyOpen = useUiStore((s) => s.setAlchemyOpen)
   const [gongfaOpen, setGongfaOpen] = useState(false)
   const [failHint, setFailHint] = useState<string | null>(null)
 
   const noGrowing = !g.fields.some((f) => f.status === 'growing')
   const canEmergency = emergencyEligible(g)
+  // 炼丹炉位徽记（DES-LINGZHIJI-ALCHEMY-001 §3.3）：成丹才亮；炼制中在悬浮提示里报剩余天数
+  const brewing = g.alchemy.brewing
+  const alchemyDone = brewing !== null && g.day >= brewing.doneDay
+  const alchemyRemain = brewing ? Math.max(0, brewing.doneDay - g.day) : 0
 
   // 带失败提示的行动：reason 转文案短暂显示在面板底部
   const tryAct = (run: () => { ok: boolean; reason?: string }) => {
@@ -67,6 +72,13 @@ export default function ActionPanel() {
           吐纳 <span className="text-xs opacity-70">1 行动力</span>
         </Btn>
         <Btn className="!min-h-11" variant="secondary" onClick={() => setMarketOpen(true)} title="买卖种子、灵草与残卷，不消耗行动力">坊市</Btn>
+        <Btn className="!min-h-11" variant="secondary" onClick={() => setAlchemyOpen(true)}
+          title={alchemyDone ? '丹成可领，前往炼丹坊领取' : brewing ? `炼制中 · ${alchemyRemain} 天后丹成` : '消耗灵草、灵石与灵气炼丹，成丹即服；不消耗行动力'}>
+          炼丹
+          {alchemyDone && (
+            <span className="ml-2 text-xs bg-gold-pale text-gold-ink border border-gold/50 rounded-full px-2 py-0.5">🔥 丹成可领</span>
+          )}
+        </Btn>
         <Btn className="!min-h-11" variant="secondary" onClick={() => setWarehouseOpen(true)}
           title="查看成品灵草库存与定额储备折算；出售请去坊市">仓库</Btn>
         <Btn className="!min-h-11" variant="secondary" onClick={() => setCodexOpen(true)}

@@ -4,7 +4,7 @@
 import { createInitialState, applyAction } from '../src/game/engine'
 import { syncRealDay } from '../src/game/clock'
 import { convertRate, seedPrice } from '../src/game/economy'
-import { FIELD_CAP, GONGFA_COST, HERBS, QUOTA_TARGET, REDEEM_COST } from '../src/game/constants'
+import { ELIXIRS, FIELD_CAP, GONGFA_COST, HERB_BY_ID, HERBS, QUOTA_TARGET, REDEEM_COST } from '../src/game/constants'
 import { createRng } from '../src/game/rng'
 import type { GameAction, GameState, HerbId } from '../src/game/types'
 
@@ -24,6 +24,7 @@ interface Strategy {
   pReview: number
   pick: 'steady' | 'aggressive' | 'rotate' // 稳健/学习起步只种青灵草；进取选标价最高；轮作青灵草⇄凝露花换茬
   gamesPerSession: number // 每 session 推进 N 个游戏日，session 结束跨 1 次现实日（入定或手动连推）
+  alchemy?: boolean // 炼丹策略（DES-LINGZHIJI-ALCHEMY-001 §5）：可炼则炼（高境界优先），对照同节奏基线
 }
 
 // 前三档为「连推档」（入定玩法近似）：每 30 游戏日（= 1 个游戏月）为 1 个 session，对齐定额周期。
@@ -38,6 +39,9 @@ const STRATEGIES: Strategy[] = [
   { key: 'daily3', label: 'session·每次 3 游戏日', pNew: 0.8, pReview: 0.95, pick: 'steady', gamesPerSession: 3 },
   // 轮作对照（farming-depth.md §3.5）：与 daily1 同节奏，仅播种决策改轮作，验证地力/物候机制的增益幅度
   { key: 'daily1-rotate', label: 'session·每次 1·轮作', pNew: 0.8, pReview: 0.95, pick: 'rotate', gamesPerSession: 1 },
+  // 炼丹对照（DES-LINGZHIJI-ALCHEMY-001 §5，T65）：与 daily1 同节奏，可炼则炼（高境界优先）；
+  // 硬性验收 = 筑基提速 ≤10% 且定额达成率不劣化（对照 daily1）
+  { key: 'daily1-alchemy', label: 'session·每次 1·炼丹', pNew: 0.8, pReview: 0.95, pick: 'steady', gamesPerSession: 1, alchemy: true },
 ]
 
 interface RunResult {
@@ -165,7 +169,7 @@ function simDay(s: GameState, strat: Strategy, rng: ReturnType<typeof createRng>
   while (s.gongfa < 5 && s.resources.insight >= 100 && s.resources.contribution >= GONGFA_COST[s.gongfa]) {
     if (!act({ type: 'GONGFA_UP' }).ok) break
   }
-  // 经营循环：浇灌 > 收获 > 开荒 > 播种（含卖草/应急） > 灌注 > 吐纳
+  // 经营循环：浇灌 > 收获 > （炼丹：先于卖草留料开炉） > 开荒 > 播种（含卖草/应急） > 灌注 > 吐纳
   sellSurplus(s, act)
   let progressed = true
   while (progressed) {
@@ -175,6 +179,18 @@ function simDay(s: GameState, strat: Strategy, rng: ReturnType<typeof createRng>
     }
     for (const f of s.fields.filter((x) => x.status === 'mature')) {
       if (s.ap >= 1 && act({ type: 'HARVEST', fieldId: f.id }).ok) progressed = true
+    }
+    // 炼丹策略（DES-LINGZHIJI-ALCHEMY-001 §5）：先领取成丹（腾出炉位当日可再开），再按境界从高到低
+    // 找第一张可炼丹方开炉；炼后库存折算须仍够定额（理性玩家不拿缴纳储备冒险）。
+    // 放在卖草之前：多余产出先炼丹后出售，否则 sellSurplus 把库存压到定额线，炼丹永远无料可开
+    if (strat.alchemy) {
+      act({ type: 'ALCHEMY_COLLECT' })
+      for (const e of [...ELIXIRS].sort((a, b) => b.realm - a.realm)) {
+        if (s.alchemy.brewing) break
+        const herbsCost = Object.entries(e.herbs).reduce((a, [h, n]) => a + convertRate(HERB_BY_ID[h as HerbId]) * (n ?? 0), 0)
+        if (stockConverted(s) - herbsCost < QUOTA_TARGET + 3) continue // 定额 +3 安全边际：产量波动月不因炼丹欠缴
+        if (act({ type: 'ALCHEMY_BREW', recipe: e.id }).ok) break
+      }
     }
     if (s.ap >= 2 && s.fields.length < FIELD_CAP[s.realm] && !s.fields.some((x) => x.status === 'confiscated')) {
       if (act({ type: 'RECLAIM_LAND' }).ok) progressed = true

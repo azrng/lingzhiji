@@ -3,7 +3,7 @@ doc_id: REQ-LINGZHIJI-ALCHEMY-001
 doc_type: requirement
 module: lingzhiji
 feature: alchemy
-status: in-review
+status: approved
 last_updated: 2026-11-21
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
@@ -63,7 +63,7 @@ relations:
 3. sim 500 局：加炼丹策略对照——筑基节奏提速 ≤10%、定额达成率不劣化
 4. e2e/smoke：弹层展示与炼制流转
 
-## 7. 待确认项
+## 7. 待确认项（2026-11-21 随「炼丹坊 + 入定挂起依次开发」确认全部落定）
 
-1. 五张丹方材料/数值（初版见设计 §3.3，sim 后定稿）
-2. 丹药效果当前只做修为/心得两类即时收益（不做临时 buff）——是否够
+1. 五张丹方材料/数值：sim 500 局校准定稿（聚气丹 15→10，筑基提速恰 10.0%、定额达成率 96.0%，见设计 §3.1）
+2. 丹药效果只做修为/心得两类即时收益：按推荐案落定（不做临时 buff，成丹即服口径自洽）

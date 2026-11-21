@@ -309,4 +309,53 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 修为 = 丹药 +10 即服 + 收获修为（≥5 株青灵草 ×1，上品/变异掷点浮动），炉位已释放
     expect(saved.cultivation).toBeGreaterThanOrEqual(15)
   })
+
+  test('入定挂起抉择：出关弹二选一卡，选择结算、搁下持久（DES-LINGZHIJI-ECHOICE-001）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    // 存档注入挂起机缘（特殊档 buriedCache：入定 4% 概率不可控，直接改档可控验证出关弹卡前置）
+    const stonesBefore = await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.encounter.pendingChoice = 'buriedCache'
+      localStorage.setItem(key, JSON.stringify(data))
+      return data.game.resources.stones
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+
+    // day 相自动弹卡（z-60 模态）：奇遇名 + 伏笔 + A/B 两选项
+    const card = page.getByRole('alertdialog', { name: '机缘待决 · 掘得遗藏' })
+    await expect(card).toBeVisible()
+    await expect(card.getByText('整理田埯时挖到一角残破图卷')).toBeVisible()
+    await expect(card.getByRole('button', { name: /A · 独占遗藏/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /B · 上缴宗门/ })).toBeVisible()
+
+    // 选 A：灵石 +30 即时入账，卡关，挂起清空
+    await clickButton(card.getByRole('button', { name: /A · 独占遗藏/ }))
+    await expect(card).toBeHidden()
+    const chosen = await page.evaluate((key) => {
+      const game = JSON.parse(localStorage.getItem(key)!).game
+      return { stones: game.resources.stones, pending: game.encounter.pendingChoice, logTop: game.log[0].title }
+    }, SAVE_KEY)
+    expect(chosen.stones).toBe(stonesBefore + 30)
+    expect(chosen.pending).toBeNull()
+    expect(chosen.logTop).toBe('机缘了结 · 独占遗藏')
+
+    // 搁下持久：换一个挂起 → 搁下 → 刷新重进仍弹（不腐烂）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.encounter.pendingChoice = 'hermitSeeds'
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const card2 = page.getByRole('alertdialog', { name: '机缘待决 · 神秘修士赠种' })
+    await expect(card2).toBeVisible()
+    await clickButton(card2.getByRole('button', { name: '暂且搁下' }))
+    await expect(card2).toBeHidden()
+    const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.encounter.pendingChoice, SAVE_KEY)
+    expect(kept).toBe('hermitSeeds')
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await expect(page.getByRole('alertdialog', { name: '机缘待决 · 神秘修士赠种' })).toBeVisible()
+  })
 })

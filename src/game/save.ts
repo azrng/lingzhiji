@@ -1,7 +1,7 @@
 // 存档（save.md）：localStorage 唯一读写点；版本校验、Base64 导码、损坏恢复。
 // UI 与 store 禁止直用 localStorage。storage 参数默认注入，测试传内存实现。
 import { realDayIndex } from './clock'
-import { DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
 import { grade } from './srs'
 import type { GameState, HerbId, ReasonCode } from './types'
 
@@ -157,7 +157,8 @@ export function validate(game: unknown): ReasonCode | null {
     g.commissions.offers.every(validOffer) &&
     isBool(g.commissions.acceptedThisMonth) &&
     (g.commissions.active === null || g.commissions.active === undefined || validOffer(g.commissions.active)) &&
-    // 奇遇三类状态（v7，encounters.md §3.5）：入队 id 白名单、冷却键值合法、传说限次记录无重复
+    // 奇遇三类状态（v7，encounters.md §3.5）+ 挂起机缘（v10，encounter-choices.md §3.5）：
+    // 入队 id 白名单、冷却键值合法、传说限次记录无重复；挂起只存 id 且必须是选项表内的特殊/传说档
     typeof g.encounter === 'object' && g.encounter !== null &&
     (g.encounter.queued === null || (isStr(g.encounter.queued) && (ENCOUNTER_IDS as string[]).includes(g.encounter.queued))) &&
     typeof g.encounter.cooldowns === 'object' && g.encounter.cooldowns !== null &&
@@ -165,6 +166,7 @@ export function validate(game: unknown): ReasonCode | null {
     Array.isArray(g.encounter.seenOnce) &&
     g.encounter.seenOnce.every((id) => (LEGENDARY_IDS as string[]).includes(id)) &&
     new Set(g.encounter.seenOnce).size === g.encounter.seenOnce.length &&
+    (g.encounter.pendingChoice === null || (isStr(g.encounter.pendingChoice) && (CHOICE_ENCOUNTER_IDS as string[]).includes(g.encounter.pendingChoice))) &&
     // 市场事件状态（v8，market-events.md §3.2）：current/next 为 null 或事件 id 白名单
     typeof g.market === 'object' && g.market !== null &&
     (g.market.current === null || (isStr(g.market.current) && (MARKET_IDS as string[]).includes(g.market.current))) &&
@@ -415,13 +417,13 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
     }
   },
   // v6 → v7（encounters.md §3.5，T55 奇遇）：补空奇遇状态——无入队、无冷却、传说零记录；
-  // 旧档无奇遇历史，从零开始掷
+  // 旧档无奇遇历史，从零开始掷（pendingChoice 随 v9→v10 迁移补，此处类型上同步补全）
   (data) => {
     if (data.version !== 6) return data
     return {
       ...data,
       version: 7,
-      game: { ...data.game, encounter: { queued: null, cooldowns: {}, seenOnce: [] } },
+      game: { ...data.game, encounter: { queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null } },
     }
   },
   // v7 → v8（market-events.md §3.2，T57 市场事件）：补空市场状态（当月无事件，下个 15 日正常预掷）；
@@ -470,14 +472,20 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
       },
     }
   },
-  // v9 → v10（DES-LINGZHIJI-ALCHEMY-001 §3.4，T65 炼丹坊；与入定挂起抉择共享 v10 窗口，先落地者定号）：
-  // 补空炉位——旧档无炼制中丹方，从空炉开始；脏档保持原样交 validate 拦截
+  // v9 → v10（炼丹坊 DES-LINGZHIJI-ALCHEMY-001 §3.4 + 入定挂起抉择 DES-LINGZHIJI-ECHOICE-001 §3.5，
+  // 两功能共享 v10 窗口）：补空炉位（旧档无炼制中丹方，从空炉开始）与挂起机缘（旧档无 pendingChoice，
+  // 从零起）；脏档保持原样交 validate 拦截
   (data) => {
     if (data.version !== 9) return data
+    const enc = data.game?.encounter
     return {
       ...data,
       version: 10,
-      game: { ...data.game, alchemy: { brewing: null } },
+      game: {
+        ...data.game,
+        alchemy: { brewing: null },
+        ...(enc && typeof enc === 'object' ? { encounter: { ...enc, pendingChoice: null } } : {}),
+      },
     }
   },
 ]

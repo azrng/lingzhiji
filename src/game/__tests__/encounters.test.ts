@@ -201,7 +201,8 @@ describe('存档 v7（encounters.md §3.5）', () => {
     const v6 = { version: 6, savedAt: 1, game: createInitialState(1) } as SaveData
     const migrated = applyMigrations(v6)
     expect(migrated.version).toBe(10)
-    expect(migrated.game.encounter).toEqual({ queued: null, cooldowns: {}, seenOnce: [] })
+    // v10 迁移在同批补 pendingChoice: null（encounter-choices.md §3.5 共享窗口）
+    expect(migrated.game.encounter).toEqual({ queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null })
     expect(validate(migrated.game)).toBeNull()
   })
 

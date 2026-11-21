@@ -14,6 +14,7 @@ import CommissionModal from './components/CommissionModal'
 import WarehouseModal from './components/WarehouseModal'
 import CodexModal from './components/CodexModal'
 import AlchemyModal from './components/AlchemyModal'
+import EncounterChoiceModal from './components/EncounterChoiceModal'
 import BreakthroughFlash from './components/BreakthroughFlash'
 import DebugPanel from './components/DebugPanel'
 import StartScreen from './screens/StartScreen'
@@ -46,6 +47,7 @@ function GameScreen() {
   const warehouseOpen = useUiStore((s) => s.warehouseOpen)
   const codexOpen = useUiStore((s) => s.codexOpen)
   const alchemyOpen = useUiStore((s) => s.alchemyOpen)
+  const choiceDismissedId = useUiStore((s) => s.choiceDismissedId)
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
 
@@ -102,6 +104,8 @@ function GameScreen() {
       {phase !== 'quota' && warehouseOpen && <WarehouseModal />}
       {phase !== 'quota' && codexOpen && <CodexModal />}
       {phase !== 'quota' && alchemyOpen && <AlchemyModal />}
+      {/* 入定挂起抉择卡（v10）：day 相自动弹出、z-60 模态；quota 相不弹（定额优先）；「搁下」按 id 记忆不重复打扰 */}
+      {phase !== 'quota' && game.encounter.pendingChoice !== null && choiceDismissedId !== game.encounter.pendingChoice && <EncounterChoiceModal />}
       {phase !== 'quota' && meditateOpen && <MeditateModal />}
       {milestonePending && <MilestoneScreen />}
       {tutorialStep > 0 && phase !== 'quota' && <Tutorial />}

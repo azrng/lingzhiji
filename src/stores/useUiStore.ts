@@ -29,6 +29,7 @@ interface UiStore {
   tutorialStep: number // 0 不显示；1-3 引导步骤
   toasts: Toast[]
   flash: BreakthroughFlash | null // 突破演出（一次一条，后者覆盖）
+  choiceDismissedId: string | null // 已「暂且搁下」的挂起机缘 id（同 id 不再自动弹卡；换档/刷新自然复位）
   setQuizOpen: (v: boolean) => void
   setMarketOpen: (v: boolean) => void
   setSettingsOpen: (v: boolean) => void
@@ -36,6 +37,7 @@ interface UiStore {
   setWarehouseOpen: (v: boolean) => void
   setCodexOpen: (v: boolean) => void
   setAlchemyOpen: (v: boolean) => void
+  setChoiceDismissedId: (id: string | null) => void
   dismissFlash: () => void
   setMeditateOpen: (v: boolean) => void
   setTutorialStep: (v: number) => void
@@ -57,6 +59,7 @@ export const useUiStore = create<UiStore>((set) => ({
   tutorialStep: 0,
   toasts: [],
   flash: null,
+  choiceDismissedId: null,
   setQuizOpen: (v) => set({ quizOpen: v }),
   setMarketOpen: (v) => set({ marketOpen: v }),
   setSettingsOpen: (v) => set({ settingsOpen: v }),
@@ -64,6 +67,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setWarehouseOpen: (v) => set({ warehouseOpen: v }),
   setCodexOpen: (v) => set({ codexOpen: v }),
   setAlchemyOpen: (v) => set({ alchemyOpen: v }),
+  setChoiceDismissedId: (id) => set({ choiceDismissedId: id }),
   dismissFlash: () => set({ flash: null }),
   setMeditateOpen: (v) => set({ meditateOpen: v }),
   setTutorialStep: (v) => set({ tutorialStep: v }),

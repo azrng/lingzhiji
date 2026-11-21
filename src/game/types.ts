@@ -154,6 +154,7 @@ export interface EncounterState {
   queued: EncounterId | null // 明日待兑现（预掷入队是「预告必兑现」的留痕；含普通档）
   cooldowns: Partial<Record<EncounterId, number>> // 特殊/传说档可再次触发日（兑现时置 day+冷却）
   seenOnce: EncounterId[] // 传说档已触发记录（全存档限一次）
+  pendingChoice: EncounterId | null // 入定中挂起的特殊/传说机缘（v10）：出关后弹二选一卡；只存 id，选项运行时查表
 }
 
 // 市场事件（market-events.md §3.2，随存档 v8）：月初生效、15 日预掷下月的月度行情
@@ -297,3 +298,4 @@ export type GameAction =
   | { type: 'COMMISSION_ABANDON' } // 灵植堂委托：放弃活跃委托（无惩罚，当月资格不退还）
   | { type: 'ALCHEMY_BREW'; recipe: ElixirId } // 炼丹坊：开炼（0 AP，一次性扣材料/灵石/灵气，占炉位）
   | { type: 'ALCHEMY_COLLECT' } // 炼丹坊：领取成丹（成丹即服：修为/心得直接生效，炉位释放）
+  | { type: 'ENCOUNTER_CHOOSE'; option: 0 | 1 } // 入定挂起抉择：结算挂起机缘的选中选项（冷却/限次在选择时置位）

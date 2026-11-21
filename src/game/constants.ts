@@ -177,6 +177,47 @@ export const ENCOUNTERS: EncounterDef[] = [
 
 export const ENCOUNTER_BY_ID = Object.fromEntries(ENCOUNTERS.map((e) => [e.id, e])) as Record<EncounterId, EncounterDef>
 
+// ---- 入定挂起抉择（DES-LINGZHIJI-ECHOICE-001，随存档 v10）：特殊/传说档在入定中挂起，
+// 出关后弹二选一卡。每 id 一对固定选项（A 资源 / B 另类资源，无标准答案），effect 复用
+// EventEffect 联合走共用解释器（applyEffect 零改动）；存档只存 id，选项运行时查表。
+// 挂起上限 1：已挂起时后续特殊档照常自动结算（第二个不挂，REQ §4 既定口径） ----
+export interface EncounterChoiceOption {
+  label: string // 选项标题（按钮）
+  text: string // 收益描述（正文）
+  effect: EventEffect
+}
+
+export type ChoiceEncounterId = 'hermitSeeds' | 'fieldMutation' | 'youngBeast' | 'buriedCache' | 'masterCave' | 'ancientSpring'
+
+export const ENCOUNTER_CHOICES: Record<ChoiceEncounterId, [EncounterChoiceOption, EncounterChoiceOption]> = {
+  hermitSeeds: [
+    { label: '收下赠种', text: '当前境界可种最高档种子 ×2', effect: { kind: 'seed', herb: 'topRealm', amount: 2 } },
+    { label: '改要盘缠', text: '灵石 +25', effect: { kind: 'resource', resource: 'stones', amount: 25 } },
+  ],
+  fieldMutation: [
+    { label: '引异变入田', text: '随机生长中田下茬保底变异（需有生长中田）', effect: { kind: 'mutation', randomField: true } },
+    { label: '稳住灵田', text: '随机生长中田当茬产量 +2', effect: { kind: 'yield', delta: 2, randomField: true } },
+  ],
+  youngBeast: [
+    { label: '救治幼兽', text: '修为 +5、心得 +5', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 5 }, { kind: 'resource', resource: 'insight', amount: 5 }] } },
+    { label: '索取谢礼', text: '灵石 +18', effect: { kind: 'resource', resource: 'stones', amount: 18 } },
+  ],
+  buriedCache: [
+    { label: '独占遗藏', text: '灵石 +30', effect: { kind: 'resource', resource: 'stones', amount: 30 } },
+    { label: '上缴宗门', text: '贡献 +12', effect: { kind: 'resource', resource: 'contribution', amount: 12 } },
+  ],
+  masterCave: [
+    { label: '参悟遗刻', text: '修为 +25', effect: { kind: 'cultivation', amount: 25 } },
+    { label: '搬空宝藏', text: '心得 +22、灵石 +15', effect: { kind: 'bundle', effects: [{ kind: 'resource', resource: 'insight', amount: 22 }, { kind: 'resource', resource: 'stones', amount: 15 }] } },
+  ],
+  ancientSpring: [
+    { label: '引泉入田', text: '全部生长中田生长 +3 天', effect: { kind: 'growth', delta: 3 } },
+    { label: '汲泉修炼', text: '修为 +18', effect: { kind: 'cultivation', amount: 18 } },
+  ],
+}
+
+export const CHOICE_ENCOUNTER_IDS = Object.keys(ENCOUNTER_CHOICES) as ChoiceEncounterId[]
+
 // 稀有变异（herb-codex.md §3.2，T56）：收获时逐株独立判定概率；灵田异变奇遇保底至少 1 株
 export const MUTATION_RATE = 0.03
 // 吐纳灵光一闪（T61 趣味走查 P1-c）：额外 +1 修为的概率

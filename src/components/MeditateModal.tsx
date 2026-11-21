@@ -148,6 +148,12 @@ function ResultPanel({ r, onClose }: { r: MeditateRunInfo; onClose: () => void }
         {r.qiGain > 0 && <span className="text-success-500"> 闭关纳灵：灵气 +{r.qiGain}。</span>}
         {r.stoppedAtMonthEnd && <span className="text-warning-500"> 已至月末，出关后需完成定额结算。</span>}
       </p>
+      {/* 入定挂起抉择（v10）：出关即有一桩机缘等抉择，回到灵田后自动弹出 */}
+      {r.pendingChoice && (
+        <div className="rounded-xl border border-gold/50 bg-gold-pale/40 px-4 py-3 text-sm text-gold-ink">
+          🌟 机缘待决：出关后有一桩奇遇等你抉择。
+        </div>
+      )}
       <div className="rounded-xl border border-gray-200 bg-gray-100 max-h-56 overflow-y-auto">
         {r.perDay.map((d) => (
           <div key={d.dayOffset} className="px-4 py-2 border-b border-gray-200 last:border-b-0 text-sm flex flex-col gap-1">

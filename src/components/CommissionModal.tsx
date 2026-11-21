@@ -5,7 +5,7 @@ import { rewardText, snapshot } from '../game/commissions'
 import type { CommissionReward } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { Btn, Modal, Sprite } from './ui'
+import { Btn, HerbSprite, Modal } from './ui'
 
 // 灵植堂委托弹层（cultivation-commissions.md §3.4/§4）：真实引擎数据（存档 v6），
 // 快照由 GameState 派生，动作走 engine dispatch。定额储备 = 仓库折算合计（同 QuotaModal 口径），交付扣库存会降低它。
@@ -21,7 +21,6 @@ export default function CommissionModal() {
   const active = snap.active
   const activeShort = active ? Math.max(0, active.count - (snap.inventory[active.herb] ?? 0)) : 0
   const activeAfter = active ? ownedTotal - convertRate(HERB_BY_ID[active.herb]) * active.count : ownedTotal
-  const herbIndex = (id: string) => HERBS.findIndex((h) => h.id === id)
 
   const deliver = () => {
     // 成功后以接取时的活跃委托展示奖励一次；库存不足被按钮禁用兜底（引擎侧同样校验）
@@ -52,7 +51,7 @@ export default function CommissionModal() {
         {active ? (
           <>
             <div className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
-              <Sprite sheet="spirit-herbs-sheet.webp" cols={3} rows={2} col={herbIndex(active.herb) % 3} row={Math.floor(herbIndex(active.herb) / 3)} size={30} />
+              <HerbSprite herb={HERB_BY_ID[active.herb]} size={30} />
               <div className="flex-1 text-sm">
                 <b>{HERB_BY_ID[active.herb].name} ×{active.count}</b>
                 <div className="text-xs text-gray-500">奖励：{rewardText(active.reward)}</div>
@@ -86,10 +85,9 @@ export default function CommissionModal() {
           <p className="text-sm text-gray-500 text-center py-4">本月暂无可接委托 · 下月初刷新</p>
         ) : (
           snap.offers.map((offer) => {
-            const idx = herbIndex(offer.herb)
             return (
               <div key={offer.id} className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
-                <Sprite sheet="spirit-herbs-sheet.webp" cols={3} rows={2} col={idx % 3} row={Math.floor(idx / 3)} size={30} />
+                <HerbSprite herb={HERB_BY_ID[offer.herb]} size={30} />
                 <div className="flex-1 text-sm">
                   <b>{HERB_BY_ID[offer.herb].name} ×{offer.count}</b>
                   <div className="text-xs text-gray-500">

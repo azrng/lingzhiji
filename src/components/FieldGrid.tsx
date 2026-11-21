@@ -6,7 +6,7 @@ import { monthOf } from '../game/economy'
 import { effDays, seasonAdj, shadeAdj } from '../game/farming'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
-import { Btn, HerbSprite, Modal, Sprite } from './ui'
+import { Btn, EXTRA_HERB_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
 
 // M3 氛围层萤火（roadmap-assets.md #3）：固定相位数据（百分比定位 + 秒级延时），静态常量避免重渲染跳动
 const FIREFLIES = [
@@ -98,13 +98,20 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         className={`absolute bottom-2 left-1/2 -translate-x-1/2${swayDelay === undefined ? '' : ' fx-sway'}`}
         style={swayDelay === undefined ? undefined : { animationDelay: `${swayDelay}s` }}
       >
-        {/* 生长图集 4×6 仅前 6 草有行位（T40）；T56 扩容新草按阶段放大的 emoji 兜底，素材登记 roadmap-assets.md */}
-        {herbIdx < 6 && f.herb ? (
+        {/* 生长图集：前 6 草走 4×6 旧图（T40）；第 7–15 草走 4×9 补充图（T65，EXTRA_HERB_ASSETS_READY 点亮）；
+            未点亮时按阶段放大的 emoji 兜底（T56 扩容先例，素材登记 roadmap-assets.md） */}
+        {f.herb && herbIdx < 6 ? (
           <Sprite sheet="spirit-herbs-growth-sheet.webp" cols={4} rows={6} col={stage} row={herbIdx} size={104} />
+        ) : f.herb && herbIdx >= 6 && EXTRA_HERB_ASSETS_READY ? (
+          <Sprite sheet="spirit-herbs-growth-extra-sheet.png" cols={4} rows={9} col={stage} row={herbIdx - 6} size={104} />
         ) : (
           <span className="leading-none select-none" style={{ fontSize: 26 + stage * 20 }} aria-hidden>{herb?.emoji ?? '🌿'}</span>
         )}
       </span>
+      {/* 变异光效（roadmap-assets.md #17，T65）：灵田异变保底田块的金紫柔光环预告，开关随补充素材一起点亮 */}
+      {f.mutationGuaranteed && EXTRA_HERB_ASSETS_READY && (
+        <img src={assetUrl('fx-mutation-shimmer.png')} alt="" aria-hidden className="fx-mutation-shimmer absolute bottom-0 left-1/2 -translate-x-1/2 w-40 max-w-none" />
+      )}
     </span>
   )
 

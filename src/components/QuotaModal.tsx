@@ -3,7 +3,7 @@ import { convertRate, monthOf } from '../game/economy'
 import { QUOTA_TARGET, HERBS } from '../game/constants'
 import { quotaConverted } from '../game/engine'
 import { useGameStore } from '../stores/useGameStore'
-import { Btn, Sprite, useModalFocus } from './ui'
+import { Btn, HerbSprite, useModalFocus } from './ui'
 
 // 月末定额弹窗（economy.md §3.3）：按折算值选择整数株，足额才能缴纳；放弃按规则处罚。
 // 由 GameScreen 在 game.phase === 'quota' 时渲染，不允许关闭（必须结算后推进）
@@ -55,9 +55,9 @@ export default function QuotaModal() {
           </div>
 
           <div className="flex flex-col gap-2">
-            {HERBS.map((h, i) => g.inventory[h.id] > 0 && (
+            {HERBS.map((h) => g.inventory[h.id] > 0 && (
               <div key={h.id} className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-2">
-                <Sprite sheet="spirit-herbs-sheet.webp" cols={3} rows={2} col={i % 3} row={Math.floor(i / 3)} size={30} />
+                <HerbSprite herb={h} size={30} />
                 <div className="flex-1 text-sm">
                   {h.name}
                   <span className="text-xs text-gray-500 ml-1">1 株 = {convertRate(h)} 株当量</span>

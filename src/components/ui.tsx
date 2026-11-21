@@ -151,12 +151,21 @@ export function Sprite({
   return <span className={className} style={style} />
 }
 
-// 灵草视觉（T56）：前 6 种走 3×2 素材图集（spirit-herbs-sheet，按 HERBS 顺序定位）；
-// 扩容新草素材未到位前走 emoji 兜底框（T23 事件 emoji 先例，素材登记 roadmap-assets.md）
+// 新草补充素材点亮开关（T65）：立绘/生长图/变异光效三张重绘（覆盖 public/assets 同名文件）落地后
+// 置 true 即全量点亮。当前=false：三张素材存在伪透明彩噪/灰噪缺陷，缺陷清单与重绘要求见
+// roadmap-assets.md #14–#17「重绘缺陷清单」章节（T64 绘制产物表之下）
+export const EXTRA_HERB_ASSETS_READY = false
+
+// 灵草视觉（T56/T65）：前 6 种走 3×2 素材图集（spirit-herbs-sheet，按 HERBS 顺序定位）；
+// 第 7–15 种走补充图集（spirit-herbs-extra-sheet 3×3，EXTRA_HERB_ASSETS_READY 点亮）；
+// 未点亮或不在图集时走 emoji 兜底框（T23 事件 emoji 先例，素材登记 roadmap-assets.md）
 export function HerbSprite({ herb, size }: { herb: Herb; size: number }) {
   const idx = HERBS.findIndex((h) => h.id === herb.id)
   if (idx >= 0 && idx < 6) {
     return <Sprite sheet="spirit-herbs-sheet.webp" cols={3} rows={2} col={idx % 3} row={Math.floor(idx / 3)} size={size} />
+  }
+  if (idx >= 6 && EXTRA_HERB_ASSETS_READY) {
+    return <Sprite sheet="spirit-herbs-extra-sheet.png" cols={3} rows={3} col={(idx - 6) % 3} row={Math.floor((idx - 6) / 3)} size={size} />
   }
   return (
     <span

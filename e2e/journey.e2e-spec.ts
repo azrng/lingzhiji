@@ -16,6 +16,16 @@ async function clickButton(locator: Locator): Promise<void> {
   }
 }
 
+// 入定批量结算中特殊/传说奇遇随机挂起（≈5%/天），出关回灵田后机缘卡自动弹出——
+// 用例涉及入定路径时先搁下卡再继续（卡不腐烂，搁下不影响后续断言）
+async function dismissChoiceIfVisible(page: Page): Promise<void> {
+  const card = page.getByRole('alertdialog', { name: /机缘待决/ })
+  if (await card.isVisible().catch(() => false)) {
+    await clickButton(card.getByRole('button', { name: '暂且搁下' }))
+    await expect(card).toBeHidden()
+  }
+}
+
 // 读当前存档：断言资源与引擎状态的真相源，避免依赖顶栏 DOM 顺序
 async function readSave(page: Page): Promise<{
   day: number
@@ -142,7 +152,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(page.getByRole('button', { name: '浇灌 1 行动力' }))
     await clickButton(page.getByRole('button', { name: '吐纳 1 行动力' }))
     const afterTuna = await readSave(page)
-    expect(afterTuna.cultivation).toBe(1)
+    expect(afterTuna.cultivation).toBeGreaterThanOrEqual(1) // 吐纳 15% 灵光一闪额外 +1（T62 随机源）
 
     // 坊市只看不买
     await clickButton(page.getByRole('button', { name: '坊市' }))
@@ -254,6 +264,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(resultDialog.getByText(/明日预告/)).toBeVisible()
     await clickButton(resultDialog.getByRole('button', { name: '回到灵田' }))
     await expect(resultDialog).toBeHidden()
+    await dismissChoiceIfVisible(page) // 入定 5 天 ≈23% 概率随机挂起，卡回灵田后弹出
 
     // 存档真相源：第 6 天、1 号田成熟（入定期间缺水减产为设计内取舍）
     const saved = await readSave(page)
@@ -279,6 +290,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await meditateDialog.locator('input[type="range"]').fill('5')
     await clickButton(meditateDialog.getByRole('button', { name: '入定 5 天' }))
     await clickButton(page.getByRole('dialog', { name: '入定 · 已出关' }).getByRole('button', { name: '回到灵田' }))
+    await dismissChoiceIfVisible(page) // 入定 5 天 ≈23% 概率随机挂起
     await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
 
     // 打开炼丹坊：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）可直接开炼
@@ -299,6 +311,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await med2.locator('input[type="range"]').fill('3')
     await clickButton(med2.getByRole('button', { name: '入定 3 天' }))
     await clickButton(page.getByRole('dialog', { name: '入定 · 已出关' }).getByRole('button', { name: '回到灵田' }))
+    await dismissChoiceIfVisible(page) // 第二段入定 ≈14% 概率随机挂起新机缘
     await expect(page.getByRole('button', { name: /丹成可领/ })).toBeVisible()
 
     // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放

@@ -1,5 +1,6 @@
 import { canBrew } from '../game/alchemy'
-import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, REALM_NAMES } from '../game/constants'
+import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, HERBS, QUOTA_TARGET, REALM_NAMES } from '../game/constants'
+import { convertRate } from '../game/economy'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
@@ -16,6 +17,8 @@ export default function AlchemyModal() {
   const brewing = g.alchemy.brewing
   const brewDef = brewing ? ELIXIR_BY_ID[brewing.recipe] : null
   const done = brewing !== null && g.day >= brewing.doneDay
+  // 定额储备折算（T66 走查建议②）：跨档炼丹扣料会压低缴纳储备，与 QuotaModal「库存折算合计」同口径实时展示
+  const stockConverted = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
 
   return (
     <Modal title="炼丹坊" onClose={close}>
@@ -41,6 +44,11 @@ export default function AlchemyModal() {
             </Btn>
           )}
         </div>
+
+        {/* 定额储备提示（T66 走查建议②）：开炼扣料会降低折算合计，不足定额时黄字提醒 */}
+        <p className="text-xs text-gray-500">
+          📦 定额储备折算 <span className={`font-medium tabular-nums ${stockConverted < QUOTA_TARGET ? 'text-warning-500' : 'text-gray-700'}`}>{stockConverted}</span>/{QUOTA_TARGET} 株 · 开炼扣料会降低储备
+        </p>
 
         {/* 丹方列表：境界锁行灰显；禁用按钮的 title 说明缺什么 */}
         <div className="flex flex-col gap-2">

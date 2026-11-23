@@ -151,10 +151,10 @@ export function Sprite({
   return <span className={className} style={style} />
 }
 
-// 新草补充素材点亮开关（T65）：立绘/生长图/变异光效三张重绘（覆盖 public/assets 同名文件）落地后
-// 置 true 即全量点亮。当前=false：三张素材存在伪透明彩噪/灰噪缺陷，缺陷清单与重绘要求见
-// roadmap-assets.md #14–#17「重绘缺陷清单」章节（T64 绘制产物表之下）
-export const EXTRA_HERB_ASSETS_READY = false
+// 新草补充素材点亮开关（T65 接线，T68 验收点亮）：三张重绘素材（覆盖 public/assets 同名文件）
+// 已通过真实 alpha 透明、行序与逐格裁切复核。遗留（缺陷与重绘要求见 roadmap-assets.md T68 章节）：
+// 生长图行 3–7 成熟帧基线下沉 12–22% 待重排；幽冥花素白配色与坊市袋装 #16 紫花不一致待拍板
+export const EXTRA_HERB_ASSETS_READY = true
 
 // 灵草视觉（T56/T65）：前 6 种走 3×2 素材图集（spirit-herbs-sheet，按 HERBS 顺序定位）；
 // 第 7–15 种走补充图集（spirit-herbs-extra-sheet 3×3，EXTRA_HERB_ASSETS_READY 点亮）；

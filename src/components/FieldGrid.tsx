@@ -103,14 +103,14 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         {f.herb && herbIdx < 6 ? (
           <Sprite sheet="spirit-herbs-growth-sheet.webp" cols={4} rows={6} col={stage} row={herbIdx} size={104} />
         ) : f.herb && herbIdx >= 6 && EXTRA_HERB_ASSETS_READY ? (
-          <Sprite sheet="spirit-herbs-growth-extra-sheet.png" cols={4} rows={9} col={stage} row={herbIdx - 6} size={104} />
+          <Sprite sheet="spirit-herbs-growth-extra-sheet.webp" cols={4} rows={9} col={stage} row={herbIdx - 6} size={104} />
         ) : (
           <span className="leading-none select-none" style={{ fontSize: 26 + stage * 20 }} aria-hidden>{herb?.emoji ?? '🌿'}</span>
         )}
       </span>
       {/* 变异光效（roadmap-assets.md #17，T65）：灵田异变保底田块的金紫柔光环预告，开关随补充素材一起点亮 */}
       {f.mutationGuaranteed && EXTRA_HERB_ASSETS_READY && (
-        <img src={assetUrl('fx-mutation-shimmer.png')} alt="" aria-hidden className="fx-mutation-shimmer absolute bottom-0 left-1/2 -translate-x-1/2 w-40 max-w-none" />
+        <img src={assetUrl('fx-mutation-shimmer.webp')} alt="" aria-hidden className="fx-mutation-shimmer absolute bottom-0 left-1/2 -translate-x-1/2 w-40 max-w-none" />
       )}
     </span>
   )

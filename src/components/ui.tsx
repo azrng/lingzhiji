@@ -165,7 +165,7 @@ export function HerbSprite({ herb, size }: { herb: Herb; size: number }) {
     return <Sprite sheet="spirit-herbs-sheet.webp" cols={3} rows={2} col={idx % 3} row={Math.floor(idx / 3)} size={size} />
   }
   if (idx >= 6 && EXTRA_HERB_ASSETS_READY) {
-    return <Sprite sheet="spirit-herbs-extra-sheet.png" cols={3} rows={3} col={(idx - 6) % 3} row={Math.floor((idx - 6) / 3)} size={size} />
+    return <Sprite sheet="spirit-herbs-extra-sheet.webp" cols={3} rows={3} col={(idx - 6) % 3} row={Math.floor((idx - 6) / 3)} size={size} />
   }
   return (
     <span

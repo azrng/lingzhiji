@@ -21,7 +21,7 @@ const herbVisual = (h: (typeof HERBS)[number], size: number) => {
   const pos = GOODS_POS[h.id]
   if (pos) return <Sprite sheet="market-goods-sheet.webp" cols={4} rows={2} col={pos[0]} row={pos[1]} size={size} />
   const extra = EXTRA_GOODS_POS[h.id]
-  if (extra) return <Sprite sheet="market-goods-extra-sheet.png" cols={3} rows={3} col={extra[0]} row={extra[1]} size={size} />
+  if (extra) return <Sprite sheet="market-goods-extra-sheet.webp" cols={3} rows={3} col={extra[0]} row={extra[1]} size={size} />
   return (
     <span
       className="rounded-lg bg-primary-50 border border-primary-100 inline-flex items-center justify-center shrink-0 select-none"

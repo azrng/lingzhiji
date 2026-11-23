@@ -38,6 +38,13 @@ const SPEC = [
   // 场景图（M5 备用未接线，仍随 public 部署）与全局页面底图：jpg 原尺寸转 q80
   ...['scene-cave', 'scene-hall', 'scene-library', 'scene-market'].map(n => ({ file: `${n}.jpg`, q: 80 })),
   { file: 'spirit-garden-background.jpg', q: 80, in: join(root, 'src', 'assets', 'spirit-garden-background.jpg') },
+  // T68/T64 新草补充素材（T69 补瘦身）：立绘 1254x1254 减半 627 后格 209 整除（显示最高 52px，4x 余量）；
+  // 生长图 836x1881 减半后格宽 104.5 非整除、商品袋 1246x1262 本就非整格——均保持原尺寸只转格式；
+  // 变异光效显示 w-40=160px，同 fx-mature-glow 先例减半到 256
+  { file: 'spirit-herbs-extra-sheet.png', half: [627, 627], q: 85 },
+  { file: 'spirit-herbs-growth-extra-sheet.png', q: 85 },
+  { file: 'market-goods-extra-sheet.png', q: 85 },
+  { file: 'fx-mutation-shimmer.png', half: [256, 256], q: 85 },
 ]
 
 mkdirSync(backup, { recursive: true })

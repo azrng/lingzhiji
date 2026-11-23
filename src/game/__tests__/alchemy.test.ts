@@ -106,6 +106,29 @@ describe('炼丹坊：成丹与领取', () => {
   })
 })
 
+describe('炼丹坊：天心丹筑基后长线定位（T67 校准，T66 走查③）', () => {
+  it('练气九层（境界 8）满材料仍被境界锁：+320 单丹不再直达筑基', () => {
+    const s = brewable(3, 'tianxin')
+    s.realm = 8 // 练气九层修为 410~520 浮动、筑基线 520：旧门控下单颗 +320 三倍覆盖缺口 110 即通关
+    expect(canBrew(s, 'tianxin')).toBe('REALM_LOCKED')
+    s.realm = 9
+    expect(canBrew(s, 'tianxin')).toBeNull()
+  })
+
+  it('筑基开炼领取：修为 +320 继续累计仅展示，境界保持筑基，炉位释放', () => {
+    const s = brewable(3, 'tianxin')
+    s.cultivation = 520 // 筑基档合理起点
+    expect(applyAction(s, { type: 'ALCHEMY_BREW', recipe: 'tianxin' }).ok).toBe(true)
+    expect(s.inventory.tianxin).toBe(0)
+    expect(s.alchemy.brewing).toEqual({ recipe: 'tianxin', doneDay: 1 + 7 })
+    s.day += ELIXIRS.find((e) => e.id === 'tianxin')!.days
+    expect(applyAction(s, { type: 'ALCHEMY_COLLECT' }).ok).toBe(true)
+    expect(s.cultivation).toBe(840) // 520+320：本版筑基为终点，修为累计只作展示
+    expect(s.realm).toBe(9)
+    expect(s.alchemy.brewing).toBeNull()
+  })
+})
+
 describe('炼丹坊：存档 v10（DES-LINGZHIJI-ALCHEMY-001 §3.4）', () => {
   it('v9 档迁移补空炉位且校验通过；doneDay 白名单与正整数校验', () => {
     const v9 = { version: 9, savedAt: 1, game: createInitialState(1) } as SaveData

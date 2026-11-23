@@ -40,9 +40,10 @@ const SPEC = [
   { file: 'spirit-garden-background.jpg', q: 80, in: join(root, 'src', 'assets', 'spirit-garden-background.jpg') },
   // T68/T64 新草补充素材（T69 补瘦身）：立绘 1254x1254 减半 627 后格 209 整除（显示最高 52px，4x 余量）；
   // 生长图 836x1881 减半后格宽 104.5 非整除、商品袋 1246x1262 本就非整格——均保持原尺寸只转格式；
-  // 变异光效显示 w-40=160px，同 fx-mature-glow 先例减半到 256
-  { file: 'spirit-herbs-extra-sheet.png', half: [627, 627], q: 85 },
-  { file: 'spirit-herbs-growth-extra-sheet.png', q: 85 },
+  // 变异光效显示 w-40=160px，同 fx-mature-glow 先例减半到 256。
+  // T70 起 PNG 原稿已随 T69 移入备份目录：in 指原稿、out 落回 public（重绘后重生成走此通道）
+  { file: 'spirit-herbs-extra-sheet.png', half: [627, 627], q: 85, in: join(backup, 'spirit-herbs-extra-sheet.png'), out: join(pub, 'spirit-herbs-extra-sheet.webp') },
+  { file: 'spirit-herbs-growth-extra-sheet.png', q: 85, in: join(backup, 'spirit-herbs-growth-extra-sheet.png'), out: join(pub, 'spirit-herbs-growth-extra-sheet.webp') },
   { file: 'market-goods-extra-sheet.png', q: 85 },
   { file: 'fx-mutation-shimmer.png', half: [256, 256], q: 85 },
 ]
@@ -54,7 +55,7 @@ let totalBefore = 0, totalAfter = 0
 
 for (const s of SPEC) {
   const src = s.in ?? join(pub, s.file)
-  const out = join(dirname(src), s.file.replace(/\.\w+$/, '') + '.webp')
+  const out = s.out ?? join(dirname(src), s.file.replace(/\.\w+$/, '') + '.webp')
   if (!existsSync(src)) {
     rows.push({ file: s.file, note: existsSync(out) ? '已转换（原稿已备份）' : '!! 源文件缺失' })
     continue

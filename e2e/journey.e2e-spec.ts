@@ -26,6 +26,39 @@ async function dismissChoiceIfVisible(page: Page): Promise<void> {
   }
 }
 
+// 待决机缘会挡加速（canAccelerate 门控 pendingChoice）：卡自动弹出或已「暂且搁下」都重新打开
+// 并选第一个选项结清——搁下只藏卡不清挂起态，不结清则加速入口一直禁用
+async function resolveChoiceIfPending(page: Page): Promise<void> {
+  const card = page.getByRole('alertdialog', { name: /机缘待决/ })
+  const reopen = page.getByRole('button', { name: '处理待决机缘' })
+  const cardVisible = await card.isVisible().catch(() => false)
+  if (!cardVisible && !(await reopen.isVisible().catch(() => false))) return
+  if (!cardVisible) await clickButton(reopen)
+  await expect(card).toBeVisible()
+  await clickButton(card.getByRole('button').filter({ hasNotText: '暂且搁下' }).first())
+  await expect(card).toBeHidden()
+}
+
+// T79 加速时光：手动日结/入定滑条已并入此弹层（单次 ≤3 天，待决机缘/丹成/灵草成熟/月末前停），
+// 循环推进直到目标日；每轮从预览文案读实际推进天数，避免对停止点写死断言。
+// 入口被门控禁用（成熟待收/待决机缘/接近月末）时直接返回，由调用方按现场断言
+// ——如灵雨之月的「灵雨」事件可在入定中提前催熟灵草，日数不必恰达目标
+async function accelDays(page: Page, targetDay: number): Promise<void> {
+  for (let round = 0; round < 10; round++) {
+    if ((await readSave(page)).day >= targetDay) return
+    const accelBtn = page.getByRole('button', { name: '加速时光' })
+    if (!(await accelBtn.isEnabled().catch(() => false))) return
+    await clickButton(accelBtn)
+    const accelDialog = page.getByRole('dialog', { name: '加速时光' })
+    const planText = await accelDialog.getByText(/将推进 \d+ 天/).innerText()
+    const days = Number(planText.match(/将推进 (\d+) 天/)![1])
+    await clickButton(accelDialog.getByRole('button', { name: new RegExp(`加速 ${days} 天`) }))
+    await expect(accelDialog).toBeHidden()
+    await resolveChoiceIfPending(page)
+  }
+  throw new Error(`加速 10 轮仍未推进到第 ${targetDay} 天`)
+}
+
 // 读当前存档：断言资源与引擎状态的真相源，避免依赖顶栏 DOM 顺序
 async function readSave(page: Page): Promise<{
   day: number
@@ -35,6 +68,7 @@ async function readSave(page: Page): Promise<{
   quizDone: boolean
   streakCount: number
   fields: { status: string; herb?: string; halved?: boolean }[]
+  alchemy?: { brewing?: { doneDay: number } | null }
 }> {
   return page.evaluate((key) => {
     const game = JSON.parse(localStorage.getItem(key) ?? '{}').game
@@ -46,6 +80,7 @@ async function readSave(page: Page): Promise<{
       quizDone: game.quizDaily.done,
       streakCount: game.streak.count,
       fields: game.fields.map((f: { status: string; herb?: string; halved?: boolean }) => ({ status: f.status, herb: f.herb, halved: f.halved })),
+      alchemy: game.alchemy,
     }
   }, SAVE_KEY)
 }
@@ -124,7 +159,7 @@ async function finishDailyQuiz(page: Page, mode: 'fullScore' | 'allWrong'): Prom
 }
 
 test.describe('灵植记 · 玩家旅程', () => {
-  test('完整一日：指引 → 满分答题 → 播种照料 → 结束一天进入次日', async ({ page }) => {
+  test('完整一日：指引 → 满分答题 → 播种照料 → 加速时光推进进入次日', async ({ page }) => {
     await startNewGame(page, 'finish')
     await expect(page.getByText('第 1 月 · 第 1 天')).toBeVisible()
     await expect(page.getByRole('button', { name: /道心 0 今日未打卡/ })).toBeVisible()
@@ -160,15 +195,22 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(marketDialog.getByText('持有灵石 50')).toBeVisible()
     await clickButton(marketDialog.getByRole('button', { name: '关闭坊市' }))
 
-    // 结束一天：日结算管线 → 次日重置（行动力 3/3、测验奖励锚现实日不随游戏日重置、自然生长 +1）
-    await clickButton(page.getByRole('button', { name: /结束这一天/ }))
-    await expect(page.getByText('第 1 月 · 第 2 天')).toBeVisible()
-    // T49 时间解耦：地力透支已删，同现实日推第二个游戏日无任何惩罚标签
+    // 结束一天（T79 时制）：手动日结已由「加速时光」取代，从预览读实际推进天数（≤3、待决机缘处停）
+    await clickButton(page.getByRole('button', { name: '加速时光' }))
+    const accelDialog = page.getByRole('dialog', { name: '加速时光' })
+    const planText = await accelDialog.getByText(/将推进 \d+ 天/).innerText()
+    const days = Number(planText.match(/将推进 (\d+) 天/)![1])
+    await clickButton(accelDialog.getByRole('button', { name: new RegExp(`加速 ${days} 天`) }))
+    await expect(accelDialog).toBeHidden()
+    await dismissChoiceIfVisible(page) // 停在待决机缘时出卡，搁下继续
+    // 次日重置（行动力 3/3、测验奖励锚现实日不随游戏日重置、自然生长 +推进天数）
+    await expect(page.getByText(`第 1 月 · 第 ${1 + days} 天`)).toBeVisible()
+    // T49 时间解耦：地力透支已删，同现实日推游戏日无任何惩罚标签
     await expect(page.getByText(/地力透支/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /任务堂 · 今日奖励已领 ✓/ })).toBeVisible()
     await expect(page.getByRole('button', { name: '浇灌 1 行动力' })).toBeEnabled()
     const nextDay = await readSave(page)
-    expect(nextDay.day).toBe(2)
+    expect(nextDay.day).toBe(1 + days)
     expect(nextDay.quizDone).toBe(true) // 奖励锚现实日：游戏日推进不重置
   })
 
@@ -240,7 +282,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(fresh.resources.stones).toBe(50)
   })
 
-  test('入定快进：种下青灵草入定 5 天，出关摘要可见、田块成熟可收获（T49 时间解耦）', async ({ page }) => {
+  test('加速快进：种下青灵草推进至成熟，田块可收获（T49 时间解耦 + T79 加速时光）', async ({ page }) => {
     await startNewGame(page, 'skip')
     // 领测验奖励拿灵气并种一块青灵草（新周期 5 天成熟）
     await finishDailyQuiz(page, 'fullScore')
@@ -249,29 +291,15 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
     await expect(plantDialog).toBeHidden()
 
-    // 入定 5 天：滑条设值后执行
-    await clickButton(page.getByRole('button', { name: '入定', exact: true }))
-    const meditateDialog = page.getByRole('dialog', { name: '入定' })
-    await expect(meditateDialog.getByText(/出关预演/)).toBeVisible()
-    await meditateDialog.locator('input[type="range"]').fill('5')
-    await expect(meditateDialog.getByText(/推进至 第 6 日/)).toBeVisible()
-    await clickButton(meditateDialog.getByRole('button', { name: '入定 5 天' }))
+    // 加速推进到成熟日（第 6 日）：单次 ≤3 天、待决机缘处停，逐轮推进
+    await accelDays(page, 6)
 
-    // 出关结果面板：弹层标题切换为「入定 · 已出关」，重新定位后断言逐日摘要 + 明日预告
-    const resultDialog = page.getByRole('dialog', { name: '入定 · 已出关' })
-    await expect(resultDialog).toBeVisible()
-    await expect(resultDialog.getByText('一晃 5 天过去')).toBeVisible()
-    await expect(resultDialog.getByText(/明日预告/)).toBeVisible()
-    await clickButton(resultDialog.getByRole('button', { name: '回到灵田' }))
-    await expect(resultDialog).toBeHidden()
-    await dismissChoiceIfVisible(page) // 入定 5 天 ≈23% 概率随机挂起，卡回灵田后弹出
-
-    // 存档真相源：第 6 天、1 号田成熟（入定期间缺水减产为设计内取舍）
+    // 存档真相源：灵田成熟即可收——灵雨等事件可提前催熟，日数不必恰在第 6 日，加速入口被成熟门控停用即到位
     const saved = await readSave(page)
-    expect(saved.day).toBe(6)
+    expect(saved.day).toBeGreaterThan(1)
     expect(saved.fields[0]).toMatchObject({ status: 'mature', herb: 'qingling' })
 
-    // 收获闭环：出关后当天即可收获
+    // 收获闭环：成熟当天即可收获
     await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
     const after = await readSave(page)
     expect(after.fields[0].status).toBe('empty')
@@ -280,44 +308,36 @@ test.describe('灵植记 · 玩家旅程', () => {
   test('炼丹坊：收获青灵草开炼聚气丹，入定催成后领取修为（DES-LINGZHIJI-ALCHEMY-001）', async ({ page }) => {
     await startNewGame(page, 'skip')
     await finishDailyQuiz(page, 'fullScore')
-    // 种一块青灵草并入定 5 天催熟（与入定用例同路径）
+    // 种一块青灵草并加速催熟（与加速快进用例同路径）
     await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
     const plantDialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
     await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
     await expect(plantDialog).toBeHidden()
-    await clickButton(page.getByRole('button', { name: '入定', exact: true }))
-    const meditateDialog = page.getByRole('dialog', { name: '入定' })
-    await meditateDialog.locator('input[type="range"]').fill('5')
-    await clickButton(meditateDialog.getByRole('button', { name: '入定 5 天' }))
-    await clickButton(page.getByRole('dialog', { name: '入定 · 已出关' }).getByRole('button', { name: '回到灵田' }))
-    await dismissChoiceIfVisible(page) // 入定 5 天 ≈23% 概率随机挂起
+    await accelDays(page, 6)
     await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
 
     // 打开炼丹坊：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）可直接开炼
     await clickButton(page.getByRole('button', { name: '炼丹', exact: true }))
     const dialog = page.getByRole('dialog', { name: '炼丹坊' })
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('🔥 炉位空闲 · 可开新炉')).toBeVisible()
+    await expect(dialog.getByText('炉位空闲 · 可开新炉')).toBeVisible()
     await clickButton(dialog.getByRole('button', { name: '开炼' }).first())
     await expect(dialog.getByText(/炼制中 · 聚气丹/)).toBeVisible()
 
     // 炉位互斥：炼制中全部开炼按钮禁用
     await expect(dialog.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
 
-    // 入定 3 天催成（doneDay = 开炼日 + 3），炼丹按钮亮「丹成可领」徽记
+    // 加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），炼丹按钮亮「丹成可领」徽记
     await clickButton(dialog.getByRole('button', { name: '关闭炼丹坊' }))
-    await clickButton(page.getByRole('button', { name: '入定', exact: true }))
-    const med2 = page.getByRole('dialog', { name: '入定' })
-    await med2.locator('input[type="range"]').fill('3')
-    await clickButton(med2.getByRole('button', { name: '入定 3 天' }))
-    await clickButton(page.getByRole('dialog', { name: '入定 · 已出关' }).getByRole('button', { name: '回到灵田' }))
-    await dismissChoiceIfVisible(page) // 第二段入定 ≈14% 概率随机挂起新机缘
+    const doneDay = (await readSave(page)).alchemy?.brewing?.doneDay
+    expect(doneDay).toBeTruthy()
+    await accelDays(page, doneDay!)
     await expect(page.getByRole('button', { name: /丹成可领/ })).toBeVisible()
 
     // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放
     await clickButton(page.getByRole('button', { name: /丹成可领/ }))
     await clickButton(page.getByRole('dialog', { name: '炼丹坊' }).getByRole('button', { name: '领取' }))
-    await expect(page.getByRole('dialog', { name: '炼丹坊' }).getByText('🔥 炉位空闲 · 可开新炉')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '炼丹坊' }).getByText('炉位空闲 · 可开新炉')).toBeVisible()
     const saved = await readSave(page)
     // 修为 = 丹药 +10 即服 + 收获修为（≥5 株青灵草 ×1，上品/变异掷点浮动），炉位已释放
     expect(saved.cultivation).toBeGreaterThanOrEqual(15)

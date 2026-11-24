@@ -26,6 +26,7 @@ interface UiStore {
   warehouseOpen: boolean
   codexOpen: boolean
   alchemyOpen: boolean
+  timePaused: boolean
   tutorialStep: number // 0 不显示；1-3 引导步骤
   toasts: Toast[]
   flash: BreakthroughFlash | null // 突破演出（一次一条，后者覆盖）
@@ -37,6 +38,7 @@ interface UiStore {
   setWarehouseOpen: (v: boolean) => void
   setCodexOpen: (v: boolean) => void
   setAlchemyOpen: (v: boolean) => void
+  setTimePaused: (v: boolean) => void
   setChoiceDismissedId: (id: string | null) => void
   dismissFlash: () => void
   setMeditateOpen: (v: boolean) => void
@@ -56,6 +58,7 @@ export const useUiStore = create<UiStore>((set) => ({
   warehouseOpen: false,
   codexOpen: false,
   alchemyOpen: false,
+  timePaused: false,
   tutorialStep: 0,
   toasts: [],
   flash: null,
@@ -67,6 +70,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setWarehouseOpen: (v) => set({ warehouseOpen: v }),
   setCodexOpen: (v) => set({ codexOpen: v }),
   setAlchemyOpen: (v) => set({ alchemyOpen: v }),
+  setTimePaused: (v) => set({ timePaused: v }),
   setChoiceDismissedId: (id) => set({ choiceDismissedId: id }),
   dismissFlash: () => set({ flash: null }),
   setMeditateOpen: (v) => set({ meditateOpen: v }),

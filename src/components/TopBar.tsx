@@ -8,12 +8,14 @@ import { assetUrl } from '../assetUrl'
 import { Pips, Sprite } from './ui'
 
 // 顶部状态栏：日期、境界与修为进度、资源、道心入口、设置入口
-export default function TopBar() {
+export default function TopBar({ secondsLeft }: { secondsLeft: number }) {
   const g = useGameStore((s) => s.game)
   const next = REALM_EXP[g.realm + 1] ?? REALM_EXP[g.realm]
   const cur = REALM_EXP[g.realm]
   const pct = g.realm >= 9 ? 100 : Math.min(100, Math.round(((g.cultivation - cur) / (next - cur)) * 100))
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen)
+  const timePaused = useUiStore((s) => s.timePaused)
+  const setTimePaused = useUiStore((s) => s.setTimePaused)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const checkedToday = g.streak.lastCheckinDay === g.realDay.today
 
@@ -29,6 +31,8 @@ export default function TopBar() {
           第 {monthOf(g.day)} 月 · 第 {((g.day - 1) % 30) + 1} 天
           <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
         </div>
+        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : ((g.day - 1) % 30) + 1 === 30 ? `月末 · 请准备定额，约 ${secondsLeft} 秒后结算` : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
+        <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
       </div>
       <div className="order-3 md:order-none min-w-0 md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">
         <div className="text-xs text-gray-500 tracking-widest">当前境界</div>

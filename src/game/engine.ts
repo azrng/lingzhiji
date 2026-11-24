@@ -1,6 +1,6 @@
 // 引擎（core-loop.md）：初始状态、动作分发与日结算五步管线。
 // dispatch 克隆状态后交各模块就地修改，永不抛异常，失败返回 reason（architecture.md §5）。
-import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
+import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
 import { realDayIndex } from './clock'
 import * as alchemy from './alchemy'
 import * as commissions from './commissions'
@@ -70,7 +70,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
 // 效果通用执行（core-loop.md §3.4 / encounters.md §3.4）：事件与奇遇共用同一解释器（数据驱动）。
 // 即时类立即生效，持续类写入 pendingTomorrow 次日生效；无有效目标时「无事发生」，不顺延不替换。
 // 返回结算附注（驱虫护邻、仓库空等空转说明），由调用方拼进日志 text
-function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
+function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang = false): string {
   switch (eff.kind) {
     case 'yield': {
       // 目标选取走 PRNG；无生长中田则无事发生（日志附注说明，避免「产量 −1」与实际效果不符）
@@ -87,15 +87,17 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
       // 生长中田 progress 恒小于生长期，成熟停驻检查只对 +delta 生效，对 −delta 是空操作；
       // 无生长中田时进度不变，日志附注说明（同 yield，避免「全田 +2」空转失真）
       if (!s.fields.some((f) => f.status === 'growing')) return '田里没有生长中的灵草'
+      let protectedField = false
       for (const f of s.fields) {
         if (f.status !== 'growing') continue
+        if (protectXiaoguang && f.herb === 'xiaoguang') { protectedField = true; continue }
         f.progress = Math.max(0, f.progress! + eff.delta)
         if (f.progress! >= farming.effDays(f.herb!, s.gongfa)) {
           f.progress = farming.effDays(f.herb!, s.gongfa)
           f.status = 'mature'
         }
       }
-      return ''
+      return protectedField ? '宵光花免受阵法波动' : ''
     }
     case 'resource':
       // 灵气走 gainQi 统一上限截断；其余资源受 applyAction 出口钳制（下限 0）
@@ -113,7 +115,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
       // （T62 趣味走查 P0-b：高阶现货白送会绕过种植阶梯抄近道——奇遇只送你种得下的草，
       //   稀有草仍要亲手种；走入账收口置图鉴解锁）
       const owned = Object.entries(s.inventory).filter(([, n]) => n > 0)
-      const inRealm = HERBS.filter((h) => h.realm <= s.realm).map((h) => [h.id, s.inventory[h.id]] as [string, number])
+      const inRealm = HERBS.filter((h) => !h.hybrid && h.realm <= s.realm).map((h) => [h.id, s.inventory[h.id]] as [string, number])
       const pool: [string, number][] = eff.delta < 0 ? owned : inRealm
       const t = pool.length ? pick(rng, pool) : null
       if (!t) return eff.delta < 0 ? '仓库空空如也' : '田里没有你种得下的灵草'
@@ -126,7 +128,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
       return ''
     case 'seed': {
       // topRealm 在结算期解析：境界内最高档（同境界取表中靠后者=更进阶），跨境界/扩容存档安全
-      const herb = eff.herb === 'topRealm' ? topRealmHerb(s.realm) : HERB_BY_ID[eff.herb]
+      const herb = eff.herb === 'topRealm' ? topRealmSeedHerb(s.realm) : HERB_BY_ID[eff.herb]
       s.seeds[herb.id] += eff.amount
       return ''
     }
@@ -151,7 +153,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
 
 // 随机事件结算（core-loop.md §3.4）：按 EventDef.effect 通用执行（数据驱动，新增事件只加表项）
 export function applyEvent(s: GameState, ev: EventDef, rng: Rng): void {
-  const note = applyEffect(s, ev.effect, rng)
+  const note = applyEffect(s, ev.effect, rng, ev.id === 'formation')
   addLog(s, { kind: 'event', evPos: ev.pos, evSheet: ev.sheet, icon: ev.icon, title: `事件 · ${ev.name}`, text: note ? `${ev.desc}（${note}）` : ev.desc, neg: ev.negative })
 }
 

@@ -2,11 +2,11 @@ import { CSSProperties, ReactNode, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES } from '../game/constants'
-import { monthOf } from '../game/economy'
-import { effDays, seasonAdj, shadeAdj } from '../game/farming'
+import { monthOf, seedPrice } from '../game/economy'
+import { effDays, hybridForField, seasonAdj, shadeAdj } from '../game/farming'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
-import { Btn, EXTRA_HERB_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
+import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
 
 // M3 氛围层萤火（roadmap-assets.md #3）：固定相位数据（百分比定位 + 秒级延时），静态常量避免重渲染跳动
 const FIREFLIES = [
@@ -80,6 +80,8 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
   const herb = f.herb ? HERB_BY_ID[f.herb] : null
   const eff = f.herb ? effDays(f.herb, g.gongfa) : 0
   const herbIdx = f.herb ? HERBS.findIndex((h) => h.id === f.herb) : 0
+  const hybrid = hybridForField(g.fields, fid)
+  const readyHybrid = hybridForField(g.fields, fid, true)
   const herbPortrait = herb && (
     <span className="absolute right-3 top-3 overflow-hidden rounded-full border-2 border-gray-50 shadow-md" aria-label={herb.name} role="img">
       <HerbSprite herb={herb} size={52} />
@@ -102,8 +104,10 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
             未点亮时按阶段放大的 emoji 兜底（T56 扩容先例，素材登记 roadmap-assets.md） */}
         {f.herb && herbIdx < 6 ? (
           <Sprite sheet="spirit-herbs-growth-sheet.webp" cols={4} rows={6} col={stage} row={herbIdx} size={104} />
-        ) : f.herb && herbIdx >= 6 && EXTRA_HERB_ASSETS_READY ? (
+        ) : f.herb && herbIdx >= 6 && herbIdx < 15 && EXTRA_HERB_ASSETS_READY ? (
           <Sprite sheet="spirit-herbs-growth-extra-sheet.webp" cols={4} rows={9} col={stage} row={herbIdx - 6} size={104} />
+        ) : f.herb && herbIdx >= 15 && HYBRID_ASSETS_READY ? (
+          <Sprite sheet="spirit-herbs-growth-hybrid-sheet.webp" cols={4} rows={5} col={stage} row={herbIdx - 15} size={104} />
         ) : (
           <span className="leading-none select-none" style={{ fontSize: 26 + stage * 20 }} aria-hidden>{herb?.emoji ?? '🌿'}</span>
         )}
@@ -200,8 +204,10 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         {f.status !== 'empty' && f.status !== 'confiscated' && f.herb && shadeAdj(g.fields, f.id, f.herb) > 0 && (
           <span className="ml-1.5 rounded-md border border-gold px-1 text-[10px] text-gold-ink fx-glow-gold" title="喜阴灵草邻着高秆灵草（赤髓参/龙血藤/九叶莲），本茬预计产量 +1">相生</span>
         )}
+        {hybrid && <span className="ml-1 rounded-md border border-gold px-1 text-xs text-gold-ink">{readyHybrid ? '可相融' : '相融待成熟'}</span>}
       </div>
       {body}
+      {hybrid && <p className="text-xs text-primary-700 text-center">{readyHybrid ? `两株已成熟，收获任意一株可获得${HERB_BY_ID[hybrid.id].name}种` : '相邻灵植可相融，请等两株都成熟后再收获'}</p>}
     </div>
   )
 }
@@ -219,7 +225,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
         : g.resources.qi < h.qi
           ? `灵气不足（${g.resources.qi}/${h.qi}），完成任务堂可获得灵气`
           : g.seeds[h.id] < 1
-            ? '种子库存不足 · 可去坊市购买'
+            ? h.hybrid ? '种子库存不足 · 通过相邻灵植相融获得' : '种子库存不足 · 可在下方购买'
             : null
     // 特质与物候（farming-depth.md §3.1/§3.4）：特质名 + 当季播种种窗提示
     const traits = [
@@ -252,6 +258,13 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
           </Btn>
         </div>
         {reason && <div className="text-xs text-warning-500 mt-1 ml-2">{reason}</div>}
+        {!h.hybrid && g.realm >= h.realm && g.seeds[h.id] < 1 && (
+          <div className="mt-2 ml-2 flex flex-wrap items-center gap-2">
+            <Btn variant="secondary" className="!min-h-11" disabled={g.resources.stones < seedPrice(g, h.id)}
+              onClick={() => act({ type: 'BUY_SEED', herb: h.id })}>购买种子 · {seedPrice(g, h.id)} 灵石</Btn>
+            {g.resources.stones < seedPrice(g, h.id) && <span className="text-xs text-warning-500">灵石不足</span>}
+          </div>
+        )}
       </div>
     )
   }

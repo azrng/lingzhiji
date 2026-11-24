@@ -1,5 +1,5 @@
 // 灵田种植（farming.md + farming-depth.md）：全部函数在 engine 已克隆的 draft 上就地修改，返回失败原因或 null
-import { DAILY_AP, FIELD_CAP, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, MUTATION_RATE, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
+import { DAILY_AP, FIELD_CAP, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
 import { monthOf } from './economy'
 import { addLog } from './log'
 import { gainCultivation, qiCap } from './progression'
@@ -15,6 +15,16 @@ export const effDays = (herb: HerbId, gongfa: number) =>
 // 相邻田（按 id 升序紧邻口径，§3.3）：田 id 差 1 且都存在
 export function neighborFields(fields: Field[], fieldId: number): Field[] {
   return fields.filter((f) => Math.abs(f.id - fieldId) === 1)
+}
+
+// 相融按父本无序匹配；展示预兆与收获使用相同的相邻口径。
+export function hybridForField(fields: Field[], fieldId: number, matureOnly = false) {
+  const field = fields.find((f) => f.id === fieldId)
+  if (!field?.herb || (field.status !== 'growing' && field.status !== 'mature')) return undefined
+  if (matureOnly && field.status !== 'mature') return undefined
+  return HYBRIDS.find((recipe) => recipe.parents.includes(field.herb!) && neighborFields(fields, fieldId).some((neighbor) =>
+    neighbor.herb && recipe.parents.includes(neighbor.herb) && neighbor.herb !== field.herb &&
+    (matureOnly ? neighbor.status === 'mature' : neighbor.status === 'growing' || neighbor.status === 'mature')))
 }
 
 // 物候修正：适季 +1 / 反季 −1 / 灵韵全季 0（§3.4）
@@ -117,6 +127,15 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   gainHerb(s, field.herb!, got) // 图鉴解锁（口径「获得过」）
   s.codex[field.herb!].harvested += got // 收获计数只计收获入账（事件/易货不算）
   s.codex[field.herb!].mutants += mutants
+  const hybrid = hybridForField(s.fields, fieldId, true)
+  if (hybrid) {
+    const first = !s.codex[hybrid.id].unlocked
+    const amount = first ? 2 : 1
+    s.seeds[hybrid.id] += amount
+    s.codex[hybrid.id].unlocked = true
+    const roots = hybrid.parents.map((id) => `${HERB_BY_ID[id].name}（${HERB_ROOTS[id]?.root} ${HERB_ROOTS[id]?.meaning}）`).join('与')
+    addLog(s, { kind: 'event', icon: '✨', title: `灵植相融 · ${HERB_BY_ID[hybrid.id].name}`, text: `${roots}相融，获得种子 ×${amount}${s.realm < 9 ? '（筑基后可播种）' : ''}` })
+  }
   // 地力与茬口结算（farming-depth.md §3.2）：固氮仅在真轮作进茬时 +1（防单作锁死肥沃档，sim 校准）；
   // 连作 −1 对非固氮草生效（深根减半为 0）——青灵草单作中性、轮作才有增益；地力 clamp 0-2
   let fertDelta = def.nitrogen && field.lastCrop !== undefined && field.lastCrop !== field.herb ? 1 : 0

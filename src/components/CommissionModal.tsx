@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { HERBS, HERB_BY_ID } from '../game/constants'
 import { convertRate } from '../game/economy'
-import { rewardText, snapshot } from '../game/commissions'
+import { offerItems, offerText, rewardText, snapshot } from '../game/commissions'
 import type { CommissionReward } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
@@ -19,8 +19,9 @@ export default function CommissionModal() {
   // 仓库折算合计（本月可缴能力）；交付预览 = 合计 − 目标草折算
   const ownedTotal = HERBS.reduce((a, h) => a + convertRate(h) * (snap.inventory[h.id] ?? 0), 0)
   const active = snap.active
-  const activeShort = active ? Math.max(0, active.count - (snap.inventory[active.herb] ?? 0)) : 0
-  const activeAfter = active ? ownedTotal - convertRate(HERB_BY_ID[active.herb]) * active.count : ownedTotal
+  const activeItems = active ? offerItems(active) : []
+  const activeShort = activeItems.some((item) => (snap.inventory[item.herb] ?? 0) < item.count)
+  const activeAfter = ownedTotal - activeItems.reduce((sum, item) => sum + convertRate(HERB_BY_ID[item.herb]) * item.count, 0)
 
   const deliver = () => {
     // 成功后以接取时的活跃委托展示奖励一次；库存不足被按钮禁用兜底（引擎侧同样校验）
@@ -53,21 +54,18 @@ export default function CommissionModal() {
             <div className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
               <HerbSprite herb={HERB_BY_ID[active.herb]} size={30} />
               <div className="flex-1 text-sm">
-                <b>{HERB_BY_ID[active.herb].name} ×{active.count}</b>
+                <b>{offerText(active)}</b>
                 <div className="text-xs text-gray-500">奖励：{rewardText(active.reward)}</div>
+                {active.extra && <div className="text-xs text-primary-700">这两种灵草相邻并同时成熟时，先收任意一株可获得杂交种。</div>}
               </div>
               <div className="text-xs text-right text-gray-500">
-                当前仓库 {snap.inventory[active.herb] ?? 0} 株
-                {activeShort > 0 && <div className="text-error-400">还缺 {activeShort} 株</div>}
-                {activeShort > 0 && (
-                  <div className="text-gray-400">播种约 {Math.ceil(activeShort / HERB_BY_ID[active.herb].yield)} 块{HERB_BY_ID[active.herb].name}田可补足（基础 {HERB_BY_ID[active.herb].yield} 株/田）</div>
-                )}
+                {activeItems.map((item) => <div key={item.herb}>{HERB_BY_ID[item.herb].name} {snap.inventory[item.herb] ?? 0}/{item.count}{(snap.inventory[item.herb] ?? 0) < item.count && <span className="text-error-400"> · 还缺 {item.count - (snap.inventory[item.herb] ?? 0)}</span>}</div>)}
               </div>
             </div>
 
             {/* 交付预览（§4：库存扣减与定额影响主动确认区） */}
             <div className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-gray-700">
-              交付预览：库存 −{active.count} · 定额储备 <b>{ownedTotal} → {activeAfter}</b> 株当量
+              交付预览：{offerText(active)} · 定额储备 <b>{ownedTotal} → {activeAfter}</b> 株当量
               {activeAfter < snap.quotaTarget && (
                 <span className="ml-1 text-warning-500">（距足额还差 {snap.quotaTarget - activeAfter}，月末需补足）</span>
               )}
@@ -75,8 +73,8 @@ export default function CommissionModal() {
 
             <div className="flex justify-end gap-3">
               <Btn variant="secondary" onClick={abandon} title="放弃不扣库存、不处罚；本月接取资格仍消耗，下月刷新新委托">放弃委托</Btn>
-              <Btn onClick={deliver} disabled={activeShort > 0}
-                title={activeShort > 0 ? `库存不足，还缺 ${activeShort} 株` : '交付后扣除灵草并发放奖励，只结算一次'}>交付</Btn>
+              <Btn onClick={deliver} disabled={activeShort}
+                title={activeShort ? '库存不足，请查看各灵草缺口' : '交付后扣除灵草并发放奖励，只结算一次'}>交付</Btn>
             </div>
           </>
         ) : snap.acceptedThisMonth ? (
@@ -89,10 +87,11 @@ export default function CommissionModal() {
               <div key={offer.id} className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
                 <HerbSprite herb={HERB_BY_ID[offer.herb]} size={30} />
                 <div className="flex-1 text-sm">
-                  <b>{HERB_BY_ID[offer.herb].name} ×{offer.count}</b>
+                  <b>{offerText(offer)}</b>
                   <div className="text-xs text-gray-500">
-                    折算 {convertRate(HERB_BY_ID[offer.herb]) * offer.count} 株当量 · 奖励：{rewardText(offer.reward)}
+                    折算 {offerItems(offer).reduce((sum, item) => sum + convertRate(HERB_BY_ID[item.herb]) * item.count, 0)} 株当量 · 奖励：{rewardText(offer.reward)}
                   </div>
+                  {offer.extra && <div className="text-xs text-primary-700">邻作建议：相邻成熟后收获可获得杂交种</div>}
                 </div>
                 <Btn variant="secondary" onClick={() => accept(offer.id)}
                   title="接取不消耗行动力与资源；每月最多接取 1 份，放弃后本月不能再接">接取</Btn>

@@ -1,4 +1,4 @@
-import { HERBS, REALM_NAMES } from '../game/constants'
+import { HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, REALM_NAMES } from '../game/constants'
 import { convertRate } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -22,6 +22,7 @@ export default function CodexModal() {
         <span>收集 <b>{unlocked} / {HERBS.length}</b> 种灵植</span>
         <span className={mutated === 0 ? 'opacity-50' : ''}>✨ 变异 <b>{mutated} / {HERBS.length}</b> 种</span>
       </div>
+      <p className="mt-2 text-xs text-gray-600">杂交灵植：发现 {HYBRIDS.filter((h) => g.codex[h.id].unlocked).length}/{HYBRIDS.length} · 已培育 {HYBRIDS.filter((h) => g.codex[h.id].harvested > 0).length}/{HYBRIDS.length}</p>
       <div className="flex flex-col gap-4 mt-4 max-h-96 overflow-y-auto pr-1">
         {realms.map((r) => (
           <div key={r}>
@@ -54,8 +55,10 @@ function CodexRow({ herb }: { herb: Herb }) {
     )
   }
   const trait = [
-    herb.nitrogen && '固氮', herb.wet && '喜湿', herb.shade && '喜阴', herb.insectWard && '驱虫', herb.deepRoot && '深根', herb.allSeason && '灵韵',
+    herb.nitrogen && '固氮', herb.wet && '喜湿', herb.shade && '喜阴', herb.insectWard && '驱虫', herb.deepRoot && '深根', herb.allSeason && '灵韵', herb.id === 'xiaoguang' && '宵光·免阵法回退',
   ].filter(Boolean).join(' / ') || '无特质'
+  const root = HERB_ROOTS[herb.id]
+  const hybrid = HYBRIDS.find((item) => item.id === herb.id)
   return (
     <div className="flex items-center gap-3 rounded-xl bg-gray-100 px-3 py-2">
       <HerbSprite herb={herb} size={34} />
@@ -67,6 +70,8 @@ function CodexRow({ herb }: { herb: Herb }) {
         <div className="text-xs text-gray-500 truncate">
           {trait} · {herb.seasons.length === 0 ? '全季' : '适播 ' + herb.seasons.length + ' 季'} · {herb.days} 天 · 卖 {herb.sell} 灵石
         </div>
+        {root && <div className="text-xs text-primary-700">词根 {root.root}（{root.meaning}）· {root.examples}</div>}
+        {hybrid && <div className="text-xs text-primary-700">相融：{hybrid.parents.map((id) => `${HERB_BY_ID[id].name} ${HERB_ROOTS[id]?.root}（${HERB_ROOTS[id]?.meaning}）`).join(' × ')}{g.realm < 9 ? ' · 筑基后可播种' : ''}</div>}
       </div>
       <div className="text-xs text-gray-400 shrink-0">已收 {c.harvested} 株 · 折算 {convertRate(herb)}</div>
     </div>

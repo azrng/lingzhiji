@@ -7,7 +7,7 @@ import type { GameState, HerbId, ReasonCode } from './types'
 
 // 键名与版本号解耦：保持 v1 键名避免玩家丢档，版本演进只走 SAVE_VERSION + migrations
 export const SAVE_KEY = 'lingzhiji.save.v1'
-export const SAVE_VERSION = 10
+export const SAVE_VERSION = 11
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -112,13 +112,16 @@ const QUESTION_KINDS = ['w2c', 'c2w', 'listen', 'spell']
 function validOffer(o: unknown): boolean {
   if (typeof o !== 'object' || o === null) return false
   const x = o as Record<string, unknown>
-  const amountOk = nonNegInt(x.amount) && (x.amount as number) >= 1
   const reward = x.reward
   if (typeof reward !== 'object' || reward === null) return false
   const r = reward as Record<string, unknown>
+  const amountOk = nonNegInt(r.amount) && (r.amount as number) >= 1
   return (
     isStr(x.id) && (x.id as string).length > 0 &&
     isHerbId(x.herb) && nonNegInt(x.count) && (x.count as number) >= 1 &&
+    (x.extra === undefined || (typeof x.extra === 'object' && x.extra !== null &&
+      isHerbId((x.extra as Record<string, unknown>).herb) && (x.extra as Record<string, unknown>).herb !== x.herb &&
+      nonNegInt((x.extra as Record<string, unknown>).count) && ((x.extra as Record<string, unknown>).count as number) >= 1)) &&
     (r.kind === 'stones' || r.kind === 'contribution' || r.kind === 'insight'
       ? amountOk
       : r.kind === 'seed' && isHerbId(r.herb) && amountOk)
@@ -487,6 +490,21 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
         ...(enc && typeof enc === 'object' ? { encounter: { ...enc, pendingChoice: null } } : {}),
       },
     }
+  },
+  // v10 → v11：仅补杂交灵植的空键，旧字段和未知字段原样交给校验处理。
+  (data) => {
+    if (data.version !== 10) return data
+    const g = data.game
+    const ids = HERBS.filter((h) => h.hybrid).map((h) => h.id)
+    const seeds = g?.seeds && typeof g.seeds === 'object' ? { ...g.seeds } : g?.seeds
+    const inventory = g?.inventory && typeof g.inventory === 'object' ? { ...g.inventory } : g?.inventory
+    const codex = g?.codex && typeof g.codex === 'object' ? { ...g.codex } : g?.codex
+    for (const id of ids) {
+      if (seeds && seeds[id] === undefined) seeds[id] = 0
+      if (inventory && inventory[id] === undefined) inventory[id] = 0
+      if (codex && codex[id] === undefined) codex[id] = { unlocked: false, harvested: 0, mutants: 0 }
+    }
+    return { ...data, version: 11, game: { ...g, seeds, inventory, codex } }
   },
 ]
 

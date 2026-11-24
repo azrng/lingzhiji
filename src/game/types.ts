@@ -9,6 +9,7 @@ export type HerbId =
   | 'qingling' | 'ninglu' | 'ziyun' | 'chisui' | 'longxue' | 'jiuye'
   | 'yuejian' | 'xuexin' | 'jinling' | 'xuanshen' | 'zhuguo'
   | 'bisui' | 'youming' | 'tianxin' | 'zijinhu'
+  | 'xiaoguang' | 'shuangyue' | 'xuelu' | 'tianxi' | 'chilong'
 
 // 物候三季（farming-depth.md §3.4）：6 月一循环，每季 2 月
 export type Season = 'sprout' | 'grow' | 'store'
@@ -31,6 +32,7 @@ export interface Herb {
   insectWard?: boolean // 驱虫：相邻田免疫虫害事件减产
   deepRoot?: boolean // 深根：连作地力消耗减半（−1 → 0）
   allSeason?: boolean // 灵韵：不适季惩罚也不吃适季加成
+  hybrid?: boolean // 杂交种只通过相融获得
   emoji?: string // 扩容新草素材未到位时的兜底徽记（T56，前 6 种走 3×2 素材图集）
 }
 
@@ -129,6 +131,7 @@ export interface CommissionOffer {
   id: string
   herb: HerbId
   count: number // 要求交付数量（株）
+  extra?: { herb: HerbId; count: number } // 组合委托的第二种灵草；旧档无此字段
   reward: CommissionReward
 }
 

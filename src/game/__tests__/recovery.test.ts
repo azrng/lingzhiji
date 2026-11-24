@@ -63,8 +63,8 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     })
   }
 
-  it('SAVE_VERSION 升至 10，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
-    expect(SAVE_VERSION).toBe(10)
+  it('SAVE_VERSION 升至 11，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
+    expect(SAVE_VERSION).toBe(11)
     expect(SAVE_KEY).toBe('lingzhiji.save.v1')
   })
 
@@ -105,7 +105,7 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
 
   it('非正整数或超前版本拒绝（BAD_VERSION）', () => {
     const g = createInitialState(5)
-    expect(importCode(encode({ version: 11, savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
+    expect(importCode(encode({ version: 12, savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
     expect(importCode(encode({ version: 0, savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
     expect(importCode(encode({ version: '2', savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
   })
@@ -235,7 +235,8 @@ describe('存档 v5 → v6 迁移（cultivation-commissions.md §3.3）', () => 
     expect(dirty((g) => { g.commissions.offers[0].count = 0 })).toBe('BAD_SHAPE')
     expect(dirty((g) => { (g.commissions.offers[0] as unknown as Record<string, unknown>).herb = 'moongrass' })).toBe('BAD_SHAPE')
     expect(dirty((g) => { (g.commissions.offers[0].reward as unknown as Record<string, unknown>).kind = 'fame' })).toBe('BAD_SHAPE')
-    expect(dirty((g) => { g.commissions.offers[1] = { ...g.commissions.offers[0], id: 'm2-ninglu' } })).toBe('BAD_SHAPE')
+    // 超量：夹具 1 份 offer，再塞两份到 3（>2 上限即拦）；旧写法 offers[1] 复制共 2 份合法，旧绿靠 validOffer 引用错误空转
+    expect(dirty((g) => { g.commissions.offers.push({ ...g.commissions.offers[0], id: 'm2-ninglu' }, { ...g.commissions.offers[0], id: 'm2-xuelu' }) })).toBe('BAD_SHAPE')
     expect(dirty((g) => { g.commissions.active = { id: '', herb: 'qingling', count: 1, reward: { kind: 'stones', amount: 1 } } })).toBe('BAD_SHAPE')
   })
 })

@@ -22,6 +22,7 @@ export function seedPrice(s: GameState, herb: HerbId): number {
 }
 
 export function buySeed(s: GameState, herb: HerbId): ReasonCode | null {
+  if (HERB_BY_ID[herb].hybrid) return 'INVALID_TARGET'
   const price = seedPrice(s, herb)
   if (s.resources.stones < price) return 'NO_STONES'
   s.resources.stones -= price
@@ -81,7 +82,7 @@ export function sellHerb(s: GameState, herb: HerbId, count: number): ReasonCode 
 // 应急领种（economy.md §3.2）：谓词全部成立才可领，领取后条件自然失效
 export function emergencyEligible(s: GameState): boolean {
   const hasUsable = HERBS.some((h) => s.realm >= h.realm && s.seeds[h.id] > 0)
-  const cheapest = Math.min(...HERBS.filter((h) => s.realm >= h.realm).map((h) => h.price))
+  const cheapest = Math.min(...HERBS.filter((h) => !h.hybrid && s.realm >= h.realm).map((h) => h.price))
   return (
     // 被收回的田没有作物，不应阻止玩家在剩余空田恢复经营。
     s.fields.some((f) => f.status === 'empty') &&

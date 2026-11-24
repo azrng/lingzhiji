@@ -155,6 +155,8 @@ export function Sprite({
 // 已通过真实 alpha 透明、行序与逐格裁切复核。遗留（缺陷与重绘要求见 roadmap-assets.md T68 章节）：
 // 生长图行 3–7 成熟帧基线下沉 12–22% 待重排；幽冥花素白配色与坊市袋装 #16 紫花不一致待拍板
 export const EXTRA_HERB_ASSETS_READY = true
+// 杂交图集需要完成素材复核后再点亮。
+export const HYBRID_ASSETS_READY = false
 
 // 灵草视觉（T56/T65）：前 6 种走 3×2 素材图集（spirit-herbs-sheet，按 HERBS 顺序定位）；
 // 第 7–15 种走补充图集（spirit-herbs-extra-sheet 3×3，EXTRA_HERB_ASSETS_READY 点亮）；
@@ -164,8 +166,11 @@ export function HerbSprite({ herb, size }: { herb: Herb; size: number }) {
   if (idx >= 0 && idx < 6) {
     return <Sprite sheet="spirit-herbs-sheet.webp" cols={3} rows={2} col={idx % 3} row={Math.floor(idx / 3)} size={size} />
   }
-  if (idx >= 6 && EXTRA_HERB_ASSETS_READY) {
+  if (idx >= 6 && idx < 15 && EXTRA_HERB_ASSETS_READY) {
     return <Sprite sheet="spirit-herbs-extra-sheet.webp" cols={3} rows={3} col={(idx - 6) % 3} row={Math.floor((idx - 6) / 3)} size={size} />
+  }
+  if (idx >= 15 && HYBRID_ASSETS_READY) {
+    return <Sprite sheet="spirit-herbs-hybrid-sheet.webp" cols={3} rows={2} col={(idx - 15) % 3} row={Math.floor((idx - 15) / 3)} size={size} />
   }
   return (
     <span

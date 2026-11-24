@@ -20,6 +20,38 @@ export const HERBS: Herb[] = [
   { id: 'youming', name: '幽冥花', price: 200, realm: 6, qi: 3, days: 17, yield: 2, sell: 180, exp: 8, seasons: ['store'], shade: true, emoji: '🥀' },
   { id: 'tianxin', name: '天心莲', price: 230, realm: 7, qi: 3, days: 18, yield: 2, sell: 210, exp: 9, seasons: ['grow'], wet: true, emoji: '🌸' },
   { id: 'zijinhu', name: '紫金葫芦', price: 300, realm: 8, qi: 3, days: 21, yield: 2, sell: 280, exp: 12, seasons: ['store'], emoji: '🍐' },
+  { id: 'xiaoguang', name: '宵光花', price: 250, realm: 9, qi: 4, days: 18, yield: 3, sell: 130, exp: 15, seasons: ['store'], hybrid: true, emoji: '🌟' },
+  { id: 'shuangyue', name: '霜月草', price: 120, realm: 9, qi: 3, days: 12, yield: 4, sell: 60, exp: 12, seasons: ['grow'], wet: true, hybrid: true, emoji: '❄️' },
+  { id: 'xuelu', name: '血露花', price: 110, realm: 9, qi: 3, days: 10, yield: 3, sell: 55, exp: 20, seasons: ['sprout', 'grow'], hybrid: true, emoji: '🌺' },
+  { id: 'tianxi', name: '天息草', price: 90, realm: 9, qi: 2, days: 6, yield: 5, sell: 35, exp: 9, seasons: [], allSeason: true, hybrid: true, emoji: '🍃' },
+  { id: 'chilong', name: '赤龙果', price: 300, realm: 9, qi: 5, days: 24, yield: 2, sell: 170, exp: 26, seasons: ['store'], hybrid: true, emoji: '🔥' },
+]
+
+// 普通灵植的词根用于图鉴和相融提示；配方按父本无序匹配。
+export const HERB_ROOTS: Partial<Record<HerbId, { root: string; meaning: string; examples: string }>> = {
+  qingling: { root: 'spir-', meaning: '气息', examples: 'inspire 鼓舞 · respire 呼吸' },
+  ninglu: { root: 'aqu-', meaning: '水', examples: 'aquatic 水生的 · aquarium 水族馆' },
+  ziyun: { root: 'viol-', meaning: '紫', examples: 'violet 紫罗兰' },
+  chisui: { root: 'sanguin-', meaning: '血', examples: 'sanguinary 血腥的' },
+  longxue: { root: 'draco-', meaning: '龙', examples: 'dragon 龙 · draconian 严酷的' },
+  jiuye: { root: 'foli-', meaning: '叶', examples: 'foliage 叶子' },
+  yuejian: { root: 'lun-', meaning: '月', examples: 'lunar 月球的' },
+  xuexin: { root: 'cand-', meaning: '白亮', examples: 'incandescent 白炽的' },
+  jinling: { root: 'lumin-', meaning: '光', examples: 'luminous 发光的 · illuminate 照亮' },
+  xuanshen: { root: 'myst-', meaning: '玄奥', examples: 'mystery 谜' },
+  zhuguo: { root: 'rub-', meaning: '红', examples: 'ruby 红宝石' },
+  bisui: { root: 'chlor-', meaning: '绿', examples: 'chlorophyll 叶绿素' },
+  youming: { root: 'noct-', meaning: '夜', examples: 'nocturnal 夜行的' },
+  tianxin: { root: 'cel-', meaning: '天', examples: 'celestial 天上的' },
+  zijinhu: { root: 'aur-', meaning: '金', examples: 'aureate 金色的' },
+}
+
+export const HYBRIDS: { id: HerbId; parents: [HerbId, HerbId] }[] = [
+  { id: 'xiaoguang', parents: ['youming', 'jinling'] },
+  { id: 'shuangyue', parents: ['yuejian', 'xuexin'] },
+  { id: 'xuelu', parents: ['chisui', 'ninglu'] },
+  { id: 'tianxi', parents: ['tianxin', 'qingling'] },
+  { id: 'chilong', parents: ['longxue', 'zhuguo'] },
 ]
 
 // 物候三季（farming-depth.md §3.4）：6 月一循环、每季 2 月，与月度灵潮并行
@@ -43,6 +75,8 @@ export const HERB_BY_ID = Object.fromEntries(HERBS.map((h) => [h.id, h])) as Rec
 
 // 境界内最高档灵草（同境界取表中靠后者 = 更进阶）：赠种奇遇与秘境开启行情共用
 export const topRealmHerb = (realm: number): Herb => HERBS.filter((h) => h.realm <= realm).reduce((a, b) => (b.realm >= a.realm ? b : a))
+// 赠种奇遇只能赠普通种子，杂交种必须通过相融获得。
+export const topRealmSeedHerb = (realm: number): Herb => HERBS.filter((h) => !h.hybrid && h.realm <= realm).reduce((a, b) => (b.realm >= a.realm ? b : a))
 
 export const REALM_NAMES = [
   '练气一层', '练气二层', '练气三层', '练气四层', '练气五层',
@@ -330,5 +364,6 @@ export const INITIAL = {
   seeds: {
     qingling: 3, ninglu: 0, ziyun: 0, chisui: 0, longxue: 0, jiuye: 0,
     yuejian: 0, xuexin: 0, jinling: 0, xuanshen: 0, zhuguo: 0, bisui: 0, youming: 0, tianxin: 0, zijinhu: 0,
+    xiaoguang: 0, shuangyue: 0, xuelu: 0, tianxi: 0, chilong: 0,
   } as Record<HerbId, number>,
 }

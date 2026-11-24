@@ -77,7 +77,7 @@ export default function MarketPanel() {
 
       {tab === 'buy' && (
         <div className="flex flex-col gap-2.5">
-          {HERBS.map((h) => {
+          {HERBS.filter((h) => !h.hybrid).map((h) => {
             const price = seedPrice(g, h.id)
             const locked = g.realm < h.realm
             const poor = g.resources.stones < price

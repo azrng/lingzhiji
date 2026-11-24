@@ -1,4 +1,5 @@
 import { canBrew } from '../game/alchemy'
+import { assetUrl } from '../assetUrl'
 import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, HERBS, QUOTA_TARGET, REALM_NAMES } from '../game/constants'
 import { convertRate } from '../game/economy'
 import { REASON_TEXT } from './reasonText'
@@ -29,12 +30,20 @@ export default function AlchemyModal() {
             done ? 'border-gold/50 bg-gold-pale/40' : 'border-gray-200 bg-gray-50'
           }`}
         >
+          {/* 丹炉立绘（roadmap-assets.md #22，T78）：单一造型三态由 UI 区分——空闲灰显、炼制中原样、丹成金光 */}
           {!brewing ? (
-            <span className="text-gray-600">🔥 炉位空闲 · 可开新炉</span>
+            <span className="text-gray-600 flex items-center gap-2">
+              <img src={assetUrl('icon-alchemy-furnace.webp')} alt="" aria-hidden width={36} height={36} className="flex-none opacity-50 grayscale" />
+              炉位空闲 · 可开新炉
+            </span>
           ) : done ? (
-            <span className="text-gold-ink font-medium">🔥 丹成可领 · {brewDef!.name}</span>
+            <span className="text-gold-ink font-medium flex items-center gap-2">
+              <img src={assetUrl('icon-alchemy-furnace.webp')} alt="" aria-hidden width={36} height={36} className="flex-none fx-glow-gold-img" />
+              丹成可领 · {brewDef!.name}
+            </span>
           ) : (
-            <span className="text-gray-600">
+            <span className="text-gray-600 flex items-center gap-2">
+              <img src={assetUrl('icon-alchemy-furnace.webp')} alt="" aria-hidden width={36} height={36} className="flex-none" />
               ⏳ 炼制中 · <b className="text-gray-800">{brewDef!.name}</b>（剩 {brewing!.doneDay - g.day} 天）
             </span>
           )}
@@ -62,6 +71,7 @@ export default function AlchemyModal() {
                 className={`rounded-xl border px-4 py-3 flex flex-col gap-2 ${locked ? 'border-gray-200 bg-gray-100 opacity-70' : 'border-gray-200 bg-gray-50'}`}
               >
                 <div className="flex items-center gap-2 flex-wrap">
+                  <img src={assetUrl(`icon-elixir-${def.id}.webp`)} alt="" aria-hidden width={32} height={32} className="flex-none" />
                   <span className="font-medium text-gray-800">{def.name}</span>
                   <span className="text-xs rounded-full bg-info-50 text-info-600 px-2 py-0.5">
                     {REALM_NAMES[def.realm]}起
@@ -105,7 +115,7 @@ export default function AlchemyModal() {
         </div>
 
         <p className="text-xs text-gray-400 leading-relaxed">
-          入定照常推进炼制（成丹相对提前）；炉位是弟子私产，不受月末定额与收田影响。
+          游戏日自动推进炼制；加速时光会在丹成时停下。炉位是弟子私产，不受月末定额与收田影响。
         </p>
         <div className="flex justify-end">
           <Btn variant="secondary" onClick={close}>关闭</Btn>

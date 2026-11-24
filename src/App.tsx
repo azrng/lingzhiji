@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { installSfxClick, setBgmScene } from './audio'
 import TopBar from './components/TopBar'
 import FieldGrid from './components/FieldGrid'
@@ -22,6 +22,8 @@ import Tutorial from './components/Tutorial'
 import { EventToasts, TabBanner } from './components/EventToast'
 import { useGameStore } from './stores/useGameStore'
 import { useUiStore } from './stores/useUiStore'
+import { seasonOf } from './game/constants'
+import { monthOf } from './game/economy'
 
 export default function App() {
   const started = useGameStore((s) => s.started)
@@ -50,6 +52,35 @@ function GameScreen() {
   const choiceDismissedId = useUiStore((s) => s.choiceDismissedId)
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
+  const [secondsLeft, setSecondsLeft] = useState(60)
+
+  // 只计算前台可操作的时间；弹窗和切换标签期间不补算，避免玩家错过日结或月末准备。
+  useEffect(() => {
+    let remaining = 60_000
+    let last = performance.now()
+    setSecondsLeft(60)
+    const resetClock = () => { last = performance.now() }
+    document.addEventListener('visibilitychange', resetClock)
+    const timer = window.setInterval(() => {
+      const now = performance.now()
+      const elapsed = now - last
+      last = now
+      const state = useGameStore.getState()
+      const ui = useUiStore.getState()
+      if (document.hidden || document.querySelector('[data-game-modal]') || !state.game.tutorialDone ||
+          state.game.phase !== 'day' || state.tabBanner || state.saveError || ui.flash || ui.timePaused) return
+      remaining -= Math.min(elapsed, 1000)
+      if (remaining <= 0) {
+        remaining = 60_000
+        state.act({ type: 'END_DAY' })
+      }
+      setSecondsLeft(Math.ceil(remaining / 1000))
+    }, 250)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', resetClock)
+    }
+  }, [game.day])
 
   // 日志差量 → toast：dispatch 更新 game 后，与上次快照比对新增条目
   const lastLogRef = useRef<string[] | null>(null)
@@ -83,9 +114,10 @@ function GameScreen() {
   }, [])
 
   return (
-    <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
+    // data-season 驱动 theme.css 物候三季底图切换（roadmap-assets.md #23，T78）；seasonOf 自带跨年取模
+    <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
-        <TopBar />
+        <TopBar secondsLeft={secondsLeft} />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-5 min-w-0">
             <FieldGrid />

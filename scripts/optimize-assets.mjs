@@ -46,6 +46,20 @@ const SPEC = [
   { file: 'spirit-herbs-growth-extra-sheet.png', q: 85, in: join(backup, 'spirit-herbs-growth-extra-sheet.png'), out: join(pub, 'spirit-herbs-growth-extra-sheet.webp') },
   { file: 'market-goods-extra-sheet.png', q: 85 },
   { file: 'fx-mutation-shimmer.png', half: [256, 256], q: 85 },
+  // T78 素材（2026-11-24 到货即复核通过）：原稿已在备份目录（in 指 backup，out 显式指目标）。
+  // 杂交两张减半安全（1536x1024→768x512、2048x2560→1024x1280，格 512→256 整除，Sprite 百分比定位不受影响）；
+  // 渡劫天幕全屏 cover 保持原尺寸 q80（同 scene-* 先例）；图标类显示 ≤40px 保持原尺寸；
+  // 三季灵田背景落 src/assets 供 theme.css 相对引用走打包器（子路径部署安全，同 spirit-garden-background）
+  { file: 'spirit-herbs-hybrid-sheet.png', half: [768, 512], q: 85, in: join(backup, 'spirit-herbs-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-hybrid-sheet.webp') },
+  { file: 'spirit-herbs-growth-hybrid-sheet.png', half: [1024, 1280], q: 85, in: join(backup, 'spirit-herbs-growth-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-growth-hybrid-sheet.webp') },
+  { file: 'scene-tribulation.jpg', q: 80, in: join(backup, 'scene-tribulation.jpg'), out: join(pub, 'scene-tribulation.webp') },
+  { file: 'icon-heart-lamp.png', q: 85, in: join(backup, 'icon-heart-lamp.png'), out: join(pub, 'icon-heart-lamp.webp') },
+  { file: 'icon-heart-lamp-off.png', q: 85, in: join(backup, 'icon-heart-lamp-off.png'), out: join(pub, 'icon-heart-lamp-off.webp') },
+  { file: 'icon-alchemy-furnace.png', half: [256, 256], q: 85, in: join(backup, 'icon-alchemy-furnace.png'), out: join(pub, 'icon-alchemy-furnace.webp') },
+  ...['icon-elixir-juqi', 'icon-elixir-ningshen', 'icon-elixir-peiyuan', 'icon-elixir-longxue', 'icon-elixir-tianxin']
+    .map(n => ({ file: `${n}.png`, q: 85, in: join(backup, `${n}.png`), out: join(pub, `${n}.webp`) })),
+  ...['spirit-garden-spring.jpg', 'spirit-garden-summer.jpg', 'spirit-garden-autumn.jpg']
+    .map(n => ({ file: n, q: 80, in: join(backup, n), out: join(root, 'src', 'assets', n.replace('.jpg', '.webp')) })),
 ]
 
 mkdirSync(backup, { recursive: true })

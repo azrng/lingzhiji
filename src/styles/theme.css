@@ -75,12 +75,17 @@ body {
 }
 
 /* 灵田主界面使用山野场景，纸色蒙层保持文字与状态清晰。
-   背景图从 public/ 移入 src/assets/：CSS 相对 url 走打包器，子路径部署（base）下才会被正确重写。 */
+   背景图从 public/ 移入 src/assets/：CSS 相对 url 走打包器，子路径部署（base）下才会被正确重写。
+   物候三季底图（roadmap-assets.md #23，T78）：App 按当前物候设 data-season，未标注的 game-world（如任务堂）沿用默认底图。 */
 .game-world {
+  --world-img: url('../assets/spirit-garden-background.webp');
   background:
     linear-gradient(to bottom, color-mix(in srgb, var(--color-gray-50) 22%, transparent), color-mix(in srgb, var(--color-primary-100) 54%, transparent)),
-    url('../assets/spirit-garden-background.webp') center top / cover fixed;
+    var(--world-img) center top / cover fixed;
 }
+.game-world[data-season='sprout'] { --world-img: url('../assets/spirit-garden-spring.webp'); }
+.game-world[data-season='grow'] { --world-img: url('../assets/spirit-garden-summer.webp'); }
+.game-world[data-season='store'] { --world-img: url('../assets/spirit-garden-autumn.webp'); }
 
 .field-garden {
   background: color-mix(in srgb, var(--color-primary-50) 80%, transparent);
@@ -122,6 +127,9 @@ body {
 }
 .fx-pulse-error { animation: fx-pulse-error 0.6s ease-out 1; }
 .fx-glow-gold { box-shadow: 0 0 10px color-mix(in srgb, var(--color-gold) 35%, transparent); }
+
+/* 丹成金光（roadmap-assets.md #22，T78）：drop-shadow 沿立绘 alpha 轮廓发光，适合透明底 img（fx-glow-gold 的 box-shadow 只适合盒状元素） */
+.fx-glow-gold-img { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-gold) 45%, transparent)); }
 
 /* 按压反馈（§3.3）：用 animation 而非 transition，避免与组件级 transition-* 工具类互相覆盖 */
 @keyframes fx-press {

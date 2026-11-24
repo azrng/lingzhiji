@@ -31,3 +31,7 @@ last_updated: 2026-11-19
 | lingzhiji | 入定挂起抉择（选择式奇遇二期） | 设计 | `design/lingzhiji/encounter-choices.md` | approved | DES-LINGZHIJI-ECHOICE-001 → REQ-LINGZHIJI-ECHOICE-001 |
 | lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 需求 | `requirements/lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
 | lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 设计 | `design/lingzhiji/alchemy.md` | approved | DES-LINGZHIJI-ALCHEMY-001 → REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 灵植词根杂交（词根遗传因子，T76） | 需求 | `requirements/lingzhiji/herb-hybrid.md` | in-review | REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 灵植词根杂交（词根遗传因子，T76） | 设计 | `design/lingzhiji/herb-hybrid.md` | in-review | DES-LINGZHIJI-HYBRID-001 → REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 筑基渡劫试炼（门槛版天劫，T77） | 需求 | `requirements/lingzhiji/tribulation.md` | in-review | REQ-LINGZHIJI-TRIBULATION-001 |
+| lingzhiji | 筑基渡劫试炼（门槛版天劫，T77） | 设计 | `design/lingzhiji/tribulation.md` | in-review | DES-LINGZHIJI-TRIBULATION-001 → REQ-LINGZHIJI-TRIBULATION-001 |

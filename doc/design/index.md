@@ -35,6 +35,8 @@ relations:
 | lingzhiji | 市场事件与行情周期（月度事件池 / 15 日预告下月 / 按草定向系数 / 存档 v8） | `lingzhiji/market-events.md` | approved | REQ-LINGZHIJI-MARKET-001 |
 | lingzhiji | 入定挂起抉择（特殊奇遇挂起 / 出关二选一 / 存档 v10 共享窗口） | `lingzhiji/encounter-choices.md` | approved | REQ-LINGZHIJI-ECHOICE-001 |
 | lingzhiji | 炼丹坊（5 丹方 / 炉位 / 成丹即服 / 存档 v10 共享窗口） | `lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 灵植词根杂交（词根表 15 / 配方 5 组 / 相融收获结算 / 存档 v11 共享窗口） | `lingzhiji/herb-hybrid.md` | in-review | REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 筑基渡劫试炼（520 拦截 / 9 道限时拼写 / 心灯 3 / 零惩罚重试 / 存档 v11 共享窗口） | `lingzhiji/tribulation.md` | in-review | REQ-LINGZHIJI-TRIBULATION-001 |
 
 契约：存档契约 CON-LINGZHIJI-SAVE-001 已落地为 `src/game/types.ts` + `src/game/save.ts`（代码为事实来源，历史草案 `doc/contracts/lingzhiji/save-data.md` 已标 superseded）；词库 JSON 索引见 `doc/contracts/lingzhiji.md`。
 

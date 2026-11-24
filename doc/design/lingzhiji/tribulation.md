@@ -15,6 +15,8 @@ relations:
 
 # 筑基渡劫试炼设计（T77）
 
+> 2026-11-24 方向调整：限时拼写门槛暂不实施；现行方案草案见 `farming-goals.md`。本文件保留为历史备选。
+
 ## 1. 需求追溯
 
 - 关联需求：REQ-LINGZHIJI-TRIBULATION-001（全节）

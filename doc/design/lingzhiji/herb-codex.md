@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: herb-codex
 status: approved
-last_updated: 2026-11-19
+last_updated: 2026-11-24
 relations:
   - doc/requirements/lingzhiji/herb-codex.md
   - doc/design/lingzhiji/farming.md
@@ -32,6 +32,8 @@ relations:
 ## 3. 技术设计
 
 ### 3.1 草药扩容（HERBS 6 → 15）
+
+> 2026-11-24 起全表扩至 **20 种**：新增 5 种杂交灵植（realm 9 筑基后，词根/配方/相融获取与图鉴「发现 X/5 · 已培育 X/5」口径见 `herb-hybrid.md`），本节 15 种普通草口径不变。
 
 新增 9 种（数值为**初版建议值**，sim 500 局验证后定稿；卖价沿「种子价 ×0.75~0.9」惯例，高境界填龙血藤/九叶莲之间的空档）：
 

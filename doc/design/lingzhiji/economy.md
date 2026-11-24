@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: economy
 status: approved
-last_updated: 2026-11-15
+last_updated: 2026-11-24
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -37,6 +37,7 @@ relations:
 **购买**（种子 ×15 + 功法残卷 + 珍品架）：
 
 - 种子价 = 表价；练气六层起自动 9 折，单价**向上取整**（`Math.ceil(p * 0.9)`）；残卷不折
+- 杂交灵植种子**不进坊市**（2026-11-24 起：列表过滤 + 引擎 `BUY_SEED` 对 `hybrid` 草返回 `INVALID_TARGET` 双保险），唯一获取途径是相融育种（herb-hybrid.md §3.4）；成株卖出/定额/委托交付照常
 - 灵石不足 → 按钮条件不足态并显示缺口；所有种子开局即可买
 - 商品项展示：种植境界、播种灵气、库存、当前可种状态；购买未达境界种子前弹确认「当前境界无法播种，仍要购买？」可取消（PRD §9）
 - **珍品架（T64，趣味走查 P0-a 轻量版）**：灵石中价消耗端——聚灵符 80（明日灌注翻倍，同灵泉事件口径）/ 润土符 60（全田缺水计数清零并视同当日浇灌）。**不限购**（效果日限天然防囤积），动机是给灵石一个策略性去处而非数值膨胀

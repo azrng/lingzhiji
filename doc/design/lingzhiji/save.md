@@ -51,6 +51,7 @@ relations:
 - **v7 → v8（2026-11-19 市场事件，已落地）**：补 `market` 空状态（`{ current: null, next: null }`——当月无事件，下个 15 日正常预掷）；清理 `pendingTomorrow.marketMult` 残留（全局行情随旧「坊市行情」事件移除）；导入校验覆盖 current/next 事件 id 白名单（见 market-events.md §3.2）
 - **v8 → v9（2026-11-19 图鉴与变异，已落地）**：草药 6→15——`seeds`/`inventory` 补 9 个新键（默认 0）；补 `codex`（`{ unlocked, harvested, mutants }`，由库存反推初始解锁、计数从零起）；残缺记录（缺旧 6 草键的脏档）保持原样交 validate 拦截不静默重建；导入校验覆盖 codex 全草键与数值域（见 herb-codex.md §3.5）
 - **v9 → v10（2026-11-21 炼丹坊 / 入定挂起抉择，已落地；两功能共享 v10 窗口，炼丹坊先落地定号）**：补 `alchemy = { brewing: null }` 空炉位；导入校验 brewing 为 null 或 `{ 丹方 id 白名单, doneDay 正整数 }`——**doneDay 不设 ≥ day 下限**（成丹后可多日不领，`doneDay < day` 是合法挂起态，硬校验会误杀存档）；入定挂起抉择随后在同一迁移内补 `encounter.pendingChoice`（见 encounter-choices.md §3.5）
+- **v10 → v11（2026-11-24 词根杂交，已落地，DES-LINGZHIJI-HYBRID-001）**：仅补 5 个杂交灵植空键——`seeds`/`inventory` 默认 0、`codex` 默认 `{ unlocked: false, harvested: 0, mutants: 0 }`，旧字段原样交 validate。委托结构（`herb` + 可选 `extra`）向后兼容，旧单草委托零改写免迁移；迁移只在读入时内存升格，下一次 dispatch 持久化时自然写回 v11（惰性回写）。委托校验同步修复存量引用错误：奖励金额原误读 offer 顶层 `x.amount`（恒 undefined → 校验恒 false，**自 v6 起任何生成了委托选项的真实存档重载即被 BAD_SHAPE 拒档**，既有绿测属空转绿），改读 `reward.amount`，并新增 `extra` 异草校验（与主草同草拒绝，见 cultivation-commissions.md §3.3）
 - 后续结构变更继续在 `migrations: ((old) => new)[]` 顺序迁移链追加；迁移只在新版本代码中新增，旧档读入即升格后入库——该链是 M2+ 内容扩展的标准通道
 - 二期境界扩展等按 PRD §5.2 要求保留已有修为、种植、资源与学习记录，不得清空进度
 

@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: encounters
 status: approved
-last_updated: 2026-11-19
+last_updated: 2026-11-24
 relations:
   - doc/requirements/lingzhiji/encounters.md
   - doc/design/lingzhiji/core-loop.md
@@ -90,7 +90,7 @@ endDay:
 | `bundle` | `{ effects: EventEffect[] }` | 顺序循环结算既有 `applyEvent` 分支，组合效果不再新增定制 kind |
 
 （原为 3 个 kind，含 `yieldMult`；灵田异变改为保底变异联动 herb-codex 后移除，产量翻倍语义由变异结算承接。）
-其余效果全复用现有 7 种。`hermitSeeds` 的 herb 在结算时按当前境界可种最高档解析（不存死值，跨境界存档迁移安全）。
+其余效果全复用现有 7 种。`hermitSeeds` 的 herb 在结算时按当前境界可种最高档解析（不存死值，跨境界存档迁移安全）。赠种只赠普通灵植（2026-11-24 起 `topRealmSeedHerb` 显式排除 `hybrid` 杂交种——杂交种唯一获取途径是相融育种，见 herb-hybrid.md §3.4）。
 
 ### 3.5 存档 v6→v7（save.md migrations 链追加）
 

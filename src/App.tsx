@@ -53,6 +53,8 @@ function GameScreen() {
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
   const [secondsLeft, setSecondsLeft] = useState(60)
+  // 是否有弹窗开着：计时因此冻结，顶栏据此显示暂停提示（否则冻结的倒计时看起来像还在走）
+  const [modalBlocking, setModalBlocking] = useState(false)
 
   // 只计算前台可操作的时间；弹窗和切换标签期间不补算，避免玩家错过日结或月末准备。
   // 已「暂且搁下」的待决机缘同样暂停（挂起态不清除会一直挡加速时光，此处口径保持一致），
@@ -69,7 +71,10 @@ function GameScreen() {
       last = now
       const state = useGameStore.getState()
       const ui = useUiStore.getState()
-      if (document.hidden || document.querySelector('[data-game-modal]') || !state.game.tutorialDone ||
+      // 弹窗判定只在这里查一次：暂停计时与顶栏提示共用，保证提示与实际暂停原因一致
+      const modalOpen = !!document.querySelector('[data-game-modal]')
+      setModalBlocking(modalOpen)
+      if (document.hidden || modalOpen || !state.game.tutorialDone ||
           state.game.phase !== 'day' || state.tabBanner || state.saveError || ui.flash || ui.timePaused ||
           state.game.encounter.pendingChoice) return
       remaining -= Math.min(elapsed, 1000)
@@ -120,7 +125,7 @@ function GameScreen() {
     // data-season 驱动 theme.css 物候三季底图切换（roadmap-assets.md #23，T78）；seasonOf 自带跨年取模
     <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
-        <TopBar secondsLeft={secondsLeft} />
+        <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-5 min-w-0">
             <FieldGrid />

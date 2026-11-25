@@ -193,7 +193,10 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(page.getByRole('button', { name: '坊市' }))
     const marketDialog = page.getByRole('dialog', { name: '坊市' })
     await expect(marketDialog.getByText('持有灵石 50')).toBeVisible()
+    // 弹窗期间自动计时冻结：顶栏提示暂停，关闭后恢复倒计时文案
+    await expect(page.locator('header').getByText('弹窗期间计时已暂停')).toBeVisible()
     await clickButton(marketDialog.getByRole('button', { name: '关闭坊市' }))
+    await expect(page.locator('header').getByText(/约 \d+ 秒后自动进入下一日/)).toBeVisible()
 
     // 结束一天（T79 时制）：手动日结已由「加速时光」取代，从预览读实际推进天数（≤3、待决机缘处停）
     await clickButton(page.getByRole('button', { name: '加速时光' }))

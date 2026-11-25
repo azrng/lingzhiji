@@ -56,6 +56,9 @@ export function rollOffers(s: GameState, month: number, rng: Rng): CommissionOff
         const count = Math.max(1, Math.ceil(COMMISSION_QUOTA_EQUIV / (selected.kind === 'pair' ? 2 : 1) / convertRate(HERB_BY_ID[herb])))
         const extra = selected.kind === 'pair' ? { herb: selected.recipe.parents[1], count: Math.max(1, Math.ceil(COMMISSION_QUOTA_EQUIV / 2 / convertRate(HERB_BY_ID[selected.recipe.parents[1]]))) } : undefined
         offers.push({ id: `m${month}-${herb}-${selected.recipe.id}`, herb, count, ...(extra ? { extra } : {}), reward: rewardOf(s, herb, count, rng, extra) })
+        // 组合草也登记 taken，防止第三份抽中与第二份重复的草（同草两份仅 id 不同，展示重复）
+        taken.add(herb)
+        if (extra) taken.add(extra.herb)
         continue
       }
     }

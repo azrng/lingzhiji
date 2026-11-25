@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { monthOf } from '../game/economy'
+import { dayInMonth, monthOf } from '../game/economy'
 import { QI_CAP, REALM_EXP, REALM_NAMES, seasonDefOf } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
@@ -18,6 +18,7 @@ export default function TopBar({ secondsLeft }: { secondsLeft: number }) {
   const setTimePaused = useUiStore((s) => s.setTimePaused)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const checkedToday = g.streak.lastCheckinDay === g.realDay.today
+  const monthDay = dayInMonth(g.day)
 
   return (
     <header className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-4 py-4 mb-5 grid grid-cols-2 items-center gap-3 sm:px-5 md:flex md:gap-5 lg:gap-8 md:flex-wrap">
@@ -28,10 +29,10 @@ export default function TopBar({ secondsLeft }: { secondsLeft: number }) {
       <div className="order-2 md:order-none">
         <div className="text-xs text-gray-500 tracking-widest">入宗时日</div>
         <div className="mt-1 text-base text-info-600 font-semibold tracking-wide">
-          第 {monthOf(g.day)} 月 · 第 {((g.day - 1) % 30) + 1} 天
+          第 {monthOf(g.day)} 月 · 第 {monthDay} 天
           <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
         </div>
-        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : ((g.day - 1) % 30) + 1 === 30 ? `月末 · 请准备定额，约 ${secondsLeft} 秒后结算` : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
+        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : monthDay === 30 ? `月末 · 请准备定额，约 ${secondsLeft} 秒后结算` : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
         <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
       </div>
       <div className="order-3 md:order-none min-w-0 md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">

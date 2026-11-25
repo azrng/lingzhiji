@@ -55,6 +55,8 @@ function GameScreen() {
   const [secondsLeft, setSecondsLeft] = useState(60)
 
   // 只计算前台可操作的时间；弹窗和切换标签期间不补算，避免玩家错过日结或月末准备。
+  // 已「暂且搁下」的待决机缘同样暂停（挂起态不清除会一直挡加速时光，此处口径保持一致），
+  // 玩家经「处理待决机缘」结清后恢复走时。
   useEffect(() => {
     let remaining = 60_000
     let last = performance.now()
@@ -68,7 +70,8 @@ function GameScreen() {
       const state = useGameStore.getState()
       const ui = useUiStore.getState()
       if (document.hidden || document.querySelector('[data-game-modal]') || !state.game.tutorialDone ||
-          state.game.phase !== 'day' || state.tabBanner || state.saveError || ui.flash || ui.timePaused) return
+          state.game.phase !== 'day' || state.tabBanner || state.saveError || ui.flash || ui.timePaused ||
+          state.game.encounter.pendingChoice) return
       remaining -= Math.min(elapsed, 1000)
       if (remaining <= 0) {
         remaining = 60_000

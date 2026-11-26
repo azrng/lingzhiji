@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: herb-hybrid
 status: in-review
-last_updated: 2026-11-24
+last_updated: 2026-11-26
 relations:
   - doc/requirements/lingzhiji/herb-hybrid.md
   - doc/design/lingzhiji/farming.md
@@ -192,5 +192,5 @@ HARVEST（farming.ts 收获分支，gainHerb 之后、清茬之前插入）:
 | HERB_ROOTS 字段 | `gloss` + `examples` 元组 | `meaning` + `examples` 单字符串 | 字段名以代码为准 |
 | 相融日志 | 首次「灵气交融，凝结…×2」、后续简写「{名}种子 +1」 | 统一完整文案「{A}（{rootA} {义A}）与{B}（{rootB} {义B}）相融，获得种子 ×{N}」 | 简化实现，如需简写随文案打磨任务 |
 | fx 飘字/粒子 | `fxForEntry` 相融判据（icon ✨ + title 含「相融」→ 金紫粒子+飘字） | **未实现**（fx.ts 无相融分支，仅 event toast） | 待补（记入待办，不阻塞玩法） |
-| 独立 `hybrids.test.ts` | §6 验证清单第 1 项 | 未建独立文件；迁移用例落 `codex.test.ts`「存档 v11」，其余覆盖由实机走查承担 | 杂交链路专项单测缺口待补 |
+| 独立 `hybrids.test.ts` | §6 验证清单第 1 项 | 未建独立文件；迁移用例落 `codex.test.ts`「存档 v11」，其余覆盖由实机走查承担 | **已补（2026-11-26）**：`hybrids.test.ts` 13 例覆盖清单第 1 项全部条目（双向匹配/三态/首次与后续种子量/图鉴解锁/不双触发/宵光免疫阵法波动/坊市与赠种排除/20 草链路抽样/组合委托生成与原子交付）；`extra` 导入校验落 `recovery.test.ts`「存档 v11 组合委托校验」3 例 |
 | 数值 | 初版建议值（§3.2） | 已按建议值入库 | sim 平衡细评未做，定稿前维持待确认 |

@@ -155,8 +155,8 @@ export function Sprite({
 // 已通过真实 alpha 透明、行序与逐格裁切复核。遗留（缺陷与重绘要求见 roadmap-assets.md T68 章节）：
 // 生长图行 3–7 成熟帧基线下沉 12–22% 待重排；幽冥花素白配色与坊市袋装 #16 紫花不一致待拍板
 export const EXTRA_HERB_ASSETS_READY = true
-// 杂交图集需要完成素材复核后再点亮。
-export const HYBRID_ASSETS_READY = false
+// 杂交图集（T78 点亮）：立绘 3×2 末格留空、生长图 4 列（阶段）×5 行（草种）；复核与走查记录见 tasks/T78.md。
+export const HYBRID_ASSETS_READY = true
 
 // 灵草视觉（T56/T65）：前 6 种走 3×2 素材图集（spirit-herbs-sheet，按 HERBS 顺序定位）；
 // 第 7–15 种走补充图集（spirit-herbs-extra-sheet 3×3，EXTRA_HERB_ASSETS_READY 点亮）；

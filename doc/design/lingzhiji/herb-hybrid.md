@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: herb-hybrid
 status: in-review
-last_updated: 2026-11-26
+last_updated: 2026-11-28
 relations:
   - doc/requirements/lingzhiji/herb-hybrid.md
   - doc/design/lingzhiji/farming.md
@@ -121,14 +121,14 @@ HARVEST（farming.ts 收获分支，gainHerb 之后、清茬之前插入）:
 | `CodexModal` | 总览「收集 X/20 · 变异 Y/20」（HERBS.length 派生自动）；杂交草按 realm=9 分出新组「筑基」（REALM_NAMES 派生自动）；条目加**词根行**：普通草显示「词根：noct-（夜）· nocturnal 夜行」；杂交草显示拆解「noct-（夜）× lumin-（光）」+ 父母名；未解锁草词根行同「？？？」（保持收集悬念） |
 | `FieldGrid` | 预兆徽章（§3.3）；生长图路由第三分支：`herbIdx>=15 && HYBRID_ASSETS_READY` → `spirit-herbs-growth-hybrid-sheet.webp`（4 列×5 行，row=herbIdx-15），否则 emoji 兜底 |
 | `PlantModal`（同文件） | 杂交草 5 行自动进列表（realm 过滤后筑基组）；行内特质位标注「杂交种 · 相融所得」；库存 0 时禁用文案「需相融育种」而非「可去坊市」 |
-| `ui.tsx` | `HerbSprite` 第四分支：`idx>=15 && HYBRID_ASSETS_READY` → `spirit-herbs-hybrid-sheet.webp`（3×2 网格，col=(idx-15)%3, row=floor((idx-15)/3)）；新开关 `HYBRID_ASSETS_READY`（默认 false，emoji 兜底） |
+| `ui.tsx` | `HerbSprite` 第四分支：`idx>=15 && HYBRID_ASSETS_READY` → `spirit-herbs-hybrid-sheet.webp`（3×2 网格，col=(idx-15)%3, row=floor((idx-15)/3)）；新开关 `HYBRID_ASSETS_READY`（初始 false、emoji 兜底；2026-11-28 T78 复核后置 true 点亮） |
 | `fx.ts` | `fxForEntry` 相融判据与飘字 label 提取 |
 
 ### 3.6 素材（外部绘图 AI 生成，规格登记 roadmap-assets.md）
 
 - 两张新图集：`spirit-herbs-hybrid-sheet.png`（立绘 3×2，5 格用）+ `spirit-herbs-growth-hybrid-sheet.png`（生长 4 阶段×5 行）——规格、逐株父母基因绘制要点与质量硬要求见 `roadmap-assets.md` **#18/#19**（2026-11-24 登记段），由外部绘图 AI 生成
 - 交付管线：PNG 原稿落 `design/original-assets/` → `optimize-assets.mjs` SPEC 扩行转 WebP（两图网格整除可安全减半）；复核=T68 同款程序化体检 + 无头实机裁切走查
-- 门控：`HYBRID_ASSETS_READY=false` 时 emoji 兜底（杂交草 emoji：宵光花 🌟 / 霜月草 ❄️ / 血露花 🌺 / 天息草 🍃 / 赤龙果 🔥）；实机复核通过后置 true（T65/T68 同款点亮流程）
+- 门控：`HYBRID_ASSETS_READY=false` 时 emoji 兜底（杂交草 emoji：宵光花 🌟 / 霜月草 ❄️ / 血露花 🌺 / 天息草 🍃 / 赤龙果 🔥）；实机复核通过后置 true（T65/T68 同款点亮流程）。**2026-11-28 已置 true 点亮**（T78；复核与走查记录见 `roadmap-assets.md` T76 登记段）
 - 降级备选：若绘图 AI 产出质量不达标（T64 缺陷同款问题反复），回退程序调色方案（T70 管线，父母底图融合生成）——门控常量切换，零代码风险；手绘精修二期
 - 变异光效/商品袋：零新增（变异 shimmer 复用；杂交种不入坊市）
 
@@ -156,7 +156,7 @@ HARVEST（farming.ts 收获分支，gainHerb 之后、清茬之前插入）:
 | 配方相邻未成熟 | 两田挂相融徽章（预兆），无日志 |
 | 邻株未成熟收获 | 不触发，行为与现版一致 |
 | 未解锁图鉴 | 杂交草行剪影 +「？？？」+ 筑基名（不剧透词根拆解） |
-| 素材未点亮 | emoji 兜底（门控 false），其余链路完全一致 |
+| 素材未点亮 | emoji 兜底（门控 false），其余链路完全一致；2026-11-28 已点亮，此态仅在门控回退时出现 |
 | 旧档（v10） | 迁移补 5 键，未触相融前行为与现版一致 |
 
 ## 5. 交互与异常

@@ -85,22 +85,27 @@ async function readSave(page: Page): Promise<{
   }, SAVE_KEY)
 }
 
-// 任务堂答题循环：优先按 learnMap 点正确释义（满分路径），无映射时点第一个可用选项（未合格路径）
-async function answerQuiz(page: Page, learnMap: Record<string, string>): Promise<void> {
+// 任务堂答题循环：满分路径按 learnMap 点正确释义；全错路径点一个确定的错误释义；
+// 词表里查不到映射时退回点第一个可用选项。
+// 全错路径不能偷懒点第一个：选项顺序由新档种子（Date.now()）乱序，每题有 1/4 概率蒙对，
+// 蒙对 ≥6 题就走进合格发奖分支（实测约 1.7%），「未合格档发奖」断言会偶发失败
+async function answerQuiz(page: Page, learnMap: Record<string, string>, mode: 'fullScore' | 'allWrong'): Promise<void> {
   const dialog = page.getByRole('dialog', { name: '任务堂' })
   for (let i = 0; i < 10; i++) {
     const word = await dialog.locator('.font-serif.text-4xl').textContent()
     const meaning = word ? learnMap[word.trim()] : undefined
-    const option = meaning
-      ? dialog.getByRole('button', { name: meaning, exact: true })
-      : dialog.locator('.grid button:not([disabled])').first()
+    const option = !meaning
+      ? dialog.locator('.grid button:not([disabled])').first()
+      : mode === 'fullScore'
+        ? dialog.getByRole('button', { name: meaning, exact: true })
+        : dialog.locator('.grid button:not([disabled])').filter({ hasNotText: meaning }).first()
     await clickButton(option)
     // 作答后出现对错反馈与「下一题」（第 10 题为「查看结果」）
     await expect(dialog.getByRole('button', { name: /下一题|查看结果/ })).toBeVisible()
     await clickButton(dialog.getByRole('button', { name: /下一题|查看结果/ }))
   }
-  // 结果页分数与放行文案
-  await expect(dialog.getByText(/合格|未达合格线/)).toBeVisible()
+  // 结果页放行文案按路径钉死：走错分支（如全错路径蒙对合格）在这里直接暴露
+  await expect(dialog.getByText(mode === 'fullScore' ? /^合格/ : /未达合格线/)).toBeVisible()
 }
 
 // 从任务堂学习页抓取「词 → 释义」映射：新档首场 10 词全部来自该页展示
@@ -153,7 +158,7 @@ async function finishDailyQuiz(page: Page, mode: 'fullScore' | 'allWrong'): Prom
   expect(Object.keys(learnMap)).toHaveLength(10)
 
   await clickButton(dialog.getByRole('button', { name: '已看完，开始测验' }))
-  await answerQuiz(page, mode === 'fullScore' ? learnMap : {})
+  await answerQuiz(page, learnMap, mode)
   await clickButton(dialog.getByRole('button', { name: '确认结果，领取奖励' }))
   await expect(dialog).toBeHidden()
 }

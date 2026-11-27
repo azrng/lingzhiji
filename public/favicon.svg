@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 站点图标：与顶栏徽标同款（黛青圆角方块 + 宋体「植」）；色值与字体取自 theme.css 的 color-primary-700、color-gray-50、font-serif 三个变量 -->
+  <rect width="64" height="64" rx="16" fill="#203F34"/>
+  <text x="32" y="47" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="42" fill="#FFFDF8">植</text>
+</svg>

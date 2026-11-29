@@ -35,7 +35,7 @@ relations:
 | lingzhiji | 市场事件与行情周期（月度事件池 / 15 日预告下月 / 按草定向系数 / 存档 v8） | `lingzhiji/market-events.md` | approved | REQ-LINGZHIJI-MARKET-001 |
 | lingzhiji | 入定挂起抉择（特殊奇遇挂起 / 出关二选一 / 存档 v10 共享窗口） | `lingzhiji/encounter-choices.md` | approved | REQ-LINGZHIJI-ECHOICE-001 |
 | lingzhiji | 炼丹坊（5 丹方 / 炉位 / 成丹即服 / 存档 v10 共享窗口） | `lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
-| lingzhiji | 灵植词根杂交（词根表 15 / 配方 5 组 / 相融收获结算 / 存档 v11 共享窗口） | `lingzhiji/herb-hybrid.md` | in-review | REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 灵植词根杂交（词根表 15 / 配方 5 组 / 相融收获结算 / 存档 v11 共享窗口） | `lingzhiji/herb-hybrid.md` | approved | REQ-LINGZHIJI-HYBRID-001 |
 | lingzhiji | 筑基渡劫试炼（历史备选） | `lingzhiji/tribulation.md` | 暂停 | REQ-LINGZHIJI-TRIBULATION-001 |
 | lingzhiji | 杂交与委托种植目标（T80） | `lingzhiji/farming-goals.md` | in-review | REQ-LINGZHIJI-FARMING-GOALS-001 |
 

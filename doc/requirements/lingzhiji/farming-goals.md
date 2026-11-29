@@ -3,7 +3,7 @@ doc_id: REQ-LINGZHIJI-FARMING-GOALS-001
 doc_type: requirement
 module: lingzhiji
 feature: farming-goals
-status: in-review
+status: approved
 last_updated: 2026-11-29
 relations:
   - doc/requirements/lingzhiji/herb-hybrid.md
@@ -21,7 +21,7 @@ relations:
 
 以种田为主要游玩过程：玩家选择灵植堂委托、安排播种和交付，在邻作中发现杂交配方，再通过培育杂交灵植完成图鉴目标。筑基保留修为达标自动突破和现有仪式，不以限时拼写试炼作为门槛。原渡劫门槛草案暂停，本方案不引入答题或 FSRS 新规则。
 
-本需求补充已有杂交及委托方案；普通灵草的五组配方、词根内容及杂交草具体数值仍按各自草案确认，不因方向确认视为数值已定。素材以既有 T76/T78 实际进度为准，程序调色或外部素材的选择待相关任务协调。
+本需求补充已有杂交及委托方案；普通灵草的五组配方、词根内容及杂交草具体数值仍按各自草案确认，不因方向确认视为数值已定。素材路线已定外部绘图 AI 并全部点亮（T78），渡劫素材 #20/#21 已于 2026-11-29 出库。
 
 ## 玩法规则草案
 

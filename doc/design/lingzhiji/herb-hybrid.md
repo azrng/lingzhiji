@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-HYBRID-001
 doc_type: design
 module: lingzhiji
 feature: herb-hybrid
-status: in-review
+status: approved
 last_updated: 2026-11-29
 relations:
   - doc/requirements/lingzhiji/herb-hybrid.md
@@ -14,7 +14,7 @@ relations:
   - doc/design/lingzhiji/roadmap-assets.md
 ---
 
-# 灵植词根杂交设计（T76）
+# 灵植词根杂交设计（T75 立项，T80 落地）
 
 > 2026-11-24 落地核对（实现提交 7b5b9f1，独立验证走查通过）：§3 全部机制已实现——词根表、5 组配方、相融结算（首发现 ×2）、田格三态徽章、图鉴词根/父本与「发现 X/5 · 已培育 X/5」、播种弹层无购买入口、坊市/赠种/委托种子奖励全路径排除、宵光特质（免阵法波动，engine.applyEvent）与 v10→v11 迁移。与设计的差异见 §8；数值仍为初版建议值（§8 待确认），status 保持 in-review。
 >
@@ -183,7 +183,7 @@ HARVEST（farming.ts 收获分支，gainHerb 之后、清茬之前插入）:
 ## 7. 实施时同步项（阶段 1 清单）
 
 - `save.md` v11 迁移段、`farming.md`/`herb-codex.md`（HERBS 20 与相融分支）随实现同批转 in-review 更新；`roadmap-assets.md` 登记 2 张 hybrid 素材
-- `tribulation.md`（DES）与本设计共享 v11 窗口——T77 落地时确认本功能已占号
+- `tribulation.md`（DES）与本设计共享 v11 窗口；v11 已由 T80 落地占用，T77 方向已暂停（2026-11-29）
 - T71（M5 场景）实现搬移 FieldGrid/CodexModal 时，本包增量（词根行/杂交组/相融徽章/图集路由）随之适配
 
 ## 8. 落地差异与待确认（2026-11-24 实现核对）

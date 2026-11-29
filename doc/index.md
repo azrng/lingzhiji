@@ -31,9 +31,9 @@ last_updated: 2026-11-19
 | lingzhiji | 入定挂起抉择（选择式奇遇二期） | 设计 | `design/lingzhiji/encounter-choices.md` | approved | DES-LINGZHIJI-ECHOICE-001 → REQ-LINGZHIJI-ECHOICE-001 |
 | lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 需求 | `requirements/lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
 | lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 设计 | `design/lingzhiji/alchemy.md` | approved | DES-LINGZHIJI-ALCHEMY-001 → REQ-LINGZHIJI-ALCHEMY-001 |
-| lingzhiji | 灵植词根杂交（词根遗传因子，T76） | 需求 | `requirements/lingzhiji/herb-hybrid.md` | in-review | REQ-LINGZHIJI-HYBRID-001 |
-| lingzhiji | 灵植词根杂交（词根遗传因子，T76） | 设计 | `design/lingzhiji/herb-hybrid.md` | in-review | DES-LINGZHIJI-HYBRID-001 → REQ-LINGZHIJI-HYBRID-001 |
-| lingzhiji | 筑基渡劫试炼（历史备选，T77） | 需求 | `requirements/lingzhiji/tribulation.md` | 暂停 | REQ-LINGZHIJI-TRIBULATION-001 |
-| lingzhiji | 筑基渡劫试炼（历史备选，T77） | 设计 | `design/lingzhiji/tribulation.md` | 暂停 | DES-LINGZHIJI-TRIBULATION-001 → REQ-LINGZHIJI-TRIBULATION-001 |
+| lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 需求 | `requirements/lingzhiji/herb-hybrid.md` | approved | REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 设计 | `design/lingzhiji/herb-hybrid.md` | approved | DES-LINGZHIJI-HYBRID-001 → REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 筑基渡劫试炼（历史备选） | 需求 | `requirements/lingzhiji/tribulation.md` | 暂停 | REQ-LINGZHIJI-TRIBULATION-001 |
+| lingzhiji | 筑基渡劫试炼（历史备选） | 设计 | `design/lingzhiji/tribulation.md` | 暂停 | DES-LINGZHIJI-TRIBULATION-001 → REQ-LINGZHIJI-TRIBULATION-001 |
 | lingzhiji | 杂交与委托种植目标（T80） | 需求 | `requirements/lingzhiji/farming-goals.md` | in-review | REQ-LINGZHIJI-FARMING-GOALS-001 |
 | lingzhiji | 杂交与委托种植目标（T80） | 设计 | `design/lingzhiji/farming-goals.md` | in-review | DES-LINGZHIJI-FARMING-GOALS-001 → REQ-LINGZHIJI-FARMING-GOALS-001 |

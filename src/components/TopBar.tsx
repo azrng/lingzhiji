@@ -8,8 +8,8 @@ import { assetUrl } from '../assetUrl'
 import { Pips, Sprite } from './ui'
 
 // 顶部状态栏：日期、境界与修为进度、资源、道心入口、设置入口
-// modalBlocking：有弹窗开着、自动计时冻结中（由 App 的计时器判定后传入）
-export default function TopBar({ secondsLeft, modalBlocking }: { secondsLeft: number; modalBlocking: boolean }) {
+// modalBlocking / scenePause：有弹窗开着或处于灵田之外的场景时自动计时冻结（由 App 的计时器判定后传入）
+export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { secondsLeft: number; modalBlocking: boolean; scenePause: boolean }) {
   const g = useGameStore((s) => s.game)
   const next = REALM_EXP[g.realm + 1] ?? REALM_EXP[g.realm]
   const cur = REALM_EXP[g.realm]
@@ -35,8 +35,8 @@ export default function TopBar({ secondsLeft, modalBlocking }: { secondsLeft: nu
           第 {monthOf(g.day)} 月 · 第 {monthDay} 天
           <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
         </div>
-        {/* 计时提示按优先级取第一条命中的：手动暂停 > 机缘挂起 > 定额清点中 > 弹窗期间冻结 > 正常倒计时 */}
-        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : g.phase === 'quota' ? monthEndText : modalBlocking ? `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒` : monthDay === 30 ? monthEndText : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
+        {/* 计时提示按优先级取第一条命中的：手动暂停 > 机缘挂起 > 定额清点中 > 弹窗期间冻结 > 非灵田场景 > 正常倒计时 */}
+        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : g.phase === 'quota' ? monthEndText : modalBlocking ? `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒` : scenePause ? `离开灵田 · 计时已暂停 · 剩余 ${secondsLeft} 秒` : monthDay === 30 ? monthEndText : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
         <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
       </div>
       <div className="order-3 md:order-none min-w-0 md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">

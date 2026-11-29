@@ -8,9 +8,9 @@ import { Btn, HerbSprite, Modal } from './ui'
 // 只读弹层不动引擎；出售引导去坊市（坊市承担交易职责，此处不重复）
 export default function WarehouseModal() {
   const setWarehouseOpen = useUiStore((s) => s.setWarehouseOpen)
-  const setMarketOpen = useUiStore((s) => s.setMarketOpen)
+  const setScene = useUiStore((s) => s.setScene)
   const g = useGameStore((s) => s.game)
-  // 仓库折算合计（本月可缴能力）：与 MarketPanel 出售页/QuotaModal 同一公式
+  // 仓库折算合计（本月可缴能力）：与 MarketContent 出售页/QuotaPanel 同一公式
   const ownedTotal = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
   const hasAny = HERBS.some((h) => g.inventory[h.id] > 0)
 
@@ -43,7 +43,7 @@ export default function WarehouseModal() {
         <p className="text-xs text-gray-400">出售灵草请前往坊市（不消耗行动力）</p>
         <div className="flex gap-3">
           <Btn variant="secondary" onClick={() => setWarehouseOpen(false)}>关闭</Btn>
-          <Btn onClick={() => { setWarehouseOpen(false); setMarketOpen(true) }}>前往坊市</Btn>
+          <Btn onClick={() => { setWarehouseOpen(false); setScene('market') }}>前往坊市</Btn>
         </div>
       </div>
     </Modal>

@@ -194,13 +194,12 @@ test.describe('灵植记 · 玩家旅程', () => {
     const afterTuna = await readSave(page)
     expect(afterTuna.cultivation).toBeGreaterThanOrEqual(1) // 吐纳 15% 灵光一闪额外 +1（T62 随机源）
 
-    // 坊市只看不买
-    await clickButton(page.getByRole('button', { name: '坊市' }))
-    const marketDialog = page.getByRole('dialog', { name: '坊市' })
-    await expect(marketDialog.getByText('持有灵石 50')).toBeVisible()
-    // 弹窗期间自动计时冻结：顶栏提示暂停，关闭后恢复倒计时文案
-    await expect(page.locator('header').getByText('弹窗期间计时已暂停')).toBeVisible()
-    await clickButton(marketDialog.getByRole('button', { name: '关闭坊市' }))
+    // 坊市场景只看不买（T71 场景化：坊市弹层改挂场景容器；进入非灵田场景自动计时冻结）
+    await clickButton(page.getByRole('button', { name: '坊市场景' }))
+    const marketScene = page.locator('section[aria-label="坊市场景"]')
+    await expect(marketScene.getByText('持有灵石 50')).toBeVisible()
+    await expect(page.locator('header').getByText('离开灵田 · 计时已暂停')).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '灵田场景' }))
     await expect(page.locator('header').getByText(/约 \d+ 秒后自动进入下一日/)).toBeVisible()
 
     // 结束一天（T79 时制）：手动日结已由「加速时光」取代，从预览读实际推进天数（≤3、待决机缘处停）

@@ -3,7 +3,7 @@ doc_id: REQ-LINGZHIJI-SCENES-001
 doc_type: requirement
 module: lingzhiji
 feature: scenes
-status: in-review
+status: approved
 last_updated: 2026-11-29
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
@@ -13,7 +13,7 @@ relations:
 
 # M5 场景系统需求
 
-> 状态：in-review（2026-11-29 补齐阶段 0，待用户确认后 T71 进实现）。背景：T71–T73 三行由并行会话于 2026-11-24 登记，但阶段 0 产物未落盘，经用户确认由本会话补齐；素材 #5–#9（四张内景 + 4 枚导航图标）此前已交付。
+> 状态：approved（2026-11-29 用户确认，T71 进实现）。背景：T71–T73 三行由并行会话于 2026-11-24 登记，但阶段 0 产物未落盘，经用户确认由本会话补齐；素材 #5–#9（四张内景 + 4 枚导航图标）此前已交付。
 
 ## 1. 背景与目标
 

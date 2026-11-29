@@ -144,7 +144,7 @@ relations:
 ### 3.6 交互原型（阶段 1 已产出）
 
 - **选型决策**：用户指定以 React 同栈直接开发原型（数据 mock），偏离 frontend-AGENTS.md 决策表「普通 Web → HTML 原型」默认行；按该规则「用户对选型另有指定时以用户指定为准，并记录在设计文档中」记录于此。理由：本作原型难点在状态循环（任务堂四相位、日推进门控、条件不足态），同栈原型的组件与交互可复用进正式实现
-- **位置**：`doc/design/prototype/lingzhiji/game-proto/`（Vite 7 + React 19 + TS strict + Tailwind 4 + Zustand 5 最小工程，运行方式见其 README；素材复制于 `design/concept-art/`）
+- **位置**：`doc/design/prototype/lingzhiji/game-proto/`（Vite 7 + React 19 + TS strict + Tailwind 4 + Zustand 5 最小工程，运行方式见其 README；素材复制于 `design/concept-art/`）——**2026-11-29 已随 T71 场景化删除**：布局早已沉淀进正式实现，M5 起界面基线为 `scenes.md` 沉淀型原型
 - **覆盖**：开始画面、主屏（顶栏/田格四态/行动面板/侧边日志）、任务堂全流程、坊市、月末定额、事件与突破 toast、筑基结算、设置演示桩、新手引导、调试面板（原型专用）
 - **已知简化**：逻辑集中于单文件 store（正式版拆 `src/game/` 纯逻辑层）、`Math.random()`（正式版可播种 PRNG）、无持久化、导入导出为演示桩
 - **布局说明**：2026-11-15 用户授权按「适合游戏的构图」定稿，采用候选构图（侧边日志）并回改 §4.1 线框，与原型一致

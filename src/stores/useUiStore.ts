@@ -17,9 +17,12 @@ export type Toast = {
 // 突破演出（T63）：境界名（从突破日志标题提取），组件读 game.realm 计算解锁预告
 export type BreakthroughFlash = { realmName: string }
 
+// M5 场景（scenes.md §2.1）：瞬态 UI 状态不入档，载入默认灵田
+export type SceneId = 'field' | 'library' | 'market' | 'hall' | 'cave'
+
 interface UiStore {
+  scene: SceneId
   quizOpen: boolean
-  marketOpen: boolean
   settingsOpen: boolean
   commissionOpen: boolean
   meditateOpen: boolean
@@ -31,8 +34,8 @@ interface UiStore {
   toasts: Toast[]
   flash: BreakthroughFlash | null // 突破演出（一次一条，后者覆盖）
   choiceDismissedId: string | null // 已「暂且搁下」的挂起机缘 id（同 id 不再自动弹卡；换档/刷新自然复位）
+  setScene: (v: SceneId) => void
   setQuizOpen: (v: boolean) => void
-  setMarketOpen: (v: boolean) => void
   setSettingsOpen: (v: boolean) => void
   setCommissionOpen: (v: boolean) => void
   setWarehouseOpen: (v: boolean) => void
@@ -50,8 +53,8 @@ interface UiStore {
 let seq = 1
 
 export const useUiStore = create<UiStore>((set) => ({
+  scene: 'field',
   quizOpen: false,
-  marketOpen: false,
   settingsOpen: false,
   commissionOpen: false,
   meditateOpen: false,
@@ -63,8 +66,8 @@ export const useUiStore = create<UiStore>((set) => ({
   toasts: [],
   flash: null,
   choiceDismissedId: null,
+  setScene: (v) => set({ scene: v }),
   setQuizOpen: (v) => set({ quizOpen: v }),
-  setMarketOpen: (v) => set({ marketOpen: v }),
   setSettingsOpen: (v) => set({ settingsOpen: v }),
   setCommissionOpen: (v) => set({ commissionOpen: v }),
   setWarehouseOpen: (v) => set({ warehouseOpen: v }),

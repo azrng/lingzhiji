@@ -3,9 +3,9 @@ import { convertRate, eventMultOf, monthOf, seedPrice } from '../game/economy'
 import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, QUOTA_TARGET, REALM_NAMES, seasonOf, topRealmHerb } from '../game/constants'
 import type { HerbId } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
-import { useUiStore } from '../stores/useUiStore'
 import { Btn, ConfirmOverlay, Modal, Sprite } from './ui'
 // Sprite 仍用于残卷行；herbVisual 为坊市商品视觉（前 6 草旧图集 + 新草补充图集，无位时 emoji 兜底）
+// T71 场景化（scenes.md §2.2）：坊市弹层改挂坊市场景容器（MarketContent），交易逻辑零改动；确认购买仍是弹窗
 
 // 坊市：买（种子/残卷）/ 卖（灵草），0 AP 随时可去（economy.md §3.2）
 // 商品图集 4×2 仅前 6 草有位；第 7–15 草走 3×3 补充图集（T65，素材干净直接点亮，登记 roadmap-assets.md）
@@ -33,10 +33,9 @@ const herbVisual = (h: (typeof HERBS)[number], size: number) => {
   )
 }
 
-export default function MarketPanel() {
+export default function MarketContent() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
-  const setMarketOpen = useUiStore((s) => s.setMarketOpen)
   const [tab, setTab] = useState<'buy' | 'sell'>('buy')
   const [confirmLocked, setConfirmLocked] = useState<HerbId | null>(null)
   const [confirmSell, setConfirmSell] = useState<{ herb: HerbId; count: number } | null>(null)
@@ -52,8 +51,8 @@ export default function MarketPanel() {
     : ''
 
   return (
-    <Modal title="坊市" onClose={() => setMarketOpen(false)} wide>
-      <div className="mb-5 rounded-2xl bg-primary-50 border border-primary-100 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl bg-primary-50/95 border border-primary-100 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
         <div><p className="font-serif text-lg tracking-wider text-primary-900">灵物往来</p><p className="mt-1 text-sm text-gray-600">种子与灵草，在这里各得其所。</p></div>
         <div className="text-sm text-primary-800">持有灵石 <b className="text-lg">{g.resources.stones}</b></div>
       </div>
@@ -198,6 +197,6 @@ export default function MarketPanel() {
           />
         )
       })()}
-    </Modal>
+    </div>
   )
 }

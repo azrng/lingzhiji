@@ -7,7 +7,7 @@ import { Btn, Modal } from './ui'
 
 // 入定 · 时序快进弹层（time-decouple.md §4）：滑条联动预演（确定性汇总）→ 确认执行
 // （dispatch MEDITATE，逐日跑 endDay 五步管线）→ 结果面板（逐日摘要 + 明日预告）。
-// 月末出关时 phase 转 'quota'，本弹层让位给定额结算（QuotaModal），再次进入不重开
+// 月末出关时 phase 转 'quota'，本弹层让位给大殿定额结算（QuotaPanel），再次进入不重开
 export default function MeditateModal() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)

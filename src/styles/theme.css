@@ -204,6 +204,13 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 .fx-breakthrough-back { animation: fx-breakthrough-back 2.8s ease-out 1 forwards; }
 .fx-breakthrough-text { animation: fx-breakthrough-text 2.8s ease-out 1 forwards; }
 
+/* ---- M5 场景（scenes.md §2.1）：非灵田场景画框淡入 ---- */
+@keyframes fx-scene-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.fx-scene-fade { animation: fx-scene-fade 0.35s ease-out both; }
+
 /* 减弱动效降级（§3.4）：摇摆 / 按压 / 脉冲 / 氛围层全静；飘字静态显示（fx.ts 按相同时长清理） */
 @media (prefers-reduced-motion: reduce) {
   .fx-sway,
@@ -213,6 +220,7 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
   .fx-firefly,
   .fx-mature-glow,
   .fx-flash-gold,
+  .fx-scene-fade,
   .fx-mutation-shimmer { animation: none; }
   .fx-mutation-shimmer { opacity: 0.5; }
   .fx-breakthrough-back { animation: none; opacity: 0.92; }

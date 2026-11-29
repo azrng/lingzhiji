@@ -18,7 +18,7 @@ export default function AlchemyModal() {
   const brewing = g.alchemy.brewing
   const brewDef = brewing ? ELIXIR_BY_ID[brewing.recipe] : null
   const done = brewing !== null && g.day >= brewing.doneDay
-  // 定额储备折算（T66 走查建议②）：跨档炼丹扣料会压低缴纳储备，与 QuotaModal「库存折算合计」同口径实时展示
+  // 定额储备折算（T66 走查建议②）：跨档炼丹扣料会压低缴纳储备，与大殿定额面板（QuotaPanel）「库存折算合计」同口径实时展示
   const stockConverted = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
 
   return (

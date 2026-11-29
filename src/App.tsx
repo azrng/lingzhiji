@@ -3,10 +3,13 @@ import { installSfxClick, setBgmScene } from './audio'
 import TopBar from './components/TopBar'
 import FieldGrid from './components/FieldGrid'
 import ActionPanel from './components/ActionPanel'
+import GlobalBar from './components/GlobalBar'
+import SceneNav from './components/SceneNav'
+import SceneFrame from './components/SceneFrame'
+import MarketContent from './components/MarketContent'
+import QuotaPanel from './components/QuotaPanel'
 import DayLog from './components/DayLog'
 import QuizModal from './components/QuizModal'
-import MarketPanel from './components/MarketPanel'
-import QuotaModal from './components/QuotaModal'
 import MilestoneScreen from './components/MilestoneScreen'
 import SettingsModal from './components/SettingsModal'
 import MeditateModal from './components/MeditateModal'
@@ -22,8 +25,8 @@ import Tutorial from './components/Tutorial'
 import { EventToasts, TabBanner } from './components/EventToast'
 import { useGameStore } from './stores/useGameStore'
 import { useUiStore } from './stores/useUiStore'
-import { seasonOf } from './game/constants'
-import { monthOf } from './game/economy'
+import { HERBS, QUOTA_TARGET, seasonOf } from './game/constants'
+import { convertRate, monthOf } from './game/economy'
 
 export default function App() {
   const started = useGameStore((s) => s.started)
@@ -42,8 +45,8 @@ function GameScreen() {
   const saveError = useGameStore((s) => s.saveError)
   const setTutorialStep = useUiStore((s) => s.setTutorialStep)
   const pushToasts = useUiStore((s) => s.pushToasts)
+  const scene = useUiStore((s) => s.scene)
   const quizOpen = useUiStore((s) => s.quizOpen)
-  const marketOpen = useUiStore((s) => s.marketOpen)
   const settingsOpen = useUiStore((s) => s.settingsOpen)
   const commissionOpen = useUiStore((s) => s.commissionOpen)
   const warehouseOpen = useUiStore((s) => s.warehouseOpen)
@@ -53,10 +56,11 @@ function GameScreen() {
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
   const [secondsLeft, setSecondsLeft] = useState(60)
-  // 是否有弹窗开着：计时因此冻结，顶栏据此显示暂停提示（否则冻结的倒计时看起来像还在走）
+  // 是否有弹窗开着 / 是否离开灵田：计时因此冻结，顶栏据此显示暂停提示（否则冻结的倒计时看起来像还在走）
   const [modalBlocking, setModalBlocking] = useState(false)
+  const [scenePause, setScenePause] = useState(false)
 
-  // 只计算前台可操作的时间；弹窗和切换标签期间不补算，避免玩家错过日结或月末准备。
+  // 只计算前台可操作的时间；弹窗、非灵田场景和切换标签期间不补算，避免玩家错过日结或月末准备。
   // 已「暂且搁下」的待决机缘同样暂停（挂起态不清除会一直挡加速时光，此处口径保持一致），
   // 玩家经「处理待决机缘」结清后恢复走时。
   useEffect(() => {
@@ -73,8 +77,10 @@ function GameScreen() {
       const ui = useUiStore.getState()
       // 弹窗判定只在这里查一次：暂停计时与顶栏提示共用，保证提示与实际暂停原因一致
       const modalOpen = !!document.querySelector('[data-game-modal]')
+      const awayFromField = ui.scene !== 'field' && state.game.phase === 'day'
       setModalBlocking(modalOpen)
-      if (document.hidden || modalOpen || !state.game.tutorialDone ||
+      setScenePause(awayFromField)
+      if (document.hidden || modalOpen || awayFromField || !state.game.tutorialDone ||
           state.game.phase !== 'day' || state.tabBanner || state.saveError || ui.flash || ui.timePaused ||
           state.game.encounter.pendingChoice) return
       remaining -= Math.min(elapsed, 1000)
@@ -121,26 +127,46 @@ function GameScreen() {
     return () => setBgmScene(null)
   }, [])
 
+  // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）；
+  // 洞府 / 藏经阁 T72 / T73 入驻前先立画框占位
+  const effectiveScene = phase === 'quota' ? 'hall' : scene
+  const sceneBody = effectiveScene === 'field' ? (
+    <><FieldGrid /><ActionPanel /></>
+  ) : effectiveScene === 'market' ? (
+    <SceneFrame id="market" label="坊市" sub="灵物往来：种子与灵草，在这里各得其所。">
+      <MarketContent />
+    </SceneFrame>
+  ) : effectiveScene === 'hall' ? (
+    <SceneFrame id="hall" label="宗门大殿" sub="执事在此核对每月定额">
+      {phase === 'quota' ? <QuotaPanel /> : <HallSummary />}
+    </SceneFrame>
+  ) : effectiveScene === 'library' ? (
+    <SceneFrame id="library" label="藏经阁" sub="功课与委托之所">
+      <ScenePlaceholder note="委托与功法将在此入驻（T73）；任务堂入口暂在上方全局行动栏。" />
+    </SceneFrame>
+  ) : (
+    <SceneFrame id="cave" label="洞府" sub="修炼与收藏之所">
+      <ScenePlaceholder note="图鉴 / 仓库 / 炼丹坊将在此入驻（T72）。" />
+    </SceneFrame>
+  )
+
   return (
     // data-season 驱动 theme.css 物候三季底图切换（roadmap-assets.md #23，T78）；seasonOf 自带跨年取模
     <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
-        <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} />
+        <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} scenePause={scenePause} />
         {/* 提示列紧跟顶栏挂载：占位零高度不占布局，提示从顶栏下沿开始排，不压顶栏右侧操作区 */}
         <EventToasts />
+        <SceneNav />
+        <GlobalBar />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
-          <main className="flex-1 flex flex-col gap-5 min-w-0">
-            <FieldGrid />
-            <ActionPanel />
-          </main>
+          <main className="flex-1 flex flex-col gap-5 min-w-0">{sceneBody}</main>
           <DayLog />
         </div>
       </div>
 
-      {/* 弹层：全屏层（任务堂）独占；月末定额强制置顶，不可关闭 */}
-      {phase === 'quota' && <QuotaModal />}
+      {/* 弹层：全屏层（任务堂）独占；坊市已场景化（T71），月末定额在大殿面板结算 */}
       {phase !== 'quota' && quizOpen && <QuizModal />}
-      {phase !== 'quota' && marketOpen && <MarketPanel />}
       {phase !== 'quota' && settingsOpen && <SettingsModal />}
       {phase !== 'quota' && commissionOpen && <CommissionModal />}
       {phase !== 'quota' && warehouseOpen && <WarehouseModal />}
@@ -160,6 +186,27 @@ function GameScreen() {
       <BreakthroughFlash />
       <TabBanner />
       <DebugPanel />
+    </div>
+  )
+}
+
+// 大殿平时态（scenes.md §2.2）：定额储备摘要与月末流程说明；结算面板只在 quota 相渲染
+function HallSummary() {
+  const g = useGameStore((s) => s.game)
+  const owned = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
+  return (
+    <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-4 text-sm text-gray-700 space-y-2">
+      <p>宗门定额储备：<b className={owned >= QUOTA_TARGET ? 'text-success-500' : 'text-warning-500'}>{owned}</b> / {QUOTA_TARGET} 株当量{owned >= QUOTA_TARGET ? ' · 足额 ✓' : ''}</p>
+      <p className="text-xs text-gray-500">每月末（第 30 天）执事在此清点：缴足贡献 +10；不足则贡献 −20、灵石 −10，连续两月欠缴收回 1 块灵田（可花 100 贡献赎回）。折算口径同洞府仓库页。</p>
+    </div>
+  )
+}
+
+// T72 / T73 入驻前的场景占位（沉淀型原型确认项之一）
+function ScenePlaceholder({ note }: { note: string }) {
+  return (
+    <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-6 text-sm text-gray-600">
+      {note}
     </div>
   )
 }

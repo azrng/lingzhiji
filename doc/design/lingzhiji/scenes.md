@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-SCENES-001
 doc_type: design
 module: lingzhiji
 feature: scenes
-status: in-review
+status: approved
 last_updated: 2026-11-29
 relations:
   - doc/requirements/lingzhiji/scenes.md
@@ -12,7 +12,7 @@ relations:
 
 # M5 场景系统设计
 
-> 状态：in-review（2026-11-29 补齐阶段 0，随 REQ-LINGZHIJI-SCENES-001 待确认）。素材 #5–#9 已交付；实现拆 T71（骨架+坊市+大殿）→ T72（洞府）→ T73（藏经阁）三步，每步独立提交与走查。
+> 状态：approved（2026-11-29 随 REQ 用户确认）。素材 #5–#9 已交付；实现拆 T71（骨架+坊市+大殿）→ T72（洞府）→ T73（藏经阁）三步，每步独立提交与走查。
 
 ## 1. 需求追溯
 

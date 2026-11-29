@@ -3,7 +3,7 @@
 // 坊市/赠种排除杂交草、杂交草全链路（种/收/卖/定额）、组合委托生成与原子交付
 import { describe, expect, it } from 'vitest'
 import { applyAction, applyEvent, createInitialState } from '../engine'
-import { hybridForField } from '../farming'
+import { effDays, hybridForField } from '../farming'
 import { EVENTS, HERB_BY_ID, HERBS, HYBRIDS, topRealmSeedHerb } from '../constants'
 import { createRng } from '../rng'
 import type { Field, GameState, HerbId } from '../types'
@@ -149,7 +149,7 @@ describe('杂交草全链路（herb-hybrid.md §6：种/收/卖/定额）', () =
     expect(applyAction(s, { type: 'SELL_HERB', herb: 'tianxi', count: got - 2 }).ok).toBe(true)
     expect(s.inventory.tianxi).toBe(2)
     expect(s.resources.stones).toBe(50 + (got - 2) * HERB_BY_ID.tianxi.sell)
-    // 成株照常计入定额折算：floor(35/4) × 2 = 16 ≥ 15 足额
+    // 成株照常计入定额折算：floor(45/4) × 2 = 22 ≥ 15 足额
     s.day = 30
     s.phase = 'quota'
     expect(applyAction(s, { type: 'QUOTA_RESOLVE', pay: true, plan: { tianxi: 2 } }).ok).toBe(true)
@@ -234,5 +234,26 @@ describe('组合委托交付（farming-goals.md 规则 7：原子扣减）', () 
     }
     expect(s.commissions.active).toBeNull()
     expect(applyAction(s, { type: 'COMMISSION_DELIVER' }).reason).toBe('NOT_ELIGIBLE')
+  })
+})
+
+describe('杂交草数值定位（herb-hybrid.md §3.2：每田每天不低于较贵父母）', () => {
+  // 单茬市值 = 当令亩产 × 卖价，再按有效生长期折成每田每天。
+  // 当令 +1（全季灵韵不变）、功法 Lv3 起收获 ×1.15 向上取整，与 harvest / seasonAdj 同口径；
+  // 不计地力、邻作、上品与变异（对杂交草与父母同向，不影响比较）
+  const stonesPerDay = (herb: HerbId, gongfa: number) => {
+    const def = HERB_BY_ID[herb]
+    const got = Math.ceil(Math.max(1, def.yield + (def.allSeason ? 0 : 1)) * (gongfa >= 3 ? 1.15 : 1))
+    return (got * def.sell) / effDays(herb, gongfa)
+  }
+
+  // 功法三档覆盖「无加成 / 生长期 −1 / 生长期 −1 且收获 ×1.15」
+  it.each(HYBRIDS)('$id 在各功法档位每田每天都不低于较贵父母', ({ id, parents }) => {
+    // 较贵父母 = 基础单茬市值（株产 × 卖价）更高的那一株
+    const [a, b] = parents
+    const pricey = HERB_BY_ID[a].yield * HERB_BY_ID[a].sell >= HERB_BY_ID[b].yield * HERB_BY_ID[b].sell ? a : b
+    for (const gongfa of [1, 2, 5]) {
+      expect(stonesPerDay(id, gongfa), `${HERB_BY_ID[id].name} 对 ${HERB_BY_ID[pricey].name}（功法 Lv${gongfa}）`).toBeGreaterThanOrEqual(stonesPerDay(pricey, gongfa))
+    }
   })
 })

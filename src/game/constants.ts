@@ -20,11 +20,13 @@ export const HERBS: Herb[] = [
   { id: 'youming', name: '幽冥花', price: 200, realm: 6, qi: 3, days: 17, yield: 2, sell: 180, exp: 8, seasons: ['store'], shade: true, emoji: '🥀' },
   { id: 'tianxin', name: '天心莲', price: 230, realm: 7, qi: 3, days: 18, yield: 2, sell: 210, exp: 9, seasons: ['grow'], wet: true, emoji: '🌸' },
   { id: 'zijinhu', name: '紫金葫芦', price: 300, realm: 8, qi: 3, days: 21, yield: 2, sell: 280, exp: 12, seasons: ['store'], emoji: '🍐' },
-  { id: 'xiaoguang', name: '宵光花', price: 250, realm: 9, qi: 4, days: 18, yield: 3, sell: 130, exp: 15, seasons: ['store'], hybrid: true, emoji: '🌟' },
+  // 杂交种（herb-hybrid.md §3.2）：卖价按「每田每天不低于较贵父母」校准——T80 数值细评后上调宵光花 / 天息草 / 赤龙果三处，
+  // 初版只有霜月草、血露花达标；杂交筑基前不可种，上调不影响前期进程
+  { id: 'xiaoguang', name: '宵光花', price: 250, realm: 9, qi: 4, days: 18, yield: 3, sell: 160, exp: 15, seasons: ['store'], hybrid: true, emoji: '🌟' },
   { id: 'shuangyue', name: '霜月草', price: 120, realm: 9, qi: 3, days: 12, yield: 4, sell: 60, exp: 12, seasons: ['grow'], wet: true, hybrid: true, emoji: '❄️' },
   { id: 'xuelu', name: '血露花', price: 110, realm: 9, qi: 3, days: 10, yield: 3, sell: 55, exp: 20, seasons: ['sprout', 'grow'], hybrid: true, emoji: '🌺' },
-  { id: 'tianxi', name: '天息草', price: 90, realm: 9, qi: 2, days: 6, yield: 5, sell: 35, exp: 9, seasons: [], allSeason: true, hybrid: true, emoji: '🍃' },
-  { id: 'chilong', name: '赤龙果', price: 300, realm: 9, qi: 5, days: 24, yield: 2, sell: 170, exp: 26, seasons: ['store'], hybrid: true, emoji: '🔥' },
+  { id: 'tianxi', name: '天息草', price: 90, realm: 9, qi: 2, days: 6, yield: 5, sell: 45, exp: 9, seasons: [], allSeason: true, hybrid: true, emoji: '🍃' },
+  { id: 'chilong', name: '赤龙果', price: 300, realm: 9, qi: 5, days: 24, yield: 2, sell: 330, exp: 26, seasons: ['store'], hybrid: true, emoji: '🔥' },
 ]
 
 // 普通灵植的词根用于图鉴和相融提示；配方按父本无序匹配。

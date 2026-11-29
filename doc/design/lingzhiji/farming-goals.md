@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: farming-goals
 status: in-review
-last_updated: 2026-11-24
+last_updated: 2026-11-29
 relations:
   - doc/requirements/lingzhiji/farming-goals.md
   - doc/design/lingzhiji/herb-hybrid.md
@@ -15,10 +15,12 @@ relations:
 # 杂交与委托种植目标设计草案
 
 > 2026-11-24 落地核对（实现提交 7b5b9f1，独立验证走查通过）：§技术设计各条已全部落地——自动筑基保留、旧单草委托零迁移兼容（结构用 `herb`+可选 `extra` 而非迁移改写，效果等同）、第二委托父本组合优先/筑基后含已拥有杂交草、原子交付、田格相融三态提示、图鉴「发现/已培育」复用 codex 计数、播种买种/坊市/赠种/委托种子奖励四路排除杂交种。存档已定号 **v11**（save.md §3.3）。§验证与依赖八项中六项已验（普通/组合交付、失败零副作用、双目标库存与定额预览、跨月与旧档迁移、相融三态、筑基播种门控）；「候选回落」「杂交种无购买路径」经代码核对；数值经模拟与试玩确认一项仍开放（sim:quick 无恶化，细评未做）。
+>
+> 2026-11-29 更新：数值细评完成——委托定价与交付物市值 1:1，无套利，维持；杂交草卖价三处上调（`herb-hybrid.md` §3.2），sim:quick 改动前后一致。
 
 ## 需求追溯与契约
 
-关联 REQ-LINGZHIJI-FARMING-GOALS-001；复用现有 CON-LINGZHIJI-SAVE-001（事实来源 `src/game/types.ts`、`src/game/save.ts`）。此稿为委托结构拟议变更，不声明新存档版本已落地（2026-11-24 更新：已随 7b5b9f1 落地，存档 v11 定号）。词根表、五组配方、育种产出与素材继续关联 `herb-hybrid.md`，具体内容和数值待确认。
+关联 REQ-LINGZHIJI-FARMING-GOALS-001；复用现有 CON-LINGZHIJI-SAVE-001（事实来源 `src/game/types.ts`、`src/game/save.ts`）。此稿为委托结构拟议变更，不声明新存档版本已落地（2026-11-24 更新：已随 7b5b9f1 落地，存档 v11 定号）。词根表、五组配方、育种产出与素材继续关联 `herb-hybrid.md`，数值已于 2026-11-29 细评定稿。
 
 ## 技术设计
 

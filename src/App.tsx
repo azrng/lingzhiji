@@ -126,6 +126,8 @@ function GameScreen() {
     <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
         <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} />
+        {/* 提示列紧跟顶栏挂载：占位零高度不占布局，提示从顶栏下沿开始排，不压顶栏右侧操作区 */}
+        <EventToasts />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-5 min-w-0">
             <FieldGrid />
@@ -155,7 +157,6 @@ function GameScreen() {
           {saveError}
         </div>
       )}
-      <EventToasts />
       <BreakthroughFlash />
       <TabBanner />
       <DebugPanel />

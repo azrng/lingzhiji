@@ -216,7 +216,12 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
 function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
-  const unlocked = HERBS.filter((h) => g.realm >= h.realm)
+  // 有种子的排前面、其余保持原顺序：高境界一次平铺 20 种，刚相融到手的杂交种不用翻到最底下找。
+  // 只在开弹窗那一刻定序——就地买种后行位置不变，买完直接点同一行的播种
+  const [listed] = useState(() => {
+    const unlocked = HERBS.filter((h) => g.realm >= h.realm)
+    return [...unlocked.filter((h) => g.seeds[h.id] > 0), ...unlocked.filter((h) => g.seeds[h.id] < 1)]
+  })
   const locked = HERBS.filter((h) => g.realm < h.realm)
   const renderRow = (h: (typeof HERBS)[number]) => {
     const reason =
@@ -271,7 +276,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   return (
     <Modal title={`${fid} 号田 · 播种`} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        {unlocked.map(renderRow)}
+        {listed.map(renderRow)}
         {locked.length > 0 && (
           <details className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
             <summary className="cursor-pointer select-none text-sm text-gray-600">

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, REALM_NAMES } from '../game/constants'
 import { convertRate } from '../game/economy'
 import type { Herb } from '../game/types'
@@ -13,8 +14,13 @@ export default function CodexModal() {
 
   const unlocked = HERBS.filter((h) => g.codex[h.id].unlocked).length
   const mutated = HERBS.filter((h) => g.codex[h.id].mutants > 0).length
+  const foundHybrids = HYBRIDS.filter((h) => g.codex[h.id].unlocked).length
+  const raisedHybrids = HYBRIDS.filter((h) => g.codex[h.id].harvested > 0).length
   // 按境界分组（ realms 0-8 升序，空组不显示）
   const realms = [...new Set(HERBS.map((h) => h.realm))].sort((a, b) => a - b)
+  // 杂交组按境界排在列表最底部，有解锁条目时从计数行一键滚过去，省得每次翻到底
+  const hybridRealm = HERBS.find((h) => h.hybrid)?.realm
+  const hybridGroupRef = useRef<HTMLDivElement>(null)
 
   return (
     <Modal title="灵植图鉴" onClose={() => setCodexOpen(false)} wide>
@@ -22,10 +28,16 @@ export default function CodexModal() {
         <span>收集 <b>{unlocked} / {HERBS.length}</b> 种灵植</span>
         <span className={mutated === 0 ? 'opacity-50' : ''}>✨ 变异 <b>{mutated} / {HERBS.length}</b> 种</span>
       </div>
-      <p className="mt-2 text-xs text-gray-600">杂交灵植：发现 {HYBRIDS.filter((h) => g.codex[h.id].unlocked).length}/{HYBRIDS.length} · 已培育 {HYBRIDS.filter((h) => g.codex[h.id].harvested > 0).length}/{HYBRIDS.length}</p>
+      <p className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+        <span>杂交灵植：发现 {foundHybrids}/{HYBRIDS.length} · 已培育 {raisedHybrids}/{HYBRIDS.length}</span>
+        {foundHybrids > 0 && (
+          <button type="button" onClick={() => hybridGroupRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+            title="滚动到筑基组的杂交灵植条目" className="min-h-11 text-xs text-primary-700 underline underline-offset-2">查看</button>
+        )}
+      </p>
       <div className="flex flex-col gap-4 mt-4 max-h-96 overflow-y-auto pr-1">
         {realms.map((r) => (
-          <div key={r}>
+          <div key={r} ref={r === hybridRealm ? hybridGroupRef : undefined}>
             <div className="text-xs text-gray-500 tracking-widest mb-1.5">{REALM_NAMES[r]}</div>
             <div className="flex flex-col gap-1.5">
               {HERBS.filter((h) => h.realm === r).map((h) => <CodexRow key={h.id} herb={h} />)}

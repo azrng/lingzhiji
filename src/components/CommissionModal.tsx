@@ -52,7 +52,10 @@ export default function CommissionModal() {
         {active ? (
           <>
             <div className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
-              <HerbSprite herb={HERB_BY_ID[active.herb]} size={30} />
+              {/* 交付目标每种草各出一个图标：组合委托能一眼看出要两种，单草委托与原来一致 */}
+              <div className="flex items-center gap-1">
+                {activeItems.map((item) => <HerbSprite key={item.herb} herb={HERB_BY_ID[item.herb]} size={30} />)}
+              </div>
               <div className="flex-1 text-sm">
                 <b>{offerText(active)}</b>
                 <div className="text-xs text-gray-500">奖励：{rewardText(active.reward)}</div>
@@ -85,7 +88,9 @@ export default function CommissionModal() {
           snap.offers.map((offer) => {
             return (
               <div key={offer.id} className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
-                <HerbSprite herb={HERB_BY_ID[offer.herb]} size={30} />
+                <div className="flex items-center gap-1">
+                  {offerItems(offer).map((item) => <HerbSprite key={item.herb} herb={HERB_BY_ID[item.herb]} size={30} />)}
+                </div>
                 <div className="flex-1 text-sm">
                   <b>{offerText(offer)}</b>
                   <div className="text-xs text-gray-500">

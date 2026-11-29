@@ -27,7 +27,7 @@ last_updated: 2026-11-19
 | lingzhiji | 灵植词根杂交（T80 落地） | `lingzhiji/herb-hybrid.md` | approved | 词根作遗传因子：15 草词根表+5 组确定性配方+邻作相融触发+杂交灵植 realm=9 长线；已随 T80 落地并于 2026-11-29 数值定稿 |
 | lingzhiji | 筑基渡劫试炼（历史备选） | `lingzhiji/tribulation.md` | 暂停 | 限时拼写门槛作为历史备选；新方向见种植目标草案 |
 | lingzhiji | 杂交与委托种植目标（T80） | `lingzhiji/farming-goals.md` | approved | 杂交提示、组合委托、筑基后图鉴目标；替代渡劫门槛方向；已随 T80 落地 |
-| lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | in-review | 五场景导航（灵田/藏经阁/坊市/大殿/洞府）+ 功能内嵌；引擎零改动 |
+| lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | 五场景导航（灵田/藏经阁/坊市/大殿/洞府）+ 功能内嵌；引擎零改动 |
 
 ## 跨模块公共约束
 - 背单词为核心学习系统：抽题、判分、奖励口径以 `lingzhiji/v0.1-prd.md` §8 为唯一事实来源。

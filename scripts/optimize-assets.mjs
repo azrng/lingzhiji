@@ -52,9 +52,7 @@ const SPEC = [
   // 三季灵田背景落 src/assets 供 theme.css 相对引用走打包器（子路径部署安全，同 spirit-garden-background）
   { file: 'spirit-herbs-hybrid-sheet.png', half: [768, 512], q: 85, in: join(backup, 'spirit-herbs-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-hybrid-sheet.webp') },
   { file: 'spirit-herbs-growth-hybrid-sheet.png', half: [1024, 1280], q: 85, in: join(backup, 'spirit-herbs-growth-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-growth-hybrid-sheet.webp') },
-  { file: 'scene-tribulation.jpg', q: 80, in: join(backup, 'scene-tribulation.jpg'), out: join(pub, 'scene-tribulation.webp') },
-  { file: 'icon-heart-lamp.png', q: 85, in: join(backup, 'icon-heart-lamp.png'), out: join(pub, 'icon-heart-lamp.webp') },
-  { file: 'icon-heart-lamp-off.png', q: 85, in: join(backup, 'icon-heart-lamp-off.png'), out: join(pub, 'icon-heart-lamp-off.webp') },
+  // 渡劫素材（#20/#21）已于 2026-11-29 随方向调整出库：scene-tribulation、icon-heart-lamp* 无消费方，转换件与原稿同批删除
   { file: 'icon-alchemy-furnace.png', half: [256, 256], q: 85, in: join(backup, 'icon-alchemy-furnace.png'), out: join(pub, 'icon-alchemy-furnace.webp') },
   ...['icon-elixir-juqi', 'icon-elixir-ningshen', 'icon-elixir-peiyuan', 'icon-elixir-longxue', 'icon-elixir-tianxin']
     .map(n => ({ file: `${n}.png`, q: 85, in: join(backup, `${n}.png`), out: join(pub, `${n}.webp`) })),

@@ -35,5 +35,7 @@ last_updated: 2026-11-19
 | lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 设计 | `design/lingzhiji/herb-hybrid.md` | approved | DES-LINGZHIJI-HYBRID-001 → REQ-LINGZHIJI-HYBRID-001 |
 | lingzhiji | 筑基渡劫试炼（历史备选） | 需求 | `requirements/lingzhiji/tribulation.md` | 暂停 | REQ-LINGZHIJI-TRIBULATION-001 |
 | lingzhiji | 筑基渡劫试炼（历史备选） | 设计 | `design/lingzhiji/tribulation.md` | 暂停 | DES-LINGZHIJI-TRIBULATION-001 → REQ-LINGZHIJI-TRIBULATION-001 |
-| lingzhiji | 杂交与委托种植目标（T80） | 需求 | `requirements/lingzhiji/farming-goals.md` | in-review | REQ-LINGZHIJI-FARMING-GOALS-001 |
-| lingzhiji | 杂交与委托种植目标（T80） | 设计 | `design/lingzhiji/farming-goals.md` | in-review | DES-LINGZHIJI-FARMING-GOALS-001 → REQ-LINGZHIJI-FARMING-GOALS-001 |
+| lingzhiji | 杂交与委托种植目标（T80） | 需求 | `requirements/lingzhiji/farming-goals.md` | approved | REQ-LINGZHIJI-FARMING-GOALS-001 |
+| lingzhiji | 杂交与委托种植目标（T80） | 设计 | `design/lingzhiji/farming-goals.md` | approved | DES-LINGZHIJI-FARMING-GOALS-001 → REQ-LINGZHIJI-FARMING-GOALS-001 |
+| lingzhiji | M5 场景系统（T71–T73） | 需求 | `requirements/lingzhiji/scenes.md` | in-review | REQ-LINGZHIJI-SCENES-001 |
+| lingzhiji | M5 场景系统（T71–T73） | 设计 | `design/lingzhiji/scenes.md` | in-review | DES-LINGZHIJI-SCENES-001 → REQ-LINGZHIJI-SCENES-001 |

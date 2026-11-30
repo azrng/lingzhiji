@@ -3,13 +3,12 @@ import { HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, REALM_NAMES } from '../game/con
 import { convertRate } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
-import { useUiStore } from '../stores/useUiStore'
-import { Btn, HerbSprite, Modal } from './ui'
+import { HerbSprite } from './ui'
 
-// 灵植图鉴（herb-codex.md §3.4，T56）：只读收集弹层——按境界分组、三态条目（剪影/详情/变异徽记）。
+// 灵植图鉴（herb-codex.md §3.4，T56）：只读收集——按境界分组、三态条目（剪影/详情/变异徽记）。
+// T72 场景化（scenes.md §2.2）：弹层改挂洞府「图鉴」页签，逻辑零改动。
 // 无操作不改引擎；解锁口径「获得过」（收获/事件/奇遇入账均算），变异为累计徽记
-export default function CodexModal() {
-  const setCodexOpen = useUiStore((s) => s.setCodexOpen)
+export default function CodexContent() {
   const g = useGameStore((s) => s.game)
 
   const unlocked = HERBS.filter((h) => g.codex[h.id].unlocked).length
@@ -23,7 +22,7 @@ export default function CodexModal() {
   const hybridGroupRef = useRef<HTMLDivElement>(null)
 
   return (
-    <Modal title="灵植图鉴" onClose={() => setCodexOpen(false)} wide>
+    <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
       <div className="rounded-xl border border-gold bg-gold-pale px-4 py-3 text-sm text-gold-ink flex items-center justify-between">
         <span>收集 <b>{unlocked} / {HERBS.length}</b> 种灵植</span>
         <span className={mutated === 0 ? 'opacity-50' : ''}>✨ 变异 <b>{mutated} / {HERBS.length}</b> 种</span>
@@ -45,11 +44,8 @@ export default function CodexModal() {
           </div>
         ))}
       </div>
-      <div className="flex justify-between items-center mt-5">
-        <p className="text-xs text-gray-400">获得任意一株即解锁条目；变异株在收获时随机涌现（灵田异变可保底）</p>
-        <Btn variant="secondary" onClick={() => setCodexOpen(false)}>关闭</Btn>
-      </div>
-    </Modal>
+      <p className="text-xs text-gray-400 mt-4">获得任意一株即解锁条目；变异株在收获时随机涌现（灵田异变可保底）</p>
+    </div>
   )
 }
 

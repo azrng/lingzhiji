@@ -16,7 +16,11 @@ const TABS: { id: SceneId; label: string; icon?: string }[] = [
 export default function SceneNav() {
   const scene = useUiStore((s) => s.scene)
   const setScene = useUiStore((s) => s.setScene)
-  const quota = useGameStore((s) => s.game.phase) === 'quota'
+  const g = useGameStore((s) => s.game)
+  const quota = g.phase === 'quota'
+  // 丹成可领徽记（T72，DES-LINGZHIJI-ALCHEMY-001 §3.3 口径）：成丹才亮在洞府页签上，炼制中不亮
+  const brewing = g.alchemy.brewing
+  const alchemyDone = brewing !== null && g.day >= brewing.doneDay
   // quota 强制大殿（scenes.md §2.2）：高亮也跟着落在大殿，避免「高亮灵田、人在大殿」的错位
   const active: SceneId = quota ? 'hall' : scene
   return (
@@ -36,6 +40,9 @@ export default function SceneNav() {
         >
           {t.icon && <img src={assetUrl(t.icon)} alt="" aria-hidden width={20} height={20} className="flex-none" />}
           <span>{t.label}</span>
+          {t.id === 'cave' && alchemyDone && (
+            <span className="text-xs bg-gold-pale text-gold-ink border border-gold/50 rounded-full px-2 py-0.5">🔥 丹成可领</span>
+          )}
         </button>
       ))}
       {quota && <span className="text-xs text-warning-500 ml-1">月末定额清点中 · 请在大殿完成结算</span>}

@@ -312,7 +312,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(after.fields[0].status).toBe('empty')
   })
 
-  test('炼丹坊：收获青灵草开炼聚气丹，入定催成后领取修为（DES-LINGZHIJI-ALCHEMY-001）', async ({ page }) => {
+  test('洞府走查：三页签（图鉴/仓库/炼丹坊）切换与炼丹闭环（T72 场景化；DES-LINGZHIJI-ALCHEMY-001）', async ({ page }) => {
     await startNewGame(page, 'skip')
     await finishDailyQuiz(page, 'fullScore')
     // 种一块青灵草并加速催熟（与加速快进用例同路径）
@@ -323,28 +323,41 @@ test.describe('灵植记 · 玩家旅程', () => {
     await accelDays(page, 6)
     await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
 
-    // 打开炼丹坊：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）可直接开炼
-    await clickButton(page.getByRole('button', { name: '炼丹', exact: true }))
-    const dialog = page.getByRole('dialog', { name: '炼丹坊' })
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('炉位空闲 · 可开新炉')).toBeVisible()
-    await clickButton(dialog.getByRole('button', { name: '开炼' }).first())
-    await expect(dialog.getByText(/炼制中 · 聚气丹/)).toBeVisible()
+    // 全局行动栏「炼丹」切场景并定位到炼丹坊页签：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）
+    const globalBar = page.locator('section[aria-label="全局行动栏"]')
+    const cave = page.locator('section[aria-label="洞府场景"]')
+    await clickButton(globalBar.getByRole('button', { name: '炼丹', exact: true }))
+    await expect(cave).toBeVisible()
+    await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
+
+    // 三页签走查：图鉴计数行 → 仓库折算合计 → 回炼丹坊
+    await clickButton(cave.getByRole('button', { name: '图鉴页' }))
+    await expect(cave.getByText(/收集 \d+ \/ \d+ 种灵植/)).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '仓库页' }))
+    await expect(cave.getByText(/定额储备折算合计/)).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
+    await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
+
+    // 开炼聚气丹：材料一次性扣除
+    await clickButton(cave.getByRole('button', { name: '开炼' }).first())
+    await expect(cave.getByText(/炼制中 · 聚气丹/)).toBeVisible()
 
     // 炉位互斥：炼制中全部开炼按钮禁用
-    await expect(dialog.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
+    await expect(cave.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
 
-    // 加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），炼丹按钮亮「丹成可领」徽记
-    await clickButton(dialog.getByRole('button', { name: '关闭炼丹坊' }))
+    // 回灵田加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），
+    // 场景页签（洞府）与全局行动栏炼丹入口都亮「丹成可领」徽记
+    await clickButton(page.getByRole('button', { name: '灵田场景' }))
     const doneDay = (await readSave(page)).alchemy?.brewing?.doneDay
     expect(doneDay).toBeTruthy()
     await accelDays(page, doneDay!)
-    await expect(page.getByRole('button', { name: /丹成可领/ })).toBeVisible()
+    await expect(page.locator('nav[aria-label="场景切换"]').getByRole('button', { name: '洞府场景' }).getByText(/丹成可领/)).toBeVisible()
+    await expect(globalBar.getByRole('button', { name: '炼丹' }).getByText(/丹成可领/)).toBeVisible()
 
     // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放
-    await clickButton(page.getByRole('button', { name: /丹成可领/ }))
-    await clickButton(page.getByRole('dialog', { name: '炼丹坊' }).getByRole('button', { name: '领取' }))
-    await expect(page.getByRole('dialog', { name: '炼丹坊' }).getByText('炉位空闲 · 可开新炉')).toBeVisible()
+    await clickButton(globalBar.getByRole('button', { name: '炼丹' }))
+    await clickButton(cave.getByRole('button', { name: '领取' }))
+    await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
     const saved = await readSave(page)
     // 修为 = 丹药 +10 即服 + 收获修为（≥5 株青灵草 ×1，上品/变异掷点浮动），炉位已释放
     expect(saved.cultivation).toBeGreaterThanOrEqual(15)

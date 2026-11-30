@@ -2,12 +2,12 @@ import { convertRate } from '../game/economy'
 import { HERBS, QUOTA_TARGET } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { Btn, HerbSprite, Modal } from './ui'
+import { Btn, HerbSprite } from './ui'
 
 // 仓库（T51 方案 A）：成品灵草常驻查看位——各草库存（0 灰显）+ 定额储备折算合计（同坊市/定额口径）。
-// 只读弹层不动引擎；出售引导去坊市（坊市承担交易职责，此处不重复）
-export default function WarehouseModal() {
-  const setWarehouseOpen = useUiStore((s) => s.setWarehouseOpen)
+// T72 场景化（scenes.md §2.2）：弹层改挂洞府「仓库」页签，逻辑零改动。
+// 只读不动引擎；出售引导去坊市（坊市承担交易职责，此处不重复）
+export default function WarehouseContent() {
   const setScene = useUiStore((s) => s.setScene)
   const g = useGameStore((s) => s.game)
   // 仓库折算合计（本月可缴能力）：与 MarketContent 出售页/QuotaPanel 同一公式
@@ -15,7 +15,7 @@ export default function WarehouseModal() {
   const hasAny = HERBS.some((h) => g.inventory[h.id] > 0)
 
   return (
-    <Modal title="仓库" onClose={() => setWarehouseOpen(false)}>
+    <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
       <div className="rounded-xl border border-gold bg-gold-pale px-4 py-3 text-sm text-gold-ink">
         定额储备折算合计：<b>{ownedTotal} / {QUOTA_TARGET}</b> 株当量
         <div className="text-xs mt-1">月末定额按仓库折算缴纳；委托交付、坊市出售都会减少储备</div>
@@ -41,11 +41,8 @@ export default function WarehouseModal() {
       )}
       <div className="flex justify-between items-center mt-5">
         <p className="text-xs text-gray-400">出售灵草请前往坊市（不消耗行动力）</p>
-        <div className="flex gap-3">
-          <Btn variant="secondary" onClick={() => setWarehouseOpen(false)}>关闭</Btn>
-          <Btn onClick={() => { setWarehouseOpen(false); setScene('market') }}>前往坊市</Btn>
-        </div>
+        <Btn onClick={() => setScene('market')}>前往坊市</Btn>
       </div>
-    </Modal>
+    </div>
   )
 }

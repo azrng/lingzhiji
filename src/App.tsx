@@ -14,9 +14,7 @@ import MilestoneScreen from './components/MilestoneScreen'
 import SettingsModal from './components/SettingsModal'
 import MeditateModal from './components/MeditateModal'
 import CommissionModal from './components/CommissionModal'
-import WarehouseModal from './components/WarehouseModal'
-import CodexModal from './components/CodexModal'
-import AlchemyModal from './components/AlchemyModal'
+import CaveScene from './components/CaveScene'
 import EncounterChoiceModal from './components/EncounterChoiceModal'
 import BreakthroughFlash from './components/BreakthroughFlash'
 import DebugPanel from './components/DebugPanel'
@@ -49,9 +47,6 @@ function GameScreen() {
   const quizOpen = useUiStore((s) => s.quizOpen)
   const settingsOpen = useUiStore((s) => s.settingsOpen)
   const commissionOpen = useUiStore((s) => s.commissionOpen)
-  const warehouseOpen = useUiStore((s) => s.warehouseOpen)
-  const codexOpen = useUiStore((s) => s.codexOpen)
-  const alchemyOpen = useUiStore((s) => s.alchemyOpen)
   const choiceDismissedId = useUiStore((s) => s.choiceDismissedId)
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
@@ -128,7 +123,7 @@ function GameScreen() {
   }, [])
 
   // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）；
-  // 洞府 / 藏经阁 T72 / T73 入驻前先立画框占位
+  // 藏经阁 T73 入驻前先立画框占位
   const effectiveScene = phase === 'quota' ? 'hall' : scene
   const sceneBody = effectiveScene === 'field' ? (
     <><FieldGrid /><ActionPanel /></>
@@ -145,9 +140,7 @@ function GameScreen() {
       <ScenePlaceholder note="委托与功法将在此入驻（T73）；任务堂入口暂在上方全局行动栏。" />
     </SceneFrame>
   ) : (
-    <SceneFrame id="cave" label="洞府" sub="修炼与收藏之所">
-      <ScenePlaceholder note="图鉴 / 仓库 / 炼丹坊将在此入驻（T72）。" />
-    </SceneFrame>
+    <CaveScene />
   )
 
   return (
@@ -165,13 +158,10 @@ function GameScreen() {
         </div>
       </div>
 
-      {/* 弹层：全屏层（任务堂）独占；坊市已场景化（T71），月末定额在大殿面板结算 */}
+      {/* 弹层：全屏层（任务堂）独占；坊市与洞府三功能已场景化（T71/T72），月末定额在大殿面板结算 */}
       {phase !== 'quota' && quizOpen && <QuizModal />}
       {phase !== 'quota' && settingsOpen && <SettingsModal />}
       {phase !== 'quota' && commissionOpen && <CommissionModal />}
-      {phase !== 'quota' && warehouseOpen && <WarehouseModal />}
-      {phase !== 'quota' && codexOpen && <CodexModal />}
-      {phase !== 'quota' && alchemyOpen && <AlchemyModal />}
       {/* 入定挂起抉择卡（v10）：day 相自动弹出、z-60 模态；quota 相不弹（定额优先）；入定出关面板打开时延迟弹出
          （T66 走查：先让玩家看清出关摘要，回到灵田后卡再弹）；「搁下」按 id 记忆不重复打扰 */}
       {phase !== 'quota' && !meditateOpen && game.encounter.pendingChoice !== null && choiceDismissedId !== game.encounter.pendingChoice && <EncounterChoiceModal />}
@@ -202,7 +192,7 @@ function HallSummary() {
   )
 }
 
-// T72 / T73 入驻前的场景占位（沉淀型原型确认项之一）
+// T73 入驻前的藏经阁场景占位
 function ScenePlaceholder({ note }: { note: string }) {
   return (
     <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-6 text-sm text-gray-600">

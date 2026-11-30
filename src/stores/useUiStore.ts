@@ -20,15 +20,16 @@ export type BreakthroughFlash = { realmName: string }
 // M5 场景（scenes.md §2.1）：瞬态 UI 状态不入档，载入默认灵田
 export type SceneId = 'field' | 'library' | 'market' | 'hall' | 'cave'
 
+// 洞府功能页签（T72，scenes.md §2.2）：全局行动栏入口要「切场景 + 定位页签」，页签态入 uiStore
+export type CaveTab = 'codex' | 'warehouse' | 'alchemy'
+
 interface UiStore {
   scene: SceneId
   quizOpen: boolean
   settingsOpen: boolean
   commissionOpen: boolean
   meditateOpen: boolean
-  warehouseOpen: boolean
-  codexOpen: boolean
-  alchemyOpen: boolean
+  caveTab: CaveTab
   timePaused: boolean
   tutorialStep: number // 0 不显示；1-3 引导步骤
   toasts: Toast[]
@@ -38,9 +39,7 @@ interface UiStore {
   setQuizOpen: (v: boolean) => void
   setSettingsOpen: (v: boolean) => void
   setCommissionOpen: (v: boolean) => void
-  setWarehouseOpen: (v: boolean) => void
-  setCodexOpen: (v: boolean) => void
-  setAlchemyOpen: (v: boolean) => void
+  setCaveTab: (v: CaveTab) => void
   setTimePaused: (v: boolean) => void
   setChoiceDismissedId: (id: string | null) => void
   dismissFlash: () => void
@@ -58,9 +57,7 @@ export const useUiStore = create<UiStore>((set) => ({
   settingsOpen: false,
   commissionOpen: false,
   meditateOpen: false,
-  warehouseOpen: false,
-  codexOpen: false,
-  alchemyOpen: false,
+  caveTab: 'codex',
   timePaused: false,
   tutorialStep: 0,
   toasts: [],
@@ -70,9 +67,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setQuizOpen: (v) => set({ quizOpen: v }),
   setSettingsOpen: (v) => set({ settingsOpen: v }),
   setCommissionOpen: (v) => set({ commissionOpen: v }),
-  setWarehouseOpen: (v) => set({ warehouseOpen: v }),
-  setCodexOpen: (v) => set({ codexOpen: v }),
-  setAlchemyOpen: (v) => set({ alchemyOpen: v }),
+  setCaveTab: (v) => set({ caveTab: v }),
   setTimePaused: (v) => set({ timePaused: v }),
   setChoiceDismissedId: (id) => set({ choiceDismissedId: id }),
   dismissFlash: () => set({ flash: null }),

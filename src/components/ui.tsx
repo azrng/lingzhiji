@@ -1,4 +1,4 @@
-import { CSSProperties, MouseEvent, ReactNode, RefObject, useEffect, useRef } from 'react'
+import { CSSProperties, HTMLAttributes, MouseEvent, ReactNode, RefObject, useEffect, useRef } from 'react'
 import { assetUrl } from '../assetUrl'
 import { HERBS } from '../game/constants'
 import type { Herb } from '../game/types'
@@ -7,7 +7,7 @@ import type { Herb } from '../game/types'
 // 视觉取值全部来自 theme.css 的 token，禁止硬编码色值。
 
 export function Btn({
-  children, onClick, variant = 'primary', disabled = false, className = '', title,
+  children, onClick, variant = 'primary', disabled = false, className = '', title, ...rest
 }: {
   children: ReactNode
   onClick?: (e: MouseEvent<HTMLButtonElement>) => void
@@ -15,7 +15,7 @@ export function Btn({
   disabled?: boolean
   className?: string
   title?: string
-}) {
+} & HTMLAttributes<HTMLButtonElement>) {
   const base = 'px-4 py-2 rounded-lg text-sm font-medium transition-colors select-none'
   const styles = {
     primary: 'bg-primary-500 text-gray-50 hover:bg-primary-600',
@@ -30,6 +30,7 @@ export function Btn({
       disabled={disabled}
       onClick={disabled ? undefined : onClick}
       className={`${base} ${disabled ? off : styles} ${className}`}
+      {...rest}
     >
       {children}
     </button>

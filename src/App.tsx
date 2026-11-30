@@ -13,8 +13,8 @@ import QuizModal from './components/QuizModal'
 import MilestoneScreen from './components/MilestoneScreen'
 import SettingsModal from './components/SettingsModal'
 import MeditateModal from './components/MeditateModal'
-import CommissionModal from './components/CommissionModal'
 import CaveScene from './components/CaveScene'
+import LibraryScene from './components/LibraryScene'
 import EncounterChoiceModal from './components/EncounterChoiceModal'
 import BreakthroughFlash from './components/BreakthroughFlash'
 import DebugPanel from './components/DebugPanel'
@@ -46,7 +46,6 @@ function GameScreen() {
   const scene = useUiStore((s) => s.scene)
   const quizOpen = useUiStore((s) => s.quizOpen)
   const settingsOpen = useUiStore((s) => s.settingsOpen)
-  const commissionOpen = useUiStore((s) => s.commissionOpen)
   const choiceDismissedId = useUiStore((s) => s.choiceDismissedId)
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
@@ -122,8 +121,7 @@ function GameScreen() {
     return () => setBgmScene(null)
   }, [])
 
-  // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）；
-  // 藏经阁 T73 入驻前先立画框占位
+  // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）
   const effectiveScene = phase === 'quota' ? 'hall' : scene
   const sceneBody = effectiveScene === 'field' ? (
     <><FieldGrid /><ActionPanel /></>
@@ -136,9 +134,7 @@ function GameScreen() {
       {phase === 'quota' ? <QuotaPanel /> : <HallSummary />}
     </SceneFrame>
   ) : effectiveScene === 'library' ? (
-    <SceneFrame id="library" label="藏经阁" sub="功课与委托之所">
-      <ScenePlaceholder note="委托与功法将在此入驻（T73）；任务堂入口暂在上方全局行动栏。" />
-    </SceneFrame>
+    <LibraryScene />
   ) : (
     <CaveScene />
   )
@@ -158,10 +154,9 @@ function GameScreen() {
         </div>
       </div>
 
-      {/* 弹层：全屏层（任务堂）独占；坊市与洞府三功能已场景化（T71/T72），月末定额在大殿面板结算 */}
+      {/* 弹层：全屏层（任务堂）独占；坊市/洞府三功能/藏经阁委托功法已场景化（T71/T72/T73），月末定额在大殿面板结算 */}
       {phase !== 'quota' && quizOpen && <QuizModal />}
       {phase !== 'quota' && settingsOpen && <SettingsModal />}
-      {phase !== 'quota' && commissionOpen && <CommissionModal />}
       {/* 入定挂起抉择卡（v10）：day 相自动弹出、z-60 模态；quota 相不弹（定额优先）；入定出关面板打开时延迟弹出
          （T66 走查：先让玩家看清出关摘要，回到灵田后卡再弹）；「搁下」按 id 记忆不重复打扰 */}
       {phase !== 'quota' && !meditateOpen && game.encounter.pendingChoice !== null && choiceDismissedId !== game.encounter.pendingChoice && <EncounterChoiceModal />}
@@ -188,15 +183,6 @@ function HallSummary() {
     <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-4 text-sm text-gray-700 space-y-2">
       <p>宗门定额储备：<b className={owned >= QUOTA_TARGET ? 'text-success-500' : 'text-warning-500'}>{owned}</b> / {QUOTA_TARGET} 株当量{owned >= QUOTA_TARGET ? ' · 足额 ✓' : ''}</p>
       <p className="text-xs text-gray-500">每月末（第 30 天）执事在此清点：缴足贡献 +10；不足则贡献 −20、灵石 −10，连续两月欠缴收回 1 块灵田（可花 100 贡献赎回）。折算口径同洞府仓库页。</p>
-    </div>
-  )
-}
-
-// T73 入驻前的藏经阁场景占位
-function ScenePlaceholder({ note }: { note: string }) {
-  return (
-    <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-6 text-sm text-gray-600">
-      {note}
     </div>
   )
 }

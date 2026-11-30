@@ -4,13 +4,12 @@ import { convertRate } from '../game/economy'
 import { offerItems, offerText, rewardText, snapshot } from '../game/commissions'
 import type { CommissionReward } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
-import { useUiStore } from '../stores/useUiStore'
-import { Btn, HerbSprite, Modal } from './ui'
+import { Btn, HerbSprite } from './ui'
 
-// 灵植堂委托弹层（cultivation-commissions.md §3.4/§4）：真实引擎数据（存档 v6），
+// 灵植堂委托（cultivation-commissions.md §3.4/§4）：真实引擎数据（存档 v6），
 // 快照由 GameState 派生，动作走 engine dispatch。定额储备 = 仓库折算合计（同 QuotaModal 口径），交付扣库存会降低它。
-export default function CommissionModal() {
-  const setCommissionOpen = useUiStore((s) => s.setCommissionOpen)
+// T73 场景化（scenes.md §2.2）：弹层改挂藏经阁「委托」页签，逻辑零改动
+export default function CommissionContent() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const snap = snapshot(g)
@@ -35,8 +34,9 @@ export default function CommissionModal() {
   const accept = (id: string) => act({ type: 'COMMISSION_ACCEPT', offerId: id })
 
   return (
-    <Modal title={`灵植堂委托 · 第 ${snap.month} 月`} onClose={() => setCommissionOpen(false)}>
-      <div className="flex flex-col gap-3">
+    <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
+      <h3 className="font-serif text-lg tracking-widest text-gray-800">灵植堂委托 · 第 {snap.month} 月</h3>
+      <div className="flex flex-col gap-3 mt-3">
         {rewardFlash && (
           <div className="text-sm text-success-500 bg-success-50 border border-success-200 rounded-xl px-4 py-3">
             ✓ 交付成功：{rewardText(rewardFlash)} · 本月定额储备已同步更新
@@ -105,6 +105,6 @@ export default function CommissionModal() {
           })
         )}
       </div>
-    </Modal>
+    </div>
   )
 }

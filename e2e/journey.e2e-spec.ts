@@ -363,6 +363,67 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(saved.cultivation).toBeGreaterThanOrEqual(15)
   })
 
+  test('藏经阁走查：功课概览 + 委托闭环 + 功法页签（T73 场景化）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await finishDailyQuiz(page, 'fullScore')
+
+    // 场景页签切藏经阁：功课概览只读派生（已领奖励 + 复习计划），委托页签默认激活
+    const globalBar = page.locator('section[aria-label="全局行动栏"]')
+    const library = page.locator('section[aria-label="藏经阁场景"]')
+    await clickButton(page.locator('nav[aria-label="场景切换"]').getByRole('button', { name: '藏经阁场景' }))
+    await expect(library).toBeVisible()
+    await expect(library.getByText(/今日奖励已领 ✓/)).toBeVisible()
+    await expect(library.getByText('灵植堂委托 · 第 1 月')).toBeVisible()
+    // 新档首月不出委托（引擎口径：第 2 月起），空态文案可见
+    await expect(library.getByText('本月暂无可接委托 · 下月初刷新')).toBeVisible()
+
+    // 功法页签：新档功法 Lv1，进阶按钮禁用（合格奖励后心得 12/100 仍不足）
+    await clickButton(library.getByRole('button', { name: '功法页' }))
+    await expect(library.getByText(/当前：Lv1/)).toBeVisible()
+    await expect(library.getByRole('button', { name: '进阶' })).toBeDisabled()
+
+    // 注入第 1 月委托（引擎首月不出委托，注入可控验证接取 → 缺口禁用 → 放弃闭环）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.commissions.offers = [{ id: 'm1-qingling', herb: 'qingling', count: 2, reward: { kind: 'stones', amount: 30 } }]
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    // 全局行动栏「灵植堂」切场景并定位到委托页签（场景态瞬态，重进默认委托页）
+    await clickButton(globalBar.getByRole('button', { name: '灵植堂' }))
+    await expect(library.getByText(/青灵草 ×2/)).toBeVisible()
+    await clickButton(library.getByRole('button', { name: '接取', exact: true }))
+    // 库存 0：交付缺口禁用；放弃不扣库存，本月资格已消耗
+    await expect(library.getByRole('button', { name: '交付', exact: true })).toBeDisabled()
+    await clickButton(library.getByRole('button', { name: '放弃委托' }))
+    await expect(library.getByText('本月委托已接取（资格已消耗）· 下月刷新新委托')).toBeVisible()
+
+    // 二次注入：重置接取资格并补足库存，验证交付闭环（引擎月度限制不放宽，仅测试注入）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.commissions.acceptedThisMonth = false
+      data.game.inventory.qingling = 2
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(globalBar.getByRole('button', { name: '灵植堂' }))
+    await clickButton(library.getByRole('button', { name: '接取', exact: true }))
+    await clickButton(library.getByRole('button', { name: '交付', exact: true }))
+    await expect(library.getByText(/✓ 交付成功：灵石 \+30/)).toBeVisible()
+    const saved = await readSave(page)
+    expect(saved.resources.stones).toBe(80) // 50 初始 + 30 委托奖励
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.commissions.active, SAVE_KEY)).toBeNull()
+
+    // 功课概览「进入任务堂」仍走模态流程（衬底已换藏经阁内景，答题入口不回归）
+    await clickButton(library.getByRole('button', { name: '进入任务堂' }))
+    const quizDialog = page.getByRole('dialog', { name: '任务堂' })
+    await expect(quizDialog.getByText('今日功课')).toBeVisible()
+    await clickButton(quizDialog.getByRole('button', { name: '关闭任务堂' }))
+    await expect(quizDialog).toBeHidden()
+  })
+
   test('入定挂起抉择：出关弹二选一卡，选择结算、搁下持久（DES-LINGZHIJI-ECHOICE-001）', async ({ page }) => {
     await startNewGame(page, 'skip')
     // 存档注入挂起机缘（特殊档 buriedCache：入定 4% 概率不可控，直接改档可控验证出关弹卡前置）

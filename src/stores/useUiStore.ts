@@ -23,13 +23,16 @@ export type SceneId = 'field' | 'library' | 'market' | 'hall' | 'cave'
 // 洞府功能页签（T72，scenes.md §2.2）：全局行动栏入口要「切场景 + 定位页签」，页签态入 uiStore
 export type CaveTab = 'codex' | 'warehouse' | 'alchemy'
 
+// 藏经阁功能页签（T73，scenes.md §2.2）：灵植堂委托 / 功法，定位口径同洞府
+export type LibraryTab = 'commission' | 'gongfa'
+
 interface UiStore {
   scene: SceneId
   quizOpen: boolean
   settingsOpen: boolean
-  commissionOpen: boolean
   meditateOpen: boolean
   caveTab: CaveTab
+  libraryTab: LibraryTab
   timePaused: boolean
   tutorialStep: number // 0 不显示；1-3 引导步骤
   toasts: Toast[]
@@ -38,8 +41,8 @@ interface UiStore {
   setScene: (v: SceneId) => void
   setQuizOpen: (v: boolean) => void
   setSettingsOpen: (v: boolean) => void
-  setCommissionOpen: (v: boolean) => void
   setCaveTab: (v: CaveTab) => void
+  setLibraryTab: (v: LibraryTab) => void
   setTimePaused: (v: boolean) => void
   setChoiceDismissedId: (id: string | null) => void
   dismissFlash: () => void
@@ -55,9 +58,9 @@ export const useUiStore = create<UiStore>((set) => ({
   scene: 'field',
   quizOpen: false,
   settingsOpen: false,
-  commissionOpen: false,
   meditateOpen: false,
   caveTab: 'codex',
+  libraryTab: 'commission',
   timePaused: false,
   tutorialStep: 0,
   toasts: [],
@@ -66,8 +69,8 @@ export const useUiStore = create<UiStore>((set) => ({
   setScene: (v) => set({ scene: v }),
   setQuizOpen: (v) => set({ quizOpen: v }),
   setSettingsOpen: (v) => set({ settingsOpen: v }),
-  setCommissionOpen: (v) => set({ commissionOpen: v }),
   setCaveTab: (v) => set({ caveTab: v }),
+  setLibraryTab: (v) => set({ libraryTab: v }),
   setTimePaused: (v) => set({ timePaused: v }),
   setChoiceDismissedId: (id) => set({ choiceDismissedId: id }),
   dismissFlash: () => set({ flash: null }),

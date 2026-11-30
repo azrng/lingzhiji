@@ -176,6 +176,6 @@ describe('存档 v8（market-events.md §3.2）', () => {
   })
 
   it('SAVE_VERSION 升至 11', () => {
-    expect(SAVE_VERSION).toBe(11)
+    expect(SAVE_VERSION).toBe(12)
   })
 })

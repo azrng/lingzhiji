@@ -3,8 +3,8 @@ doc_id: DES-LINGZHIJI-TRIBULATION-001
 doc_type: design
 module: lingzhiji
 feature: tribulation
-status: in-review
-last_updated: 2026-11-24
+status: approved
+last_updated: 2026-11-30
 relations:
   - doc/requirements/lingzhiji/tribulation.md
   - doc/design/lingzhiji/progression.md
@@ -13,20 +13,22 @@ relations:
   - doc/design/lingzhiji/save.md
 ---
 
-# 筑基渡劫试炼设计（T77）
+# 筑基渡劫试炼设计（T83）
 
-> 2026-11-24 方向调整：限时拼写门槛暂不实施；现行方案草案见 `farming-goals.md`。本文件保留为历史备选。
+> 2026-11-30 复活并随现状修订（用户拍板）：①存档窗口改 **v11→v12**（杂交已占 v11）；②`buildQuestion` 的 `from` 参数为 `'new' | 'review'` 联合类型，渡劫题统一 `from='review'`（全池兜底的新词 `'new'`），来源展示由渡劫 UI 自身表达，不新增自由字符串；③素材 #20/#21 已于 2026-11-29 随旧方向注销出库，按 §3.4 缺省方案（CSS 深紫渐变 + emoji 心灯）实施，如需专属素材另行立项；④e2e 基线 8 例（M5 后）。
+>
+> 历史注记：2026-11-24 曾随方向调整暂停（farming-goals 优先），本文件保留为备选；2026-11-30 复活为正式设计。
 
 ## 1. 需求追溯
 
 - 关联需求：REQ-LINGZHIJI-TRIBULATION-001（全节）
-- 覆盖：筑基拦截、渡劫会话与动作、抽题与判分、心灯/超时/结果结算、全屏仪式 UI、成绩单段落、存档 v11（若 herb-hybrid 先落地则共享同窗口）、sim 适配、验证方案
+- 覆盖：筑基拦截、渡劫会话与动作、抽题与判分、心灯/超时/结果结算、全屏仪式 UI、成绩单段落、存档 v11→v12、sim 适配、验证方案
 - 未覆盖：二期项（失败惩罚、层间天劫、题型混合、专属音效素材）见需求 §2
-- 联动：`progression.md`（自动突破口径改拦截）、`quiz.md`（FSRS 评级口径共用）、`save.md`（v11 段随实现更新）
+- 联动：`progression.md`（自动突破口径改拦截）、`quiz.md`（FSRS 评级口径共用）、`save.md`（v12 段随实现更新）
 
 ## 2. 契约引用
 
-无新对外契约。渡劫会话结构入 GameState（随存档 v11）；题目结构复用 `QuizQuestion`（`types.ts`）；判分复用 `quiz.ts isCorrectChoice`。
+无新对外契约。渡劫会话结构入 GameState（随存档 v12）；题目结构复用 `QuizQuestion`（`types.ts`）；判分复用 `quiz.ts isCorrectChoice`。
 
 ## 3. 技术设计
 
@@ -83,11 +85,14 @@ TRIB_START 抽题:
   pool = Object.entries(s.learning.cards).filter(state≠0) ∩ libWords(currentLib)   // 已学池
   words = shuffled(rng, pool).slice(0, 9)
   if words.length < 9: 从当前库全池 shuffled 补齐（新词也入劫——释义给足可拼写）
-  questions = words.map(w => buildQuestion(rng, entryOf(lib, w), lib, 'spell', '渡劫'))
-  // 全部 spell 题（opts: []），rng 走 createRng(s.rngState)（确定性铁律）
+  questions = words.map(w => buildQuestion(rng, entryOf(lib, w), lib, 'spell', 'review'))
+  // buildQuestion 调用口径（2026-11-30 修订）：from 为 'new' | 'review' 联合类型
+  // （question-types.ts:67），已学池与兜底词统一 'review'（渡劫词均为「考验已学」语义，
+  // 来源「渡劫」由 UI 层表达，不写入 from）；全部 spell 题（opts: []），spell 分支恒非 null；
+  // rng 走 createRng(s.rngState)（确定性铁律）
 ```
 
-- 题面给释义（spell 现有形态：释义 + 音标 + 朗读按钮）；`from` 标「渡劫」仅作来源展示
+- 题面给释义（spell 现有形态：释义 + 音标 + 朗读按钮）
 
 ### 3.4 UI（TribulationScreen 新组件 + 状态条）
 
@@ -112,7 +117,7 @@ TRIB_START 抽题:
 - 答错反馈：心灯熄灭动画（CSS 淡出）+ 显示正确拼写（1.5s）→ 下一题；第 3 错全灭 → 失败屏「雷云未散，择日再渡」→ [回灵田]
 - 成功：9 题答完 → 全屏金光爆发（复用 BreakthroughFlash 样式与 `fx-breakthrough-*` 关键帧）→ realm=9 → 现有 MilestoneScreen 链自动接管（含 §3.5 渡岩段落）
 - reduced-motion：雷云/电光/金光全部静态降级；倒计时为数字+进度条（无动效依赖）
-- 素材：可选增强 `scene-tribulation.jpg` 底图与心灯图标（`roadmap-assets.md` #20/#21）到货即接；缺省 CSS 深紫渐变底 + emoji 🕯 心灯兜底，不阻塞功能
+- 素材：可选增强 `scene-tribulation.jpg` 底图与心灯图标（`roadmap-assets.md` #20/#21）——**2026-11-30 修订：#20/#21 已随旧方向注销出库，本版按缺省方案实施**（CSS 深紫渐变底 + emoji 🕯 心灯），如需专属素材另行立项
 - BGM：渡劫层进出切 scene（沿 QuizModal 23-26 先例；复用现有曲目不新增音频素材）
 
 ### 3.5 成绩单段落（MilestoneScreen 增量）
@@ -151,13 +156,12 @@ TRIB_START 抽题:
 
 ## 6. 验证方式
 
-1. vitest（新 `tribulation.test.ts`）：拦截（520 停在练气九层/小突破照常/pending 重复入账不重触发）、抽题确定性（同 rngState 同题序）与已学池优先+全池兜底、判分/FSRS 评级入账、心灯熄灭与失败零损耗（渡劫前后全状态深比较）、成功筑基链（realm=9+breakthrough 日志+成绩单派生）、金身种子入账、刷新恢复等价（序列化→反序列化继续作答结果一致）、迁移校验（v10→v11 status 口径、会话校验 spell opts 空数组）
+1. vitest（新 `tribulation.test.ts`）：拦截（520 停在练气九层/小突破照常/pending 重复入账不重触发）、抽题确定性（同 rngState 同题序）与已学池优先+全池兜底、判分/FSRS 评级入账、心灯熄灭与失败零损耗（渡劫前后全状态深比较）、成功筑基链（realm=9+breakthrough 日志+成绩单派生）、金身种子入账、刷新恢复等价（序列化→反序列化继续作答结果一致）、迁移校验（**v11→v12** status 口径：realm≥9 视为已渡、会话校验 spell opts 空数组）
 2. 全量回归 + typecheck；sim 500 局三档 p 对照（§3.6）
-3. 无头实机：debug 催修为 → 雷云条 → 渡劫三路（全对金身/带错通过/心灯灭尽）→ 筑基成绩单含渡岩段 → 继续游玩
-4. e2e：渡劫走查（spell 答案从 state 读词输入；超时路径用时钟 mock 或调短常量）+ 现有 7 用例回归
+3. 无头实机：debug 催修为 → 雷云条 → 渡劫三路（全对金身/带错通过/心灯灭尽）→ 筑基成绩单含渡劫段 → 继续游玩
+4. e2e：渡劫走查（spell 答案从 state 读词输入；超时路径用时钟 mock 或调短常量）+ 现有 8 用例回归（M5 后基线）
 
 ## 7. 实施时同步项（阶段 1 清单）
 
-- `progression.md`（自动突破改拦截口径）与 `save.md`（v11 段）随实现转 in-review 同批更新；`quiz.md` 补「渡劫复用评级口径」一句
-- 与 herb-hybrid 共享 v11：T76 先落地则本设计迁移段确认占号无误
+- `progression.md`（自动突破改拦截口径）与 `save.md`（**v11→v12 段**，2026-11-30 修订：杂交已占 v11，渡劫独占 v12）随实现转 in-review 同批更新；`quiz.md` 补「渡劫复用评级口径」一句
 - 倒计时秒数（TRIB_SECONDS=20）、心灯数、金身奖励量为 constants 常量，实机试玩后可调不改结构

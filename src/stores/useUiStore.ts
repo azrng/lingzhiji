@@ -31,6 +31,7 @@ interface UiStore {
   quizOpen: boolean
   settingsOpen: boolean
   meditateOpen: boolean
+  tribScreen: boolean // 渡劫全屏层开关（会话存在时自动开；终局由 TribulationScreen 判定后关）
   caveTab: CaveTab
   libraryTab: LibraryTab
   timePaused: boolean
@@ -45,6 +46,7 @@ interface UiStore {
   setLibraryTab: (v: LibraryTab) => void
   setTimePaused: (v: boolean) => void
   setChoiceDismissedId: (id: string | null) => void
+  setTribScreen: (v: boolean) => void
   dismissFlash: () => void
   setMeditateOpen: (v: boolean) => void
   setTutorialStep: (v: number) => void
@@ -59,6 +61,7 @@ export const useUiStore = create<UiStore>((set) => ({
   quizOpen: false,
   settingsOpen: false,
   meditateOpen: false,
+  tribScreen: false,
   caveTab: 'codex',
   libraryTab: 'commission',
   timePaused: false,
@@ -73,6 +76,7 @@ export const useUiStore = create<UiStore>((set) => ({
   setLibraryTab: (v) => set({ libraryTab: v }),
   setTimePaused: (v) => set({ timePaused: v }),
   setChoiceDismissedId: (id) => set({ choiceDismissedId: id }),
+  setTribScreen: (v) => set({ tribScreen: v }),
   dismissFlash: () => set({ flash: null }),
   setMeditateOpen: (v) => set({ meditateOpen: v }),
   setTutorialStep: (v) => set({ tutorialStep: v }),

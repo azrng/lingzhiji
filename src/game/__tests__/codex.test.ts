@@ -124,7 +124,7 @@ describe('存档 v9（herb-codex.md §3.5）', () => {
     delete (v8.inventory as Record<string, number>).bisui
     v8.inventory.ninglu = 4 // 旧档已有库存 → 迁移后解锁
     const migrated = applyMigrations({ version: 8, savedAt: 1, game: v8 } as SaveData)
-    expect(migrated.version).toBe(11)
+    expect(migrated.version).toBe(12)
     expect(migrated.game.seeds.bisui).toBe(0)
     expect(migrated.game.inventory.bisui).toBe(0)
     expect(migrated.game.inventory.ninglu).toBe(4)
@@ -146,7 +146,7 @@ describe('存档 v9（herb-codex.md §3.5）', () => {
   })
 
   it('SAVE_VERSION 升至 11；HERB_BY_ID 白名单含 20 草', () => {
-    expect(SAVE_VERSION).toBe(11)
+    expect(SAVE_VERSION).toBe(12)
     expect(Object.keys(HERB_BY_ID).length).toBe(20)
   })
 })
@@ -161,7 +161,7 @@ describe('存档 v11（herb-hybrid：v10 → v11 补杂交键）', () => {
     }
     v10.commissions.offers = [{ id: 'm2-zhuguo', herb: 'zhuguo', count: 2, reward: { kind: 'contribution', amount: 95 } }]
     const migrated = applyMigrations({ version: 10, savedAt: 1, game: v10 } as SaveData)
-    expect(migrated.version).toBe(11)
+    expect(migrated.version).toBe(12)
     expect(migrated.game.seeds.shuangyue).toBe(0)
     expect(migrated.game.inventory.chilong).toBe(0)
     expect(migrated.game.codex.xiaoguang).toEqual({ unlocked: false, harvested: 0, mutants: 0 })

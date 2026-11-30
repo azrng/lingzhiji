@@ -182,6 +182,22 @@ export interface AlchemyState {
   brewing: { recipe: ElixirId; doneDay: number } | null
 }
 
+// 筑基渡劫（DES-LINGZHIJI-TRIBULATION-001，随存档 v12）：修为 520 后天劫拦截——
+// 雷云压顶（pending）才可开劫，渡过（done）才升筑基；会话入档跨刷新恢复
+export interface TribSession {
+  questions: QuizQuestion[] // 恒 9 道 spell 题（opts 空数组）
+  idx: number // 当前题下标 0-8
+  answers: (string | null)[] // 玩家输入原文；null = 未答，'' = 超时
+  hearts: number // 心灯余量 3→0（0 即失败，会话随之清空）
+}
+
+export interface TribulationState {
+  status: 'none' | 'pending' | 'done' // none = 未达标 / pending = 雷云压顶 / done = 已渡
+  session: TribSession | null // 渡劫进行中的会话（入档，跨刷新恢复）
+  attempts: number // 失败/作废累计（成绩单「第 N 次渡劫」= attempts + 1）
+  best: number // 历史最佳击散数（0-9；best === 9 即金身）
+}
+
 export interface Resources {
   stones: number
   contribution: number
@@ -226,6 +242,7 @@ export interface GameState {
   market: MarketState // 市场事件（v8）：当月生效 + 15 日预掷的下月事件
   codex: Record<HerbId, CodexEntry> // 灵植图鉴（v9）：解锁/收获计数/变异计数
   alchemy: AlchemyState // 炼丹坊（v10）：全局炉位状态
+  tribulation: TribulationState // 筑基渡劫（v12）：天劫状态/会话/尝试记录
   quizDaily: { done: boolean; session: QuizSession | null }
   learning: Learning
   realDay: RealDayState
@@ -258,6 +275,10 @@ export type ReasonCode =
   | 'NOT_ELIGIBLE'
   | 'INVALID_TARGET'
   | 'MAX_GONGFA'
+  | 'TRIB_NOT_PENDING' // 雷云未至：修为未圆满或已渡劫完成
+  | 'TRIB_IN_PROGRESS' // 渡劫会话进行中
+  | 'TRIB_NOT_IN_SESSION' // 没有进行中的渡劫会话
+  | 'INVALID_PHASE' // 阶段不符（渡劫开劫要求白天非月末）
   | 'NO_SAVE'
   | 'BAD_BASE64'
   | 'BAD_JSON'
@@ -302,3 +323,7 @@ export type GameAction =
   | { type: 'ALCHEMY_BREW'; recipe: ElixirId } // 炼丹坊：开炼（0 AP，一次性扣材料/灵石/灵气，占炉位）
   | { type: 'ALCHEMY_COLLECT' } // 炼丹坊：领取成丹（成丹即服：修为/心得直接生效，炉位释放）
   | { type: 'ENCOUNTER_CHOOSE'; option: 0 | 1 } // 入定挂起抉择：结算挂起机缘的选中选项（冷却/限次在选择时置位）
+  | { type: 'TRIB_START' } // 渡劫开劫：pending → 抽 9 题建会话（0 AP；quota 期拒开）
+  | { type: 'TRIB_ANSWER'; choice: string } // 渡劫提交当前题：判分 → FSRS → 心灯/推进/结算
+  | { type: 'TRIB_TIMEOUT' } // 渡劫倒计时到点：等效提交空答案（熄灯，UI 定时器发）
+  | { type: 'TRIB_LEAVE' } // 渡劫中途退出：会话作废、attempts+1、status 保持 pending（零损耗可重试）

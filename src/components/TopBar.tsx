@@ -11,6 +11,8 @@ import { Pips, Sprite } from './ui'
 // modalBlocking / scenePause：有弹窗开着或处于灵田之外的场景时自动计时冻结（由 App 的计时器判定后传入）
 export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { secondsLeft: number; modalBlocking: boolean; scenePause: boolean }) {
   const g = useGameStore((s) => s.game)
+  const act = useGameStore((s) => s.act)
+  const setTribScreen = useUiStore((s) => s.setTribScreen)
   const next = REALM_EXP[g.realm + 1] ?? REALM_EXP[g.realm]
   const cur = REALM_EXP[g.realm]
   const pct = g.realm >= 9 ? 100 : Math.min(100, Math.round(((g.cultivation - cur) / (next - cur)) * 100))
@@ -46,6 +48,21 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
           <div className="h-full bg-gold rounded-full" style={{ width: `${pct}%` }} />
         </div>
         <div className="text-xs text-gray-500 mt-0.5">修为 {g.cultivation}/{g.realm >= 9 ? '—' : next}</div>
+        {/* 雷云压顶状态条（T83）：pending 且未在会话中才显示；quota 相禁开（引擎同拒 INVALID_PHASE），按钮灰显并提示 */}
+        {g.tribulation.status === 'pending' && !g.tribulation.session && (
+          <button
+            type="button"
+            disabled={g.phase === 'quota'}
+            onClick={() => {
+              const r = act({ type: 'TRIB_START' })
+              if (r.ok) setTribScreen(true)
+            }}
+            title={g.phase === 'quota' ? '月末清点中，结算后可开劫' : '修为圆满，雷云压顶：9 道劫雷限时拼写，3 盏心灯容错，失败零损耗可重试'}
+            className="fx-trib-glow mt-2 min-h-11 w-full px-3 py-2 rounded-xl text-xs font-semibold tracking-wider bg-gold text-gray-50 hover:bg-warning-400 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            ⚡ 雷云压顶 · 渡劫
+          </button>
+        )}
       </div>
       <div className="order-5 md:order-none col-span-2 flex items-center gap-x-4 gap-y-2 flex-wrap text-sm rounded-xl bg-primary-50/70 px-3 py-2">
         <Res col={0} row={0} label="灵石" value={g.resources.stones} />

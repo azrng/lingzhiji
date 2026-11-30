@@ -11,6 +11,7 @@ import QuotaPanel from './components/QuotaPanel'
 import DayLog from './components/DayLog'
 import QuizModal from './components/QuizModal'
 import MilestoneScreen from './components/MilestoneScreen'
+import TribulationScreen from './components/TribulationScreen'
 import SettingsModal from './components/SettingsModal'
 import MeditateModal from './components/MeditateModal'
 import CaveScene from './components/CaveScene'
@@ -49,6 +50,8 @@ function GameScreen() {
   const choiceDismissedId = useUiStore((s) => s.choiceDismissedId)
   const tutorialStep = useUiStore((s) => s.tutorialStep)
   const meditateOpen = useUiStore((s) => s.meditateOpen)
+  const tribScreen = useUiStore((s) => s.tribScreen)
+  const setTribScreen = useUiStore((s) => s.setTribScreen)
   const [secondsLeft, setSecondsLeft] = useState(60)
   // 是否有弹窗开着 / 是否离开灵田：计时因此冻结，顶栏据此显示暂停提示（否则冻结的倒计时看起来像还在走）
   const [modalBlocking, setModalBlocking] = useState(false)
@@ -110,6 +113,11 @@ function GameScreen() {
     if (fresh.length) pushToasts(fresh)
   }, [game.log, pushToasts])
 
+  // 渡劫会话存在则自动开屏（T83）：刷新/他页恢复时接续进行中的天劫；平时入口在 TopBar 雷云状态条
+  useEffect(() => {
+    if (game.tribulation.session) setTribScreen(true)
+  }, [game.tribulation.session, setTribScreen])
+
   // 新档未完成引导时展示 3 步引导
   useEffect(() => {
     if (!tutorialDone) setTutorialStep(1)
@@ -162,6 +170,7 @@ function GameScreen() {
       {phase !== 'quota' && !meditateOpen && game.encounter.pendingChoice !== null && choiceDismissedId !== game.encounter.pendingChoice && <EncounterChoiceModal />}
       {phase !== 'quota' && meditateOpen && <MeditateModal />}
       {milestonePending && <MilestoneScreen />}
+      {tribScreen && <TribulationScreen />}
       {tutorialStep > 0 && phase !== 'quota' && <Tutorial />}
       {saveError && (
         <div className="fixed bottom-4 right-4 z-[60] bg-warning-50 border border-warning-200 text-warning-500 text-xs rounded-lg px-3 py-2 shadow-lg">

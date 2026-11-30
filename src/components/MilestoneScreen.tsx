@@ -1,6 +1,8 @@
+import { useRef, type ReactNode } from 'react'
 import { assetUrl } from '../assetUrl'
 import { monthOf } from '../game/economy'
 import { characterImage } from '../game/characters'
+import { TRIB_QUESTIONS } from '../game/constants'
 import { LIBS } from '../game/wordbank'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, useModalFocus } from './ui'
@@ -24,6 +26,18 @@ export default function MilestoneScreen() {
           <div className="font-serif text-lg text-info-600 tracking-widest mb-1">本局成绩单</div>
           <Row k="入宗时长" v={`${g.day} 个游戏日（第 ${monthOf(g.day)} 月）`} />
           <Row k="修为" v={`${g.cultivation}（累计，不清零）`} />
+          {/* 渡劫行（T83）：仅渡劫已成且有战绩时展示；9/9 金身加金色徽记 */}
+          {g.tribulation.status === 'done' && (g.tribulation.attempts > 0 || g.tribulation.best > 0) && (
+            <Row
+              k="筑基渡劫"
+              v={
+                <span>
+                  第 {g.tribulation.attempts + 1} 次渡劫 · 击散 {g.tribulation.best}/{TRIB_QUESTIONS} · 心灯余 {g.tribulation.best - 6}
+                  {g.tribulation.best === TRIB_QUESTIONS && <b className="ml-2 text-gold">🏆 劫火金身</b>}
+                </span>
+              }
+            />
+          )}
           <Row k="功法" v={`Lv${g.gongfa}`} />
           <Row k="灵田" v={`${g.fields.length} 块`} />
           <Row k="四级词库" v={`任务 ${c4.sessions} 次 · 作答 ${c4.attempts} 词次 · 学过 ${c4.distinctWords.length}/${LIBS.cet4.length} 词 · 首答正确率 ${pct(c4.firstCorrect)} · 复习正确率 ${pct(c4.reviewCorrect)}`} />
@@ -43,7 +57,7 @@ export default function MilestoneScreen() {
 
 const pct = (r: { hit: number; total: number }) => (r.total === 0 ? '—' : `${Math.round((r.hit / r.total) * 100)}%`)
 
-function Row({ k, v }: { k: string; v: string }) {
+function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 border-b border-gray-100 pb-1.5">
       <span className="text-gray-500 flex-none">{k}</span>
@@ -51,4 +65,3 @@ function Row({ k, v }: { k: string; v: string }) {
     </div>
   )
 }
-import { useRef } from 'react'

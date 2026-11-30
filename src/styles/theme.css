@@ -211,6 +211,35 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 }
 .fx-scene-fade { animation: fx-scene-fade 0.35s ease-out both; }
 
+/* ---- 筑基渡劫（DES-LINGZHIJI-TRIBULATION-001 §3.4，T83）：素材 #20/#21 已注销，
+   深紫夜空渐变 + 电光划过 + 金紫呼吸状态条均为 CSS 缺省方案 ---- */
+.fx-trib-bg {
+  background:
+    radial-gradient(ellipse at 50% -12%, color-mix(in srgb, #6E5A9E 34%, transparent) 0%, transparent 58%),
+    linear-gradient(180deg, #1B1035 0%, #241145 55%, #170B2C 100%);
+}
+/* 雷云层电光：低频划过（约 7s 一次），透明度闪烁近似远雷 */
+@keyframes fx-trib-lightning {
+  0%, 91%, 100% { opacity: 0; }
+  92% { opacity: 0.45; }
+  93.5% { opacity: 0.08; }
+  95% { opacity: 0.6; }
+  97% { opacity: 0; }
+}
+.fx-trib-lightning { animation: fx-trib-lightning 7s linear infinite; }
+/* 顶栏「雷云压顶」状态条：金紫呼吸光晕提示可渡劫 */
+@keyframes fx-trib-glow-breath {
+  0%, 100% { box-shadow: 0 0 4px color-mix(in srgb, var(--color-gold) 25%, transparent); }
+  50% { box-shadow: 0 0 14px color-mix(in srgb, var(--color-gold) 65%, transparent); }
+}
+.fx-trib-glow { animation: fx-trib-glow-breath 2.2s ease-in-out infinite; }
+/* 心灯熄灭：单灯淡出下沉（切题后由组件换灰显态） */
+@keyframes fx-trib-heart-out {
+  from { opacity: 1; transform: none; filter: none; }
+  to { opacity: 0.35; transform: translateY(2px); filter: grayscale(1); }
+}
+.fx-trib-heart-out { animation: fx-trib-heart-out 0.5s ease-out 1 forwards; }
+
 /* 减弱动效降级（§3.4）：摇摆 / 按压 / 脉冲 / 氛围层全静；飘字静态显示（fx.ts 按相同时长清理） */
 @media (prefers-reduced-motion: reduce) {
   .fx-sway,
@@ -221,11 +250,16 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
   .fx-mature-glow,
   .fx-flash-gold,
   .fx-scene-fade,
-  .fx-mutation-shimmer { animation: none; }
+  .fx-mutation-shimmer,
+  .fx-trib-lightning,
+  .fx-trib-glow,
+  .fx-trib-heart-out { animation: none; }
   .fx-mutation-shimmer { opacity: 0.5; }
   .fx-breakthrough-back { animation: none; opacity: 0.92; }
   .fx-breakthrough-text { animation: none; opacity: 1; }
   .fx-firefly { opacity: 0.4; }
   .fx-float-text { animation: none; transform: translate(-50%, -100%); }
   .fx-glow-gold { box-shadow: none; }
+  .fx-trib-glow { box-shadow: 0 0 8px color-mix(in srgb, var(--color-gold) 45%, transparent); }
+  .fx-trib-heart-out { opacity: 0.35; filter: grayscale(1); }
 }

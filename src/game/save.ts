@@ -7,7 +7,7 @@ import type { GameState, HerbId, ReasonCode } from './types'
 
 // 键名与版本号解耦：保持 v1 键名避免玩家丢档，版本演进只走 SAVE_VERSION + migrations
 export const SAVE_KEY = 'lingzhiji.save.v1'
-export const SAVE_VERSION = 11
+export const SAVE_VERSION = 12
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -108,6 +108,25 @@ function validCard(c: unknown): boolean {
 // 题型枚举（srs-audio.md §3.4）
 const QUESTION_KINDS = ['w2c', 'c2w', 'listen', 'spell']
 
+// 渡劫会话结构（v12，DES-LINGZHIJI-TRIBULATION-001 §3.1）：9 道拼写题（opts 恒空、from 恒 review）、
+// 作答 null（未答）/ ''（超时）/ 非空原文、下标 0-8、心灯 1-3（0 即失败，会话随之清空）
+function validTribSession(sess: unknown): boolean {
+  if (typeof sess !== 'object' || sess === null) return false
+  const x = sess as Record<string, unknown>
+  const questions = x.questions
+  return (
+    Array.isArray(questions) && questions.length === 9 &&
+    questions.every((q) => typeof q === 'object' && q !== null &&
+      isStr((q as Record<string, unknown>).word) && isStr((q as Record<string, unknown>).meaning) &&
+      (q as Record<string, unknown>).from === 'review' && (q as Record<string, unknown>).kind === 'spell' &&
+      Array.isArray((q as Record<string, unknown>).opts) && ((q as Record<string, unknown>).opts as unknown[]).length === 0) &&
+    isInt(x.idx) && (x.idx as number) >= 0 && (x.idx as number) < 9 &&
+    Array.isArray(x.answers) && x.answers.length === 9 &&
+    x.answers.every((a) => a === null || a === '' || (isStr(a) && a.length > 0)) &&
+    isInt(x.hearts) && (x.hearts as number) >= 1 && (x.hearts as number) <= 3
+  )
+}
+
 // 委托选项（cultivation-commissions.md §3.3，随存档 v6）：id 非空串、合法灵草、数量正整数、奖励四选一且数值合法
 function validOffer(o: unknown): boolean {
   if (typeof o !== 'object' || o === null) return false
@@ -191,6 +210,12 @@ export function validate(game: unknown): ReasonCode | null {
       (typeof g.alchemy.brewing === 'object' &&
         isStr(g.alchemy.brewing.recipe) && g.alchemy.brewing.recipe in ELIXIR_BY_ID &&
         nonNegInt(g.alchemy.brewing.doneDay) && (g.alchemy.brewing.doneDay as number) >= 1)) &&
+    // 筑基渡劫（v12，DES-LINGZHIJI-TRIBULATION-001 §3.1）：状态枚举、尝试/最佳计数范围、会话结构
+    typeof g.tribulation === 'object' && g.tribulation !== null &&
+    (g.tribulation.status === 'none' || g.tribulation.status === 'pending' || g.tribulation.status === 'done') &&
+    nonNegInt(g.tribulation.attempts) &&
+    nonNegInt(g.tribulation.best) && g.tribulation.best <= 9 &&
+    (g.tribulation.session === null || validTribSession(g.tribulation.session)) &&
     typeof g.quizDaily === 'object' && g.quizDaily !== null && isBool(g.quizDaily.done) &&
     typeof g.learning === 'object' && g.learning !== null &&
     (g.learning.currentLib === 'cet4' || g.learning.currentLib === 'cet6') &&
@@ -505,6 +530,26 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
       if (codex && codex[id] === undefined) codex[id] = { unlocked: false, harvested: 0, mutants: 0 }
     }
     return { ...data, version: 11, game: { ...g, seeds, inventory, codex } }
+  },
+  // v11 → v12（DES-LINGZHIJI-TRIBULATION-001 §3.1，筑基渡劫）：补渡劫状态——
+  // 旧档 realm≥9 视为已渡（done，不回退不补劫），否则 none（下次修为入账到 520 自然触发 pending）；
+  // 会话为空、尝试与最佳归零：旧档无渡劫历史，成绩单按 attempts/best 全零不显示渡劫行，不造假数据
+  (data) => {
+    if (data.version !== 11) return data
+    const realm = data.game?.realm
+    return {
+      ...data,
+      version: 12,
+      game: {
+        ...data.game,
+        tribulation: {
+          status: typeof realm === 'number' && realm >= 9 ? 'done' : 'none',
+          session: null,
+          attempts: 0,
+          best: 0,
+        },
+      },
+    }
   },
 ]
 

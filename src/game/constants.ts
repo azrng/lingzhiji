@@ -317,6 +317,12 @@ export const ELIXIRS: ElixirDef[] = [
 
 export const ELIXIR_BY_ID = Object.fromEntries(ELIXIRS.map((e) => [e.id, e])) as Record<ElixirId, ElixirDef>
 
+// ---- 筑基渡劫（DES-LINGZHIJI-TRIBULATION-001，随存档 v12）：修为 520 后天劫拦截。
+// 9 道拼写题限时作答，错/超时熄 1 盏心灯，3 盏全灭失败；全对 = 金身加发随机杂交种子 ×1 ----
+export const TRIB_QUESTIONS = 9 // 劫雷数（题数）
+export const TRIB_HEARTS = 3 // 心灯数（容错上限）
+export const TRIB_SECONDS = 20 // 每题限时（秒；UI 倒计时用，不入档）
+
 // 明日预告池（time-decouple.md §3.6）：行情 / 灵潮 / 天象 / 后山四类氛围钩子；
 // 首版纯文案不绑定真实事件触发（预告 ≠ 必然发生），由 drawTomorrowHint 按 rngState 确定性抽取
 export const TOMORROW_HINTS: string[] = [

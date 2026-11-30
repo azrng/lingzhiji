@@ -65,6 +65,7 @@ async function readSave(page: Page): Promise<{
   phase: string
   resources: { stones: number; contribution: number; qi: number; insight: number }
   cultivation: number
+  realm: number
   quizDone: boolean
   streakCount: number
   fields: { status: string; herb?: string; halved?: boolean }[]
@@ -77,6 +78,7 @@ async function readSave(page: Page): Promise<{
       phase: game.phase,
       resources: game.resources,
       cultivation: game.cultivation,
+      realm: game.realm,
       quizDone: game.quizDaily.done,
       streakCount: game.streak.count,
       fields: game.fields.map((f: { status: string; herb?: string; halved?: boolean }) => ({ status: f.status, herb: f.herb, halved: f.halved })),
@@ -471,5 +473,87 @@ test.describe('灵植记 · 玩家旅程', () => {
     await page.reload()
     await clickButton(page.getByRole('button', { name: '继续修行' }))
     await expect(page.getByRole('alertdialog', { name: '机缘待决 · 神秘修士赠种' })).toBeVisible()
+  })
+
+  test('筑基渡劫走查：雷云压顶开劫 → 三错失败零损耗 → 再渡金身筑基（DES-LINGZHIJI-TRIBULATION-001，T83）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    // 存档注入修为圆满（pending 触发链由 vitest 覆盖，e2e 聚焦 UI 走查；沿机缘卡用例的注入模式）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.realm = 8
+      data.game.cultivation = 520
+      data.game.tribulation.status = 'pending'
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+
+    // 顶栏雷云状态条可见且可点 → 进入全屏渡劫层：9 题 3 灯限时拼写
+    const tribBtn = page.getByRole('button', { name: '⚡ 雷云压顶 · 渡劫' })
+    await expect(tribBtn).toBeVisible()
+    const before = await readSave(page)
+    await clickButton(tribBtn)
+    const trib = page.getByRole('dialog', { name: '筑基天劫' })
+    await expect(trib).toBeVisible()
+    await expect(trib.getByText('第 1/9 道')).toBeVisible()
+    await expect(trib.getByRole('timer')).toContainText(/⏳ \d+s/)
+
+    // 首渡连错三题：心灯尽灭 → 反馈清场后转失败屏「雷云未散」（渡劫层同一 dialog 切换内容）
+    for (let i = 0; i < 3; i++) {
+      const word = await page.evaluate((key) => {
+        const t = JSON.parse(localStorage.getItem(key)!).game.tribulation
+        return t.session.questions[t.session.idx].word
+      }, SAVE_KEY)
+      await page.getByLabel('拼写英文单词').fill(`${word}x`)
+      await clickButton(page.getByRole('button', { name: '渡雷' }))
+      await expect(trib.getByText(/✗/)).toBeVisible()
+    }
+    // 失败屏与渡劫层同根节点但 aria-label 随内容切换（反馈清场后由「筑基天劫」转「雷云未散」）
+    const failScreen = page.getByRole('dialog', { name: '雷云未散' })
+    await expect(failScreen.getByText('雷云未散')).toBeVisible()
+    const failed = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.tribulation, SAVE_KEY)
+    expect(failed).toMatchObject({ status: 'pending', session: null, attempts: 1, best: 0 })
+    // 零惩罚铁律：失败无任何损耗（与开劫前逐字段一致）
+    const afterFail = await readSave(page)
+    expect(afterFail.resources).toEqual(before.resources)
+    expect(afterFail.cultivation).toBe(before.cultivation)
+    expect(afterFail.realm).toBe(8)
+
+    // 回灵田后雷云仍在：顶栏状态条复现，可无限重试
+    await clickButton(failScreen.getByRole('button', { name: '回灵田' }))
+    await expect(failScreen).toBeHidden()
+    await expect(tribBtn).toBeVisible()
+
+    // 再渡金身：9 题全对 → 突破筑基金光 + 成绩单（渡劫层让位关闭）
+    await clickButton(tribBtn)
+    await expect(trib).toBeVisible()
+    for (let i = 0; i < 9; i++) {
+      const word = await page.evaluate((key) => {
+        const t = JSON.parse(localStorage.getItem(key)!).game.tribulation
+        return t.session.questions[t.session.idx].word
+      }, SAVE_KEY)
+      await page.getByLabel('拼写英文单词').fill(word)
+      await clickButton(page.getByRole('button', { name: '渡雷' }))
+      if (i < 8) await expect(trib.getByText('✓ 劫雷击散')).toBeVisible()
+    }
+    const milestone = page.getByRole('dialog', { name: '突破筑基' })
+    await expect(milestone).toBeVisible({ timeout: 10_000 })
+    await expect(trib).toBeHidden()
+
+    // 成绩单渡劫行：第 2 次渡劫 · 金身徽记；存档侧 status done、best 9、金身日志与杂交种子
+    await expect(milestone.getByText('第 2 次渡劫 · 击散 9/9 · 心灯余 3')).toBeVisible()
+    await expect(milestone.getByText('🏆 劫火金身')).toBeVisible()
+    const done = await page.evaluate((key) => {
+      const g = JSON.parse(localStorage.getItem(key)!).game
+      return { trib: g.tribulation, realm: g.realm, hasGoldLog: g.log.some((l: { title: string }) => l.title === '劫火金身') }
+    }, SAVE_KEY)
+    expect(done.trib).toMatchObject({ status: 'done', session: null, attempts: 1, best: 9 })
+    expect(done.realm).toBe(9)
+    expect(done.hasGoldLog).toBe(true)
+
+    // 继续修行 → 成绩单关闭回灵田
+    await clickButton(milestone.getByRole('button', { name: '继续修行（本版无后续境界）' }))
+    await expect(milestone).toBeHidden()
+    await expect(page.getByRole('heading', { name: '我的灵田' })).toBeVisible()
   })
 })

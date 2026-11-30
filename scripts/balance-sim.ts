@@ -25,6 +25,7 @@ interface Strategy {
   pick: 'steady' | 'aggressive' | 'rotate' // 稳健/学习起步只种青灵草；进取选标价最高；轮作青灵草⇄凝露花换茬
   gamesPerSession: number // 每 session 推进 N 个游戏日，session 结束跨 1 次现实日（入定或手动连推）
   alchemy?: boolean // 炼丹策略（DES-LINGZHIJI-ALCHEMY-001 §5）：可炼则炼（高境界优先），对照同节奏基线
+  pTrib?: number // 渡劫单题正确率（T83）：修为圆满 pending 即开劫，9 题按此概率二项作答；缺省 0.85，失败隔 1 游戏日重试
 }
 
 // 前三档为「连推档」（入定玩法近似）：每 30 游戏日（= 1 个游戏月）为 1 个 session，对齐定额周期。
@@ -42,6 +43,9 @@ const STRATEGIES: Strategy[] = [
   // 炼丹对照（DES-LINGZHIJI-ALCHEMY-001 §5，T65）：与 daily1 同节奏，可炼则炼（高境界优先）；
   // 硬性验收 = 筑基提速 ≤10% 且定额达成率不劣化（对照 daily1）
   { key: 'daily1-alchemy', label: 'session·每次 1·炼丹', pNew: 0.8, pReview: 0.95, pick: 'steady', gamesPerSession: 1, alchemy: true },
+  // 渡劫正确率对照（T83）：与 daily1 同节奏，仅 pTrib 不同——验证渡劫失败重试对筑基现实日线的扰动
+  { key: 'daily1-trib-p70', label: 'session·每次 1·渡劫70%', pNew: 0.8, pReview: 0.95, pick: 'steady', gamesPerSession: 1, pTrib: 0.7 },
+  { key: 'daily1-trib-p95', label: 'session·每次 1·渡劫95%', pNew: 0.8, pReview: 0.95, pick: 'steady', gamesPerSession: 1, pTrib: 0.95 },
 ]
 
 interface RunResult {
@@ -55,6 +59,8 @@ interface RunResult {
   stonesAt: { day: number; stones: number }[]
   shortageDays: number
   sameDayRecoveryDays: number
+  tribAttempts: number // 渡劫失败/回避累计次数（成功不增：总渡劫次数 = attempts + 1）
+  tribBest: number // 渡劫最好成绩（击散劫雷数，9=金身）
 }
 
 // 库存折算合计（青灵草当量）
@@ -244,6 +250,8 @@ function runSim(strat: Strategy, seed: number): RunResult {
     stonesAt: [],
     shortageDays: 0,
     sameDayRecoveryDays: 0,
+    tribAttempts: 0,
+    tribBest: 0,
   }
   let sampleIdx = 0
   let simNow = SIM_NOW_START
@@ -253,6 +261,16 @@ function runSim(strat: Strategy, seed: number): RunResult {
     const emergency = simDay(s, strat, rng, act)
     if (emergency.shortage) res.shortageDays++
     if (emergency.shortage && emergency.recovered) res.sameDayRecoveryDays++
+    // 筑基渡劫（T83）：修为圆满 pending 即当日开劫，9 题按 pTrib 二项作答；
+    // 失败/回避零损耗，下一循环（下一游戏日）自动再试；月末 quota 相引擎拒开（INVALID_PHASE），顺延到结算后
+    if (s.tribulation.status === 'pending' && s.phase === 'day' && act({ type: 'TRIB_START' }).ok) {
+      while (s.tribulation.session) {
+        const session = s.tribulation.session
+        const q = session.questions[session.idx]
+        const correct = rng.next() < (strat.pTrib ?? 0.85)
+        act({ type: 'TRIB_ANSWER', choice: correct ? q.word : `${q.word}x` })
+      }
+    }
     if (s.realm >= 9) {
       res.foundationDay = playedDay
       // 筑基发生在第 ceil(游戏日 / 每 session 游戏日数) 个 session（当日在推进中，按整 session 计）
@@ -274,6 +292,8 @@ function runSim(strat: Strategy, seed: number): RunResult {
   }
   res.finalRealm = s.realm
   res.gongfa = s.gongfa
+  res.tribAttempts = s.tribulation.attempts
+  res.tribBest = s.tribulation.best
   res.wrongQueue = s.learning.libs.cet4.wrongQueue.length
   for (const entry of s.month.ledger) res.monthsUnpaid[entry.month - 1] = !entry.paid
   return res
@@ -307,6 +327,12 @@ function report(strat: Strategy, results: RunResult[]): string {
   const unfinished = results.filter((r) => r.foundationDay === null)
   const realmAvg = unfinished.length ? (unfinished.reduce((a, r) => a + r.finalRealm, 0) / unfinished.length).toFixed(2) : '—'
   lines.push(`- 未达成局：${unfinished.length}（${fmtPct(unfinished.length, results.length)}），终局境界均值 ${realmAvg}（0=练气一层，9=筑基）`)
+  // 渡劫统计（T83）：成功局总渡劫次数 = attempts + 1（成功本身不计入 attempts）；金身 = best 9/9
+  if (done.length) {
+    const tries = done.map((r) => r.tribAttempts + 1)
+    const gold = done.filter((r) => r.tribBest === 9).length
+    lines.push(`- 渡劫（成功局）：渡劫次数中位数 ${median(tries)}、P90 ${p90(tries)}；金身（9/9）${gold} 局（${fmtPct(gold, done.length)}）`)
+  }
   for (const lv of [2, 3, 4, 5]) {
     const n = results.filter((r) => r.gongfa >= lv).length
     lines.push(`- 功法 ≥Lv${lv}：${fmtPct(n, results.length)}`)
@@ -403,6 +429,7 @@ const sections: string[] = [
   '- 资源耗尽指没有可种种子和在田作物，且灵石不足以购买可种种子；恢复指出售或应急领种后当日获得可种种子。',
   '- session 口径：daily1/2/3 = 每 session 推进 1/2/3 个游戏日；稳健/进取/学习起步为入定连推近似（每 30 游戏日 = 1 session）。每 session 结束跨 1 现实日，由引擎 syncRealDay 结算晨露（灵石 +8 / 心得 +5，属设计内经济）、测验奖励锚重置与连胜漏签。',
   '- 口径提示：T49 后生长期全表 ÷3、地力透支删除（事件率恒 0.3、收获修为不减半）、测验资源每现实日一次；与 T49 前的历史报告不可直接对比。',
+  '- 渡劫口径（T83）：修为圆满后 pending 当日开劫，9 题按策略 pTrib（缺省 0.85）二项作答、3 盏心灯容错，失败隔 1 游戏日零损耗重试；筑基线含渡劫重试天数。',
   `- 生成时间：${new Date().toISOString()}`,
   '',
 ]

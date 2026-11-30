@@ -10,6 +10,7 @@ import * as farming from './farming'
 import { addLog } from './log'
 import { clampResources, gainCultivation } from './progression'
 import * as quiz from './quiz'
+import * as tribulation from './tribulation'
 import { createRng, pick, type Rng } from './rng'
 import type { EncounterId, GameAction, GameState, HerbId, LogEntry, ReasonCode } from './types'
 
@@ -46,6 +47,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     market: { current: null, next: null }, // 市场事件（v8）：首月无事件，第 1 月 15 日预掷第 2 月事件
     codex: Object.fromEntries(HERBS.map((h) => [h.id, { unlocked: false, harvested: 0, mutants: 0 }])) as GameState['codex'], // 图鉴（v9）：开局全未解锁
     alchemy: alchemy.defaultAlchemy(), // 炼丹坊（v10）：开局炉位空闲
+    tribulation: tribulation.defaultTribulation(), // 筑基渡劫（v12）：开局未达标
     quizDaily: { done: false, session: null },
     learning: {
       currentLib: 'cet4',
@@ -456,8 +458,10 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
   const rng = createRng(state.rngState)
   let err: ReasonCode | null
 
-  // 月末定额交互中只允许结算动作（core-loop.md §3.3）
-  if (state.phase === 'quota' && action.type !== 'QUOTA_RESOLVE') {
+  // 月末定额交互中只允许结算动作（core-loop.md §3.3）；
+  // 渡劫例外（DES-LINGZHIJI-TRIBULATION-001 §3.2）：TRIB_* 整族放行——作答/超时/退出不受
+  // phase 门控（已开的渡劫月末可答完），开劫的月末拒绝由 tribulation.start 按 INVALID_PHASE 承担
+  if (state.phase === 'quota' && action.type !== 'QUOTA_RESOLVE' && !action.type.startsWith('TRIB_')) {
     err = 'INVALID_TARGET'
   } else {
     switch (action.type) {
@@ -567,6 +571,19 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
       case 'ENCOUNTER_CHOOSE':
         // 入定挂起抉择（v10）：0 AP；月末定额交互中被 phase 门控整体拒绝（卡延迟到出关后 day 相）
         err = chooseEncounter(state, action.option, rng)
+        break
+      case 'TRIB_START':
+        // 筑基渡劫（v12）：四动作均 0 AP；开劫校验序 状态→会话→阶段→词库规模
+        err = tribulation.start(state, rng)
+        break
+      case 'TRIB_ANSWER':
+        err = tribulation.answer(state, action.choice, rng)
+        break
+      case 'TRIB_TIMEOUT':
+        err = tribulation.timeout(state, rng)
+        break
+      case 'TRIB_LEAVE':
+        err = tribulation.leave(state)
         break
     }
   }

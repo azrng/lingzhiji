@@ -33,7 +33,7 @@ export default function CodexModal() {
         ))}
       </div>
       <div className="flex justify-between items-center mt-5">
-        <p className="text-xs text-gray-400">获得任意一株即解锁条目；变异株在收获时随机涌现（灵田异变可保底）</p>
+        <p className="text-xs text-gray-600">获得任意一株即解锁条目；变异株在收获时随机涌现（灵田异变可保底）</p>
         <Btn variant="secondary" onClick={() => setCodexOpen(false)}>关闭</Btn>
       </div>
     </Modal>
@@ -68,7 +68,7 @@ function CodexRow({ herb }: { herb: Herb }) {
           {trait} · {herb.seasons.length === 0 ? '全季' : '适播 ' + herb.seasons.length + ' 季'} · {herb.days} 天 · 卖 {herb.sell} 灵石
         </div>
       </div>
-      <div className="text-xs text-gray-400 shrink-0">已收 {c.harvested} 株 · 折算 {convertRate(herb)}</div>
+      <div className="text-xs text-gray-600 shrink-0">已收 {c.harvested} 株 · 折算 {convertRate(herb)}</div>
     </div>
   )
 }

@@ -22,6 +22,8 @@ export default function StartScreen() {
   const [importOpen, setImportOpen] = useState(false)
   const [code, setCode] = useState('')
   const [importError, setImportError] = useState('')
+  // 继续修行失败提示：嵌入式 webview 原生对话框行为不可控（同 ui.tsx ConfirmOverlay 口径），走页内提示
+  const [continueError, setContinueError] = useState('')
   // 覆盖确认（游戏内弹窗替代原生 confirm）：开始新修行 / 导入存档都会覆盖现有档
   const [confirmStart, setConfirmStart] = useState(false)
   const [confirmImport, setConfirmImport] = useState(false)
@@ -50,7 +52,7 @@ export default function StartScreen() {
           <div className="relative flex min-h-[330px] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-primary-50 to-primary-200 px-8 pt-10 lg:min-h-full">
             <div aria-hidden="true" className="absolute -left-12 top-12 h-52 w-52 rounded-full border border-white/60" />
             <div aria-hidden="true" className="absolute -right-16 bottom-10 h-64 w-64 rounded-full border border-white/50" />
-            <span className="relative z-10 rounded-full border border-[#b8cfc0] bg-white/55 px-4 py-1 text-xs tracking-[.24em] text-primary-700">青云宗 · 灵植堂</span>
+            <span className="relative z-10 rounded-full border border-primary-200 bg-white/55 px-4 py-1 text-xs tracking-[.24em] text-primary-700">青云宗 · 灵植堂</span>
             {selected.image ? (
               <img key={selected.id} src={selected.image} alt={selected.name} className="relative z-10 my-1 h-[270px] max-w-full object-contain drop-shadow-[0_16px_12px_rgba(45,69,55,.16)] sm:h-[320px] lg:h-[390px]" />
             ) : (
@@ -78,7 +80,7 @@ export default function StartScreen() {
                 <h2 className="font-serif text-xl text-gray-800">选一位同行的弟子</h2>
                 <p className="mt-1 text-sm text-gray-500">修行路上，就以这副形象示人</p>
               </div>
-              <span className="mb-1 text-xs tracking-wider text-gray-400">选择形象</span>
+              <span className="mb-1 text-xs tracking-wider text-gray-500">选择形象</span>
             </div>
             <div role="radiogroup" aria-label="选择人物形象" className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
               {characters.map((character) => {
@@ -115,11 +117,14 @@ export default function StartScreen() {
               {hasSave && <Btn variant="secondary" onClick={() => {
                 const result = continueSaved()
                 if (!result.ok && result.reason && result.reason !== 'NO_SAVE') {
-                  alert(`${REASON_TEXT[result.reason] ?? '存档无法读取'}。可从开始画面重置，或导入之前导出的存档码。`)
+                  setContinueError(`${REASON_TEXT[result.reason] ?? '存档无法读取'}。可从开始画面重置，或导入之前导出的存档码。`)
+                } else {
+                  setContinueError('')
                 }
               }} className="!min-h-12 !px-5 !py-2.5">继续修行</Btn>}
             </div>
             {hasSave && <p className="mt-3 text-center text-xs text-gray-500">继续修行将使用已有存档中的形象</p>}
+            {continueError && <p role="alert" className="mt-3 text-center text-sm text-error-500">{continueError}</p>}
             <button type="button" onClick={() => setImportOpen(true)} className="mt-3 min-h-11 self-center px-4 text-sm text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-600">导入存档码</button>
           </div>
         </section>

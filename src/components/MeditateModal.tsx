@@ -156,12 +156,12 @@ function ResultPanel({ r, onClose }: { r: MeditateRunInfo; onClose: () => void }
                 <div className="flex gap-2 flex-wrap justify-end">
                   {d.matured.map((m) => <span key={m.field} className="text-success-500">🌾 {m.herbName}成熟（{m.field} 号田）</span>)}
                   {d.matured.length === 0 && d.events.length === 0 && (
-                    <span className="text-xs text-gray-400">平顺无事</span>
+                    <span className="text-xs text-gray-600">平顺无事</span>
                   )}
                 </div>
               </div>
             {d.events.map((e, i) => (
-              <div key={`${e.name}-${i}`} className={`text-xs ${e.neg ? 'text-error-400' : 'text-info-600'}`}>
+              <div key={`${e.name}-${i}`} className={`text-xs ${e.neg ? 'text-error-500' : 'text-info-600'}`}>
                 {e.neg ? '!' : '+'} {e.name}：{e.desc}
               </div>
             ))}

@@ -90,7 +90,7 @@ export default function ActionPanel() {
         </div>
       </div>
       {(g.wateredToday || g.tunaUsedToday || failHint) && (
-        <div className="text-xs text-gray-400 mt-2">
+        <div aria-live="polite" className="text-xs text-gray-600 mt-2">
           {g.wateredToday && '今日已浇灌 ✓ '}
           {g.tunaUsedToday && '今日已吐纳 ✓ '}
           {failHint && <span className="text-warning-500">{failHint}</span>}
@@ -119,14 +119,14 @@ function GongfaModal({ onClose }: { onClose: () => void }) {
         {!maxed && <p className="text-xs text-gray-500">消耗：心得 100{cost ? ` + 贡献 ${cost}` : ''}；心得余额保留</p>}
         {!maxed && <div className="flex gap-4 text-xs text-gray-500">
           <span>心得 {g.resources.insight}/100</span>
-          <span className={g.resources.contribution < cost ? 'text-error-400' : ''}>贡献 {g.resources.contribution}/{cost}</span>
+          <span className={g.resources.contribution < cost ? 'text-error-500' : ''}>贡献 {g.resources.contribution}/{cost}</span>
         </div>}
       </div>
       <div className="flex justify-end gap-3 mt-5">
         <Btn variant="secondary" onClick={onClose}>关闭</Btn>
         {!maxed && <Btn disabled={!ok} onClick={() => { act({ type: 'GONGFA_UP' }); onClose() }}>进阶</Btn>}
       </div>
-      {!ok && !maxed && <p className="text-xs text-error-400 mt-2">心得或贡献不足，完成任务堂可获得心得与贡献。</p>}
+      {!ok && !maxed && <p className="text-xs text-error-500 mt-2">心得或贡献不足，完成任务堂可获得心得与贡献。</p>}
     </Modal>
   )
 }

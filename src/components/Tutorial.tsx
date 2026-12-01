@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { Btn, useModalFocus } from './ui'
@@ -37,7 +38,7 @@ export default function Tutorial() {
         <h3 className="font-serif text-xl text-info-600 tracking-wider mb-3">{cur.title}</h3>
         <p className="text-sm text-gray-700 leading-relaxed">{cur.text}</p>
         <div className="flex items-center justify-between mt-6">
-          <button onClick={finish} className="text-xs text-gray-400 hover:text-gray-600">跳过指引</button>
+          <button onClick={finish} className="min-h-11 px-3 -ml-3 text-xs text-gray-500 hover:text-gray-700">跳过指引</button>
           <div className="flex items-center gap-2">
             {STEPS.map((_, i) => (
               <span key={i} className={`w-2 h-2 rounded-full ${i < step ? 'bg-gold' : 'bg-gray-300'}`} />
@@ -51,4 +52,4 @@ export default function Tutorial() {
     </div>
   )
 }
-import { useRef } from 'react'
+

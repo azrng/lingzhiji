@@ -3,7 +3,7 @@ import { convertRate, monthOf } from '../game/economy'
 import { QUOTA_TARGET, HERBS } from '../game/constants'
 import { quotaConverted } from '../game/engine'
 import { useGameStore } from '../stores/useGameStore'
-import { Btn, Sprite, useModalFocus } from './ui'
+import { Btn, ConfirmOverlay, Sprite, useModalFocus } from './ui'
 
 // 月末定额弹窗（economy.md §3.3）：按折算值选择整数株，足额才能缴纳；放弃按规则处罚。
 // 由 GameScreen 在 game.phase === 'quota' 时渲染，不允许关闭（必须结算后推进）
@@ -13,6 +13,8 @@ export default function QuotaModal() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const [plan, setPlan] = useState<Partial<Record<string, number>>>({})
+  // 非首月不缴有实质处罚（贡献/灵石扣除、连欠没收灵田），误触代价高，先确认再执行
+  const [confirmSkip, setConfirmSkip] = useState(false)
   const month = monthOf(g.day)
 
   const converted = quotaConverted(plan)
@@ -61,7 +63,7 @@ export default function QuotaModal() {
                 <div className="flex-1 text-sm">
                   {h.name}
                   <span className="text-xs text-gray-500 ml-1">1 株 = {convertRate(h)} 株当量</span>
-                  <span className="text-xs text-gray-400 ml-1">持有 {g.inventory[h.id]}</span>
+                  <span className="text-xs text-gray-600 ml-1">持有 {g.inventory[h.id]}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => step(h.id, -1)} aria-label={`减少${h.name}缴纳数量`} className="w-11 h-11 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-150">−</button>
@@ -72,12 +74,12 @@ export default function QuotaModal() {
               </div>
             ))}
             {HERBS.every((h) => g.inventory[h.id] === 0) && (
-              <div className="text-sm text-gray-400 text-center py-4">仓库没有任何灵草，无法缴纳</div>
+              <div className="text-sm text-gray-600 text-center py-4">仓库没有任何灵草，无法缴纳</div>
             )}
           </div>
 
           {HERBS.some((h) => g.inventory[h.id] > 0) && (
-            <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left">按折算值从低到高自动预填 →</button>
+            <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left min-h-11">按折算值从低到高自动预填 →</button>
           )}
 
           <div className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-gray-700">
@@ -96,15 +98,29 @@ export default function QuotaModal() {
           )}
         </div>
         <div className="px-6 py-4 border-t border-gray-200 flex flex-wrap gap-3 justify-between items-center">
-          <span className="text-xs text-gray-400">超额不找零，未选作物留在仓库</span>
+          <span className="text-xs text-gray-600">超额不找零，未选作物留在仓库</span>
           <div className="flex gap-3">
-            <Btn variant="secondary" onClick={() => act({ type: 'QUOTA_RESOLVE', pay: false, plan })}>
+            <Btn
+              variant="secondary"
+              onClick={() => (firstMonth ? act({ type: 'QUOTA_RESOLVE', pay: false, plan }) : setConfirmSkip(true))}
+            >
               {firstMonth ? '本月不缴（免罚）' : '本月不缴'}
             </Btn>
             <Btn disabled={!ok} onClick={() => act({ type: 'QUOTA_RESOLVE', pay: true, plan })}>确认缴纳</Btn>
           </div>
         </div>
       </div>
+      {confirmSkip && (
+        <ConfirmOverlay
+          title="放弃本月定额"
+          body="放弃缴纳将扣除贡献 20、灵石 10；连续两月欠缴会收回 1 块灵田（可花 100 贡献赎回）。确定不缴吗？"
+          confirmText="仍不缴纳"
+          cancelText="返回清点"
+          tone="danger"
+          onConfirm={() => { setConfirmSkip(false); act({ type: 'QUOTA_RESOLVE', pay: false, plan }) }}
+          onCancel={() => setConfirmSkip(false)}
+        />
+      )}
     </div>
   )
 }

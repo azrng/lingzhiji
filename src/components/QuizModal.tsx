@@ -97,7 +97,7 @@ function Entry({ done }: { done: boolean }) {
         <Btn className="!px-10 !py-3" onClick={() => { const result = act({ type: 'QUIZ_BEGIN' }); setError(result.ok ? null : REASON_TEXT[result.reason ?? 'LIBRARY_INSUFFICIENT'] ?? '当前词库无法开始任务') }}>{done ? '加练一场' : '开始今日任务'}</Btn>
       </div>
       {error && <p role="alert" className="text-center text-sm text-error-500">{error}</p>}
-      <p className="text-xs text-gray-400 text-center">答错也能继续；资源奖励每个现实日一次，加练只更新复习计划</p>
+      <p className="text-xs text-gray-600 text-center">答错也能继续；资源奖励每个现实日一次，加练只更新复习计划</p>
     </div>
   )
 }
@@ -251,7 +251,7 @@ function Testing() {
             <Btn disabled={!spellInput.trim()} onClick={() => act({ type: 'QUIZ_ANSWER', choice: spellInput })}>确认拼写</Btn>
           </div>
         ) : (
-          <div className="text-center font-serif text-2xl tracking-widest text-gray-400 select-none">{q.word}</div>
+          <div className="text-center font-serif text-2xl tracking-widest text-gray-600 select-none">{q.word}</div>
         )
       ) : (
         <div ref={optionsRef} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -287,7 +287,7 @@ function Testing() {
                 <NextReviewHint lib={lib} word={q.word} />
               </span>
             ) : (
-              <span className="text-error-400">
+              <span className="text-error-500">
                 ✗ 正确答案：<b>{q.kind === 'w2c' ? q.meaning : q.word}</b>
                 <NextReviewHint lib={lib} word={q.word} />
               </span>
@@ -305,7 +305,7 @@ function NextReviewHint({ lib, word }: { lib: string; word: string }) {
   const card = useGameStore((s) => s.game.learning.cards[normalize(word)])
   if (!card) return null
   const days = dueInDays(card, useGameStore.getState().game.realDay.today)
-  return <span className="ml-2 text-xs text-gray-400">📚 下次复习：{days === 0 ? '明日' : `${days} 天后`}</span>
+  return <span className="ml-2 text-xs text-gray-600">📚 下次复习：{days === 0 ? '明日' : `${days} 天后`}</span>
 }
 
 function Result() {
@@ -322,7 +322,7 @@ function Result() {
   return (
     <div className="flex flex-col gap-5">
       <div className="text-center py-6 rounded-2xl bg-primary-50 border border-primary-100">
-        <div className={`font-serif text-6xl ${pass ? 'text-success-500' : 'text-warning-500'}`}>{score}<span className="text-2xl text-gray-400">/{QUIZ_SIZE}</span></div>
+        <div className={`font-serif text-6xl ${pass ? 'text-success-500' : 'text-warning-500'}`}>{score}<span className="text-2xl text-gray-500">/{QUIZ_SIZE}</span></div>
         <div className="text-sm text-gray-600 mt-2">{pass ? '合格 · 灵气充盈' : '未达合格线 · 错词已排入复习计划'}</div>
       </div>
       <div className={`${pass ? 'bg-success-50 border-success-200' : 'bg-warning-50 border-warning-200'} border rounded-xl p-4 text-sm text-gray-700`}>

@@ -11,7 +11,7 @@ export function EventToasts() {
   const dismiss = useUiStore((s) => s.dismissToast)
   const reduce = useReducedMotion()
   return (
-    <div className="fixed top-4 right-4 z-[60] flex flex-col gap-2 w-72">
+    <div role="status" aria-live="polite" className="fixed top-4 right-4 z-[60] flex flex-col gap-2 w-72">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div

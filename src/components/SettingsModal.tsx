@@ -42,7 +42,7 @@ export default function SettingsModal() {
             }}>
             {copied ? '已复制 ✓' : '复制导码'}
           </Btn>
-          <p className="text-xs text-gray-400 mt-1">清除浏览器数据仍可能丢失本地存档，导出请自行保管。</p>
+          <p className="text-xs text-gray-600 mt-1">清除浏览器数据仍可能丢失本地存档，导出请自行保管。</p>
           {copyError && <p className="text-xs text-error-500 mt-1">复制失败，请手动选中导码复制。</p>}
         </div>
         <div>
@@ -54,7 +54,7 @@ export default function SettingsModal() {
             className="w-full h-20 bg-gray-100 border border-gray-200 rounded-lg p-2 text-xs"
           />
           {importResult && (
-            <div className={`text-xs mt-1 ${importResult.ok ? 'text-success-500' : 'text-error-400'}`}>{importResult.msg}</div>
+            <div className={`text-xs mt-1 ${importResult.ok ? 'text-success-500' : 'text-error-500'}`}>{importResult.msg}</div>
           )}
           <Btn
             variant="secondary"
@@ -121,7 +121,7 @@ export default function SettingsModal() {
               📢 答题自动读音 {audioPrefs.autoRead ? '开' : '关'}
             </button>
           </div>
-          <p className="text-xs text-gray-400 mt-1">发音与音效独立开关；偏好保存在本浏览器，不随存档导码迁移。</p>
+          <p className="text-xs text-gray-600 mt-1">发音与音效独立开关；偏好保存在本浏览器，不随存档导码迁移。</p>
         </div>
         {confirmImport && (
           <ConfirmOverlay
@@ -150,7 +150,7 @@ export default function SettingsModal() {
           <Btn variant="danger" onClick={() => setConfirmReset(true)} className="self-start">重置开局</Btn>
         ) : (
           <div className="flex items-center gap-3">
-            <span className="text-xs text-error-400">将清空当前进度并重新开始，确定？</span>
+            <span className="text-xs text-error-500">将清空当前进度并重新开始，确定？</span>
             <Btn variant="danger" onClick={() => { startNew(); setConfirmReset(false); setSettingsOpen(false) }}>确认重置</Btn>
             <Btn variant="secondary" onClick={() => setConfirmReset(false)}>取消</Btn>
           </div>

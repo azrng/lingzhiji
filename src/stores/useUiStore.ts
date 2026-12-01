@@ -43,6 +43,10 @@ interface UiStore {
 
 let seq = 1
 
+// 同屏 toast 上限：入定多日等场景一次产生成批事件，超出直接截断（旧条先出队），
+// 事件详情仍可在修行手记回看，避免右上层叠遮挡操作
+const MAX_TOASTS = 3
+
 export const useUiStore = create<UiStore>((set) => ({
   quizOpen: false,
   marketOpen: false,
@@ -84,7 +88,7 @@ export const useUiStore = create<UiStore>((set) => ({
       tone: e.neg ? ('bad' as const) : e.kind === 'breakthrough' ? ('gold' as const) : ('good' as const),
     }))
     if (!fresh.length) return
-    set((s) => ({ toasts: [...s.toasts, ...fresh] }))
+    set((s) => ({ toasts: [...s.toasts, ...fresh].slice(-MAX_TOASTS) }))
     for (const t of fresh) {
       setTimeout(() => useUiStore.getState().dismissToast(t.id), 4000)
     }

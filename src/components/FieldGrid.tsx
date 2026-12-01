@@ -134,7 +134,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         <div className="text-xs text-gray-600">生长 {f.progress}/{eff} 天 · 预计产量 {f.curYield} 株</div>
         <div className="text-xs text-primary-700">{g.wateredToday ? '今日已浇灌' : '今日尚未浇灌'}</div>
         {f.dry! > 0 && !f.halved && <div className="text-xs text-warning-500" title="未浇灌日累计：连续缺水第 3 天产量减半一次；浇灌后清零（凝露花喜湿免疫）">⚠ 缺水 {f.dry} 天</div>}
-        {f.halved && <div className="text-xs text-error-400">已减产</div>}
+        {f.halved && <div className="text-xs text-error-500">已减产</div>}
       </div>
     )
   } else if (f.status === 'mature') {
@@ -157,7 +157,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         >
           收获 · 1 行动力
         </Btn>
-        {g.ap < 1 && <div className="text-xs text-error-400">{REASON_TEXT.NO_AP}</div>}
+        {g.ap < 1 && <div className="text-xs text-error-500">{REASON_TEXT.NO_AP}</div>}
       </div>
     )
   } else {
@@ -165,12 +165,12 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
       <div className="w-full h-full flex flex-col items-center justify-center gap-2">
         <span className="text-3xl">🔒</span>
         <div className="text-sm text-gray-700">灵田被收回</div>
-        {f.refundSeed && <div className="text-xs text-gray-400">作物已折为 {HERB_BY_ID[f.refundSeed].name}种退还</div>}
+        {f.refundSeed && <div className="text-xs text-gray-600">作物已折为 {HERB_BY_ID[f.refundSeed].name}种退还</div>}
         <Btn variant="secondary" onClick={() => act({ type: 'RECLAIM', fieldId: fid })} disabled={g.resources.contribution < 100} className="!py-1.5">
           赎回 · 100 贡献
         </Btn>
         {g.resources.contribution < 100 && (
-          <div className="text-xs text-error-400">贡献不足（{g.resources.contribution}/100）</div>
+          <div className="text-xs text-error-500">贡献不足（{g.resources.contribution}/100）</div>
         )}
       </div>
     )
@@ -186,7 +186,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
           {'●'.repeat(f.fertility)}{'○'.repeat(2 - f.fertility)}
         </span>
         {f.lastCrop && (
-          <span className="ml-1.5 text-gray-400" title={`轮作提示：换种不同灵草可养地（换固氮的青灵草地力 +1）；连作同草地力 −1（青灵草、深根的龙血藤除外）`}>
+          <span className="ml-1.5 text-gray-600" title={`轮作提示：换种不同灵草可养地（换固氮的青灵草地力 +1）；连作同草地力 −1（青灵草、深根的龙血藤除外）`}>
             上茬 {HERB_BY_ID[f.lastCrop].name}
           </span>
         )}

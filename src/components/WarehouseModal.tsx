@@ -21,7 +21,7 @@ export default function WarehouseModal() {
         <div className="text-xs mt-1">月末定额按仓库折算缴纳；委托交付、坊市出售都会减少储备</div>
       </div>
       {!hasAny ? (
-        <div className="text-sm text-gray-400 text-center py-8">仓库空空如也 · 去灵田收获吧</div>
+        <div className="text-sm text-gray-600 text-center py-8">仓库空空如也 · 去灵田收获吧</div>
       ) : (
         <div className="flex flex-col gap-2.5 mt-4">
           {HERBS.map((h) => {
@@ -33,14 +33,14 @@ export default function WarehouseModal() {
                   <div className="text-sm font-medium text-gray-800">{h.name} ×{n}</div>
                   <div className="text-xs text-gray-500">每株折算定额 {convertRate(h)} 当量</div>
                 </div>
-                {n > 0 && <span className="text-xs text-gray-400">合计折算 {convertRate(h) * n}</span>}
+                {n > 0 && <span className="text-xs text-gray-600">合计折算 {convertRate(h) * n}</span>}
               </div>
             )
           })}
         </div>
       )}
       <div className="flex justify-between items-center mt-5">
-        <p className="text-xs text-gray-400">出售灵草请前往坊市（不消耗行动力）</p>
+        <p className="text-xs text-gray-600">出售灵草请前往坊市（不消耗行动力）</p>
         <div className="flex gap-3">
           <Btn variant="secondary" onClick={() => setWarehouseOpen(false)}>关闭</Btn>
           <Btn onClick={() => { setWarehouseOpen(false); setMarketOpen(true) }}>前往坊市</Btn>

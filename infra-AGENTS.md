@@ -1,7 +1,7 @@
 ---
 rule_id: infra-agents
-version: 3.8.3
-last_updated: 2026-11-17
+version: 3.30.0
+last_updated: 2026-11-29
 dependencies: [agents-root]
 ---
 
@@ -63,7 +63,6 @@ dependencies: [agents-root]
 - 修改部署脚本、CI/CD 或发布链路时：至少验证一条受影响的构建或发布路径
 - 若本次改动同时影响应用访问链路，应至少补一次容器内或启动后的核心链路检查
 
-### 无法执行测试时
-- 必须说明未执行的测试类型、原因、潜在影响范围和风险
+> 「无法执行测试时」已在 `frontend-AGENTS.md` 展开，本文件不重复维护，需要时按需阅读。
 
 ---

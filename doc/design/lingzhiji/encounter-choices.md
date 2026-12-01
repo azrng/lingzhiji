@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-ECHOICE-001
 doc_type: design
 module: lingzhiji
 feature: encounter-choices
-status: in-review
+status: approved
 last_updated: 2026-11-21
 relations:
   - doc/requirements/lingzhiji/encounter-choices.md
@@ -11,9 +11,9 @@ relations:
   - doc/design/lingzhiji/save.md
 ---
 
-# 入定挂起抉择设计（T64）
+# 入定挂起抉择设计
 
-> 状态：in-review（2026-11-21 初稿，随 T63 提案获批展开）。存档 v10 与炼丹坊共享窗口，先落地者定号。
+> 状态：approved（2026-11-21 用户确认「炼丹坊 + 入定挂起依次开发」后随实施置稿，炼丹坊之后落地）。存档 v10 与炼丹坊共享窗口（同一 v9→v10 迁移补 alchemy 与 pendingChoice）。
 
 ## 1. 需求追溯
 

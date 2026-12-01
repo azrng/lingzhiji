@@ -1,7 +1,8 @@
 // 引擎（core-loop.md）：初始状态、动作分发与日结算五步管线。
 // dispatch 克隆状态后交各模块就地修改，永不抛异常，失败返回 reason（architecture.md §5）。
-import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
+import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
 import { realDayIndex } from './clock'
+import * as alchemy from './alchemy'
 import * as commissions from './commissions'
 import { convertRate, dayInMonth, monthOf } from './economy'
 import * as economy from './economy'
@@ -9,8 +10,9 @@ import * as farming from './farming'
 import { addLog } from './log'
 import { clampResources, gainCultivation } from './progression'
 import * as quiz from './quiz'
+import * as tribulation from './tribulation'
 import { createRng, pick, type Rng } from './rng'
-import type { GameAction, GameState, HerbId, LogEntry, ReasonCode } from './types'
+import type { EncounterId, GameAction, GameState, HerbId, LogEntry, ReasonCode } from './types'
 
 // 两库学习统计的零值起点（仅引擎内 createInitialState / QUIZ 相关动作使用）
 function quizStartStat() {
@@ -41,9 +43,11 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     seeds: { ...INITIAL.seeds },
     inventory: Object.fromEntries(HERBS.map((h) => [h.id, 0])) as GameState['inventory'],
     commissions: commissions.defaultCommissions(), // 灵植堂委托（v6）：首月不出，第 2 月初生成选项
-    encounter: { queued: null, cooldowns: {}, seenOnce: [] }, // 奇遇（v7）：开局无入队/冷却/限次记录
+    encounter: { queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null }, // 奇遇（v7+v10）：开局无入队/冷却/限次记录、无挂起机缘
     market: { current: null, next: null }, // 市场事件（v8）：首月无事件，第 1 月 15 日预掷第 2 月事件
     codex: Object.fromEntries(HERBS.map((h) => [h.id, { unlocked: false, harvested: 0, mutants: 0 }])) as GameState['codex'], // 图鉴（v9）：开局全未解锁
+    alchemy: alchemy.defaultAlchemy(), // 炼丹坊（v10）：开局炉位空闲
+    tribulation: tribulation.defaultTribulation(), // 筑基渡劫（v12）：开局未达标
     quizDaily: { done: false, session: null },
     learning: {
       currentLib: 'cet4',
@@ -68,7 +72,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
 // 效果通用执行（core-loop.md §3.4 / encounters.md §3.4）：事件与奇遇共用同一解释器（数据驱动）。
 // 即时类立即生效，持续类写入 pendingTomorrow 次日生效；无有效目标时「无事发生」，不顺延不替换。
 // 返回结算附注（驱虫护邻、仓库空等空转说明），由调用方拼进日志 text
-function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
+function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang = false): string {
   switch (eff.kind) {
     case 'yield': {
       // 目标选取走 PRNG；无生长中田则无事发生（日志附注说明，避免「产量 −1」与实际效果不符）
@@ -85,15 +89,17 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
       // 生长中田 progress 恒小于生长期，成熟停驻检查只对 +delta 生效，对 −delta 是空操作；
       // 无生长中田时进度不变，日志附注说明（同 yield，避免「全田 +2」空转失真）
       if (!s.fields.some((f) => f.status === 'growing')) return '田里没有生长中的灵草'
+      let protectedField = false
       for (const f of s.fields) {
         if (f.status !== 'growing') continue
+        if (protectXiaoguang && f.herb === 'xiaoguang') { protectedField = true; continue }
         f.progress = Math.max(0, f.progress! + eff.delta)
         if (f.progress! >= farming.effDays(f.herb!, s.gongfa)) {
           f.progress = farming.effDays(f.herb!, s.gongfa)
           f.status = 'mature'
         }
       }
-      return ''
+      return protectedField ? '宵光花免受阵法波动' : ''
     }
     case 'resource':
       // 灵气走 gainQi 统一上限截断；其余资源受 applyAction 出口钳制（下限 0）
@@ -111,7 +117,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
       // （T62 趣味走查 P0-b：高阶现货白送会绕过种植阶梯抄近道——奇遇只送你种得下的草，
       //   稀有草仍要亲手种；走入账收口置图鉴解锁）
       const owned = Object.entries(s.inventory).filter(([, n]) => n > 0)
-      const inRealm = HERBS.filter((h) => h.realm <= s.realm).map((h) => [h.id, s.inventory[h.id]] as [string, number])
+      const inRealm = HERBS.filter((h) => !h.hybrid && h.realm <= s.realm).map((h) => [h.id, s.inventory[h.id]] as [string, number])
       const pool: [string, number][] = eff.delta < 0 ? owned : inRealm
       const t = pool.length ? pick(rng, pool) : null
       if (!t) return eff.delta < 0 ? '仓库空空如也' : '田里没有你种得下的灵草'
@@ -124,7 +130,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
       return ''
     case 'seed': {
       // topRealm 在结算期解析：境界内最高档（同境界取表中靠后者=更进阶），跨境界/扩容存档安全
-      const herb = eff.herb === 'topRealm' ? topRealmHerb(s.realm) : HERB_BY_ID[eff.herb]
+      const herb = eff.herb === 'topRealm' ? topRealmSeedHerb(s.realm) : HERB_BY_ID[eff.herb]
       s.seeds[herb.id] += eff.amount
       return ''
     }
@@ -149,7 +155,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng): string {
 
 // 随机事件结算（core-loop.md §3.4）：按 EventDef.effect 通用执行（数据驱动，新增事件只加表项）
 export function applyEvent(s: GameState, ev: EventDef, rng: Rng): void {
-  const note = applyEffect(s, ev.effect, rng)
+  const note = applyEffect(s, ev.effect, rng, ev.id === 'formation')
   addLog(s, { kind: 'event', evPos: ev.pos, evSheet: ev.sheet, icon: ev.icon, title: `事件 · ${ev.name}`, text: note ? `${ev.desc}（${note}）` : ev.desc, neg: ev.negative })
 }
 
@@ -163,6 +169,24 @@ export function applyEncounter(s: GameState, def: EncounterDef, rng: Rng): void 
   if (def.tier !== 'common') s.encounter.cooldowns[def.id] = s.day + ENCOUNTER_COOLDOWN
   if (def.tier === 'legendary' && !s.encounter.seenOnce.includes(def.id)) s.encounter.seenOnce.push(def.id)
   addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `奇遇 · ${def.name}`, text: note ? `${def.desc}（${note}）` : def.desc })
+}
+
+// 挂起机缘结算（encounter-choices.md §3.2，随存档 v10）：玩家在抉择卡选中选项后走此入口——
+// effect 复用 applyEffect 解释器（目标缺失走「无事发生」附注，选择仍消耗）；冷却/限次沿兑现口径
+// 在选择时置位；选项内容运行时查 ENCOUNTER_CHOICES 固定表，rng 只在入账类效果内部使用
+export function chooseEncounter(s: GameState, option: 0 | 1, rng: Rng): ReasonCode | null {
+  const id = s.encounter.pendingChoice
+  if (!id) return 'INVALID_TARGET'
+  const pair = ENCOUNTER_CHOICES[id as keyof typeof ENCOUNTER_CHOICES]
+  const opt = pair?.[option]
+  if (!opt) return 'INVALID_TARGET'
+  const def = ENCOUNTER_BY_ID[id]
+  s.encounter.pendingChoice = null
+  const note = applyEffect(s, opt.effect, rng)
+  if (def.tier !== 'common') s.encounter.cooldowns[def.id] = s.day + ENCOUNTER_COOLDOWN
+  if (def.tier === 'legendary' && !s.encounter.seenOnce.includes(def.id)) s.encounter.seenOnce.push(def.id)
+  addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `机缘了结 · ${opt.label}`, text: note ? `${opt.text}（${note}）` : opt.text })
+  return null
 }
 
 // 掷明日奇遇：档位阈值顺序判定（<0.10 普通 / <0.14 特殊 / <0.15 传说）；档内排除已用传说与冷却中条目，
@@ -196,14 +220,17 @@ export function drawEvent(rng: Rng, month: number): EventDef {
 interface EndDayTrace {
   event?: EventDef // 当日随机事件（1 步）
   encounter?: EncounterDef // 当日兑现的奇遇（1b 步）
+  encounterPending?: boolean // 该奇遇被挂起为待决机缘（1b 步，encounter-choices.md §3.2）
   queuedEncounter?: EncounterDef // 日终掷定的明日奇遇（6 步；特殊/传说伏笔随 hint 展示）
   hint?: string // 明日预告文案
 }
 
 // 日结算（core-loop.md §3.3）：事件 → 奇遇兑现 → 生长 → 缺水 → 月末 → 推进 → 预告，顺序固定。
 // 不再要求当日任务堂完成（T49 时间解耦：经营节奏与背词解绑，测验奖励锚现实日）。
-// dryExempt：入定管线传 true——闭关灵泉阵护田，缺水步整体跳过（T54，见 farming.applyDrought）
-function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false): ReasonCode | null {
+// dryExempt：入定管线传 true——闭关灵泉阵护田，缺水步整体跳过（T54，见 farming.applyDrought）。
+// fromMeditation：入定批量管线传 true——特殊/传说奇遇挂起为待决机缘而非自动结算（挂起上限 1，
+// 已占位或普通档照常自动；手动 END_DAY 不挂，不把日常变任务，encounter-choices.md §3.2）
+function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false, fromMeditation = false): ReasonCode | null {
   // 当日效果到此结束；本次事件产生的效果需要保留到下一日。
   s.pendingTomorrow = {}
   // 1. 随机事件：30% 触发 1 个，按当月灵潮调制后的权重抽取（core-loop.md §3.4）
@@ -213,12 +240,23 @@ function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false):
     if (trace) trace.event = ev
   }
   // 1b. 兑现昨日入队的奇遇（encounters.md §3.1）：与日常事件相互独立、可同日并存；
-  //     已入队者在月末（第 4 步提前返回）前照常兑现，冷却与限次在兑现时置位
+  //     已入队者在月末（第 4 步提前返回）前照常兑现。冷却与限次在结算时置位——
+  //     挂起路径在选择时置位（chooseEncounter），兑现即领路径在此处置位（applyEncounter）
   if (s.encounter.queued) {
     const def = ENCOUNTER_BY_ID[s.encounter.queued]
     s.encounter.queued = null
-    applyEncounter(s, def, rng)
-    if (trace) trace.encounter = def
+    if (fromMeditation && def.tier !== 'common' && !s.encounter.pendingChoice) {
+      // 挂起为待决机缘：不结算不置冷却，出关后二选一；第二个特殊档因占位照常走自动结算
+      s.encounter.pendingChoice = def.id
+      addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `机缘待决 · ${def.name}`, text: `${def.hint ?? def.desc}（出关后抉择）` })
+      if (trace) {
+        trace.encounter = def
+        trace.encounterPending = true
+      }
+    } else {
+      applyEncounter(s, def, rng)
+      if (trace) trace.encounter = def
+    }
   }
   // 2. 全田自然生长 +1（灵雨已在事件步 +1，合计 +2）
   farming.applyGrowth(s)
@@ -300,7 +338,8 @@ export interface MeditateRunInfo {
   newMonthDay: number // 出关后月内日
   perDay: MeditateDayTrace[]
   qiGain: number // 闭关纳灵实际入账灵气（每满 MEDITATE_QI_EVERY 天 +1，上限截断后）
-  tomorrowHint: string // 末日预告；月末出关为空（定额结算接管过渡）
+  tomorrowHint: string // 末日预告；月末出关为空（定额结算接管）
+  pendingChoice?: EncounterId // 出关后有挂起机缘待抉择（encounter-choices.md，结果面板提示行）
 }
 
 // 入定：逐日调用 endDay（五步管线原样复用，不建第二套结算逻辑），月末自动出关。
@@ -314,16 +353,22 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
   const oldLog = state.log.map((e) => JSON.stringify(e))
   const perDay: MeditateDayTrace[] = []
   let lastHint = ''
+  let pendingEncounterId: EncounterId | undefined
   for (let i = 1; i <= days; i++) {
     // 当日田块快照：成熟按状态差分检测，不依赖日志文本
     const before = state.fields.map((f) => ({ id: f.id, status: f.status }))
     const trace: EndDayTrace = {}
-    // dryExempt=true：闭关灵泉阵护田，缺水步整体跳过（T54——原口径推荐流程必减产）
-    endDay(state, rng, trace, true)
+    // dryExempt=true：闭关灵泉阵护田，缺水步整体跳过（T54——原口径推荐流程必减产）；
+    // fromMeditation=true：特殊/传说奇遇挂起为待决机缘，出关后弹二选一卡（encounter-choices.md §3.2）
+    endDay(state, rng, trace, true, true)
     const entry: MeditateDayTrace = { day: state.day, dayOffset: i, events: [], matured: [] }
     if (trace.event) entry.events.push({ name: trace.event.name, desc: trace.event.desc, neg: trace.event.negative })
-    // 奇遇兑现随逐日轨迹进出关摘要（encounters.md §3.1；「昨夜伏笔→今日兑现」叙事连贯）
-    if (trace.encounter) entry.events.push({ name: `奇遇·${trace.encounter.name}`, desc: trace.encounter.desc })
+    // 奇遇兑现随逐日轨迹进出关摘要（encounters.md §3.1；「昨夜伏笔→今日兑现」叙事连贯）；
+    // 挂起的机缘标「机缘待决」——不结算，出关摘要提示玩家抉择
+    if (trace.encounter) {
+      entry.events.push({ name: trace.encounterPending ? `机缘待决·${trace.encounter.name}` : `奇遇·${trace.encounter.name}`, desc: trace.encounter.desc })
+      if (trace.encounterPending) pendingEncounterId = trace.encounter.id
+    }
     for (const b of before) {
       const f = state.fields.find((x) => x.id === b.id)!
       if (b.status === 'growing' && f.status === 'mature' && f.herb) {
@@ -351,8 +396,9 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
   const added = after.slice(0, after.length - overlap)
   const survivors = after.slice(after.length - overlap)
   // 折叠保留：突破、月末、市场事件公告与风声（经营决策信息，T57）、奇遇兑现（T58——稀有事件
-  // 只收进「事件 N 起」会让玩家错过灵田异变/赠种等关键细节；24 天约 2-5 条，日志环 50 条容量可承受）
-  const kept = added.filter((l) => l.kind === 'breakthrough' || l.title === '月末已至' || l.title === '坊市风声' || l.title.startsWith('坊市行情') || l.title.startsWith('奇遇 · '))
+  // 只收进「事件 N 起」会让玩家错过灵田异变/赠种等关键细节）、机缘待决（v10 挂起提示，同 T58 理由；
+  // 24 天约 2-5 条，日志环 50 条容量可承受）
+  const kept = added.filter((l) => l.kind === 'breakthrough' || l.title === '月末已至' || l.title === '坊市风声' || l.title.startsWith('坊市行情') || l.title.startsWith('奇遇 · ') || l.title.startsWith('机缘待决 · '))
   const events = perDay.reduce((a, d) => a + d.events.length, 0)
   const maturedTotal = perDay.reduce((a, d) => a + d.matured.length, 0)
   const breaks = added.filter((l) => l.kind === 'breakthrough').length
@@ -365,7 +411,7 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
     kind: 'settle',
     icon: '🧘',
     title: `入定 ${perDay.length} 天`,
-    text: `事件 ${events} 起、成熟 ${maturedTotal} 田次${qiGain ? `、聚灵 +${qiGain}` : ''}${breaks ? `、突破 ${breaks} 次` : ''}`,
+    text: `事件 ${events} 起、成熟 ${maturedTotal} 田次${qiGain ? `、聚灵 +${qiGain}` : ''}${breaks ? `、突破 ${breaks} 次` : ''}${pendingEncounterId ? '、机缘待决' : ''}`,
   }
   const hintEntry: LogEntry[] = lastHint
     ? [{ day: state.day, kind: 'action', icon: '🔮', title: '明日预告', text: lastHint }]
@@ -378,6 +424,7 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
     perDay,
     qiGain,
     tomorrowHint: lastHint,
+    ...(pendingEncounterId ? { pendingChoice: pendingEncounterId } : {}),
   }
 }
 
@@ -411,8 +458,10 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
   const rng = createRng(state.rngState)
   let err: ReasonCode | null
 
-  // 月末定额交互中只允许结算动作（core-loop.md §3.3）
-  if (state.phase === 'quota' && action.type !== 'QUOTA_RESOLVE') {
+  // 月末定额交互中只允许结算动作（core-loop.md §3.3）；
+  // 渡劫例外（DES-LINGZHIJI-TRIBULATION-001 §3.2）：TRIB_* 整族放行——作答/超时/退出不受
+  // phase 门控（已开的渡劫月末可答完），开劫的月末拒绝由 tribulation.start 按 INVALID_PHASE 承担
+  if (state.phase === 'quota' && action.type !== 'QUOTA_RESOLVE' && !action.type.startsWith('TRIB_')) {
     err = 'INVALID_TARGET'
   } else {
     switch (action.type) {
@@ -511,6 +560,30 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
         break
       case 'COMMISSION_ABANDON':
         err = commissions.abandon(state)
+        break
+      case 'ALCHEMY_BREW':
+        // 炼丹坊（v10）：两动作均 0 AP；月末定额交互中被 phase 门控整体拒绝
+        err = alchemy.brew(state, action.recipe)
+        break
+      case 'ALCHEMY_COLLECT':
+        err = alchemy.collect(state)
+        break
+      case 'ENCOUNTER_CHOOSE':
+        // 入定挂起抉择（v10）：0 AP；月末定额交互中被 phase 门控整体拒绝（卡延迟到出关后 day 相）
+        err = chooseEncounter(state, action.option, rng)
+        break
+      case 'TRIB_START':
+        // 筑基渡劫（v12）：四动作均 0 AP；开劫校验序 状态→会话→阶段→词库规模
+        err = tribulation.start(state, rng)
+        break
+      case 'TRIB_ANSWER':
+        err = tribulation.answer(state, action.choice, rng)
+        break
+      case 'TRIB_TIMEOUT':
+        err = tribulation.timeout(state, rng)
+        break
+      case 'TRIB_LEAVE':
+        err = tribulation.leave(state)
         break
     }
   }

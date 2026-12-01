@@ -26,8 +26,12 @@ export default function QuizModal() {
   }, [])
 
   return (
-    <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label="任务堂" className="fixed inset-0 z-50 game-world overflow-y-auto">
-      <div className="max-w-3xl mx-auto min-h-full flex flex-col px-4 py-5 sm:px-6 sm:py-8">
+    // 衬底换藏经阁内景（scenes.md §2.2，T73）：答题为模态流程保留弹层形态，BGM study 不变；
+    // 原灵田物候底图（game-world）不再适用，暗化层保证内容可读
+    <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label="任务堂" className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="fixed inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${assetUrl('scene-library.webp')})` }} aria-hidden />
+      <div className="fixed inset-0 bg-gray-900/45" aria-hidden />
+      <div className="relative max-w-3xl mx-auto min-h-full flex flex-col px-4 py-5 sm:px-6 sm:py-8">
         <div className="rounded-t-3xl bg-primary-800 px-6 py-5 sm:px-8 flex items-center justify-between gap-4 text-gray-50">
           <div><p className="text-xs tracking-widest text-primary-200">青云宗 · 每日功课</p><h2 className="mt-1 font-serif text-2xl tracking-widest">任务堂 · 辨灵识字</h2></div>
           <button onClick={() => setQuizOpen(false)} aria-label="关闭任务堂" className="rounded-full border border-primary-300 text-gray-50 hover:bg-primary-700 text-2xl leading-none min-w-11 min-h-11">×</button>

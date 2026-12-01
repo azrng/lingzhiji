@@ -4,21 +4,23 @@ doc_type: design
 module: lingzhiji
 feature: cultivation-commissions
 status: approved
-last_updated: 2026-11-19
+last_updated: 2026-11-24
 relations:
   - doc/requirements/lingzhiji/cultivation-commissions.md
+  - doc/requirements/lingzhiji/farming-goals.md
   - doc/design/lingzhiji/farming-depth.md
   - doc/design/lingzhiji/economy.md
   - doc/design/lingzhiji/save.md
+  - doc/design/lingzhiji/herb-hybrid.md
 ---
 
 # 灵植堂委托设计（M6b）
 
 ## 1. 需求追溯
 
-- 关联需求：REQ-LINGZHIJI-COMMISSION-001
+- 关联需求：REQ-LINGZHIJI-COMMISSION-001；组合委托与杂交委托扩展另见 REQ-LINGZHIJI-FARMING-GOALS-001（2026-11-24 随 7b5b9f1 落地，技术口径见下 §3.1 末段）
 - 覆盖：月度委托生成、接取、交付、放弃、存档恢复及定额库存预览。
-- 未覆盖：NPC 好感、图鉴、加工配方、灵草育种和委托专属场景。
+- 未覆盖：NPC 好感、图鉴、加工配方和委托专属场景；灵草育种口径归 herb-hybrid.md / farming-goals.md，本文只承载委托侧的生成与校验扩展。
 
 ## 2. 契约引用
 
@@ -43,6 +45,7 @@ relations:
 - 交付动作复用库存与现有资源出口；先完整校验，再一次性扣除目标灵草并发奖励。
 - 交付预览复用当前仓库与月度定额折算口径；不改变定额算法。
 - 奖励暂限灵石、贡献、心得或种子，不增加新资源类型。具体表格经确认后再模拟校准。**T58 防哑弹**：生成时若当前灵气连 1 株该草都种不下，奖励类型排除种子档（换即时资源；月中灵气恢复后生成的委托不受影响）。
+- **组合与杂交委托（2026-11-24 落地，REQ-LINGZHIJI-FARMING-GOALS-001）**：第二份候选从「父本组合」（HYBRIDS 中两父本均 ≤ 当前境界）与「已拥有杂交草」（realm ≥ 9 且图鉴已解锁且有种或成株）中抽取，无候选回落普通单草；结构为主目标 `herb` + 可选第二目标 `extra`（旧单草委托零迁移兼容）。组合 id 形如 `m{月}-{父本A}-{配方 id}`；数量按 `COMMISSION_QUOTA_EQUIV` 一半当量换算（下限 1），奖励定价按两草市值合计 1:1（贡献折半）；种子奖励档排除杂交草（父本种子照常）。两目标交付先全量校验库存再一次性扣减发奖（`NO_HERB` 零副作用），定额储备预览含两草折算。
 
 ### 3.2 状态流转
 
@@ -61,7 +64,7 @@ relations:
 
 - 新增当前月选项、当月接取标记和可选活跃委托三类状态（`GameState.commissions`）。
 - v5→v6 迁移为旧档补空委托状态（选项留空，下月初由 `advanceDay` 生成，旧档当月不补发）；T49 时间解耦先占了 v5，本功能顺延为 v6（2026-11-19 已落地）。
-- 导入校验：委托目标灵草、正整数数量、奖励四选一与数值、选项数量 ≤2 必须合法；非法状态整份导入失败，不部分恢复（save.md §3.3）。
+- 导入校验：委托目标灵草、正整数数量、奖励四选一与数值、选项数量 ≤2 必须合法；非法状态整份导入失败，不部分恢复（save.md §3.3）。`extra` 扩展（2026-11-24）：第二目标必须为异草且数量正整数。校验实现修复存量引用错误——奖励金额原误读 offer 顶层 `x.amount`（恒 undefined → 校验恒 false，带委托存档被整体拒档），改读 `reward.amount`（save.md §3.3 v10→v11 段有记录）。
 - 活跃委托交付使用当前库存，不另记 harvest counter，避免引入第二套收获账本。
 
 ### 3.4 页面原型（阶段 0 示意；沉淀型原型路径见 §5）

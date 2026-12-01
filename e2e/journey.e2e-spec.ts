@@ -16,15 +16,60 @@ async function clickButton(locator: Locator): Promise<void> {
   }
 }
 
+// 入定批量结算中特殊/传说奇遇随机挂起（≈5%/天），出关回灵田后机缘卡自动弹出——
+// 用例涉及入定路径时先搁下卡再继续（卡不腐烂，搁下不影响后续断言）
+async function dismissChoiceIfVisible(page: Page): Promise<void> {
+  const card = page.getByRole('alertdialog', { name: /机缘待决/ })
+  if (await card.isVisible().catch(() => false)) {
+    await clickButton(card.getByRole('button', { name: '暂且搁下' }))
+    await expect(card).toBeHidden()
+  }
+}
+
+// 待决机缘会挡加速（canAccelerate 门控 pendingChoice）：卡自动弹出或已「暂且搁下」都重新打开
+// 并选第一个选项结清——搁下只藏卡不清挂起态，不结清则加速入口一直禁用
+async function resolveChoiceIfPending(page: Page): Promise<void> {
+  const card = page.getByRole('alertdialog', { name: /机缘待决/ })
+  const reopen = page.getByRole('button', { name: '处理待决机缘' })
+  const cardVisible = await card.isVisible().catch(() => false)
+  if (!cardVisible && !(await reopen.isVisible().catch(() => false))) return
+  if (!cardVisible) await clickButton(reopen)
+  await expect(card).toBeVisible()
+  await clickButton(card.getByRole('button').filter({ hasNotText: '暂且搁下' }).first())
+  await expect(card).toBeHidden()
+}
+
+// T79 加速时光：手动日结/入定滑条已并入此弹层（单次 ≤3 天，待决机缘/丹成/灵草成熟/月末前停），
+// 循环推进直到目标日；每轮从预览文案读实际推进天数，避免对停止点写死断言。
+// 入口被门控禁用（成熟待收/待决机缘/接近月末）时直接返回，由调用方按现场断言
+// ——如灵雨之月的「灵雨」事件可在入定中提前催熟灵草，日数不必恰达目标
+async function accelDays(page: Page, targetDay: number): Promise<void> {
+  for (let round = 0; round < 10; round++) {
+    if ((await readSave(page)).day >= targetDay) return
+    const accelBtn = page.getByRole('button', { name: '加速时光' })
+    if (!(await accelBtn.isEnabled().catch(() => false))) return
+    await clickButton(accelBtn)
+    const accelDialog = page.getByRole('dialog', { name: '加速时光' })
+    const planText = await accelDialog.getByText(/将推进 \d+ 天/).innerText()
+    const days = Number(planText.match(/将推进 (\d+) 天/)![1])
+    await clickButton(accelDialog.getByRole('button', { name: new RegExp(`加速 ${days} 天`) }))
+    await expect(accelDialog).toBeHidden()
+    await resolveChoiceIfPending(page)
+  }
+  throw new Error(`加速 10 轮仍未推进到第 ${targetDay} 天`)
+}
+
 // 读当前存档：断言资源与引擎状态的真相源，避免依赖顶栏 DOM 顺序
 async function readSave(page: Page): Promise<{
   day: number
   phase: string
   resources: { stones: number; contribution: number; qi: number; insight: number }
   cultivation: number
+  realm: number
   quizDone: boolean
   streakCount: number
   fields: { status: string; herb?: string; halved?: boolean }[]
+  alchemy?: { brewing?: { doneDay: number } | null }
 }> {
   return page.evaluate((key) => {
     const game = JSON.parse(localStorage.getItem(key) ?? '{}').game
@@ -33,29 +78,36 @@ async function readSave(page: Page): Promise<{
       phase: game.phase,
       resources: game.resources,
       cultivation: game.cultivation,
+      realm: game.realm,
       quizDone: game.quizDaily.done,
       streakCount: game.streak.count,
       fields: game.fields.map((f: { status: string; herb?: string; halved?: boolean }) => ({ status: f.status, herb: f.herb, halved: f.halved })),
+      alchemy: game.alchemy,
     }
   }, SAVE_KEY)
 }
 
-// 任务堂答题循环：优先按 learnMap 点正确释义（满分路径），无映射时点第一个可用选项（未合格路径）
-async function answerQuiz(page: Page, learnMap: Record<string, string>): Promise<void> {
+// 任务堂答题循环：满分路径按 learnMap 点正确释义；全错路径点一个确定的错误释义；
+// 词表里查不到映射时退回点第一个可用选项。
+// 全错路径不能偷懒点第一个：选项顺序由新档种子（Date.now()）乱序，每题有 1/4 概率蒙对，
+// 蒙对 ≥6 题就走进合格发奖分支（实测约 1.7%），「未合格档发奖」断言会偶发失败
+async function answerQuiz(page: Page, learnMap: Record<string, string>, mode: 'fullScore' | 'allWrong'): Promise<void> {
   const dialog = page.getByRole('dialog', { name: '任务堂' })
   for (let i = 0; i < 10; i++) {
     const word = await dialog.locator('.font-serif.text-4xl').textContent()
     const meaning = word ? learnMap[word.trim()] : undefined
-    const option = meaning
-      ? dialog.getByRole('button', { name: meaning, exact: true })
-      : dialog.locator('.grid button:not([disabled])').first()
+    const option = !meaning
+      ? dialog.locator('.grid button:not([disabled])').first()
+      : mode === 'fullScore'
+        ? dialog.getByRole('button', { name: meaning, exact: true })
+        : dialog.locator('.grid button:not([disabled])').filter({ hasNotText: meaning }).first()
     await clickButton(option)
     // 作答后出现对错反馈与「下一题」（第 10 题为「查看结果」）
     await expect(dialog.getByRole('button', { name: /下一题|查看结果/ })).toBeVisible()
     await clickButton(dialog.getByRole('button', { name: /下一题|查看结果/ }))
   }
-  // 结果页分数与放行文案
-  await expect(dialog.getByText(/合格|未达合格线/)).toBeVisible()
+  // 结果页放行文案按路径钉死：走错分支（如全错路径蒙对合格）在这里直接暴露
+  await expect(dialog.getByText(mode === 'fullScore' ? /^合格/ : /未达合格线/)).toBeVisible()
 }
 
 // 从任务堂学习页抓取「词 → 释义」映射：新档首场 10 词全部来自该页展示
@@ -108,13 +160,13 @@ async function finishDailyQuiz(page: Page, mode: 'fullScore' | 'allWrong'): Prom
   expect(Object.keys(learnMap)).toHaveLength(10)
 
   await clickButton(dialog.getByRole('button', { name: '已看完，开始测验' }))
-  await answerQuiz(page, mode === 'fullScore' ? learnMap : {})
+  await answerQuiz(page, learnMap, mode)
   await clickButton(dialog.getByRole('button', { name: '确认结果，领取奖励' }))
   await expect(dialog).toBeHidden()
 }
 
 test.describe('灵植记 · 玩家旅程', () => {
-  test('完整一日：指引 → 满分答题 → 播种照料 → 结束一天进入次日', async ({ page }) => {
+  test('完整一日：指引 → 满分答题 → 播种照料 → 加速时光推进进入次日', async ({ page }) => {
     await startNewGame(page, 'finish')
     await expect(page.getByText('第 1 月 · 第 1 天')).toBeVisible()
     await expect(page.getByRole('button', { name: /道心 0 今日未打卡/ })).toBeVisible()
@@ -142,23 +194,32 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(page.getByRole('button', { name: '浇灌 1 行动力' }))
     await clickButton(page.getByRole('button', { name: '吐纳 1 行动力' }))
     const afterTuna = await readSave(page)
-    expect(afterTuna.cultivation).toBe(1)
+    expect(afterTuna.cultivation).toBeGreaterThanOrEqual(1) // 吐纳 15% 灵光一闪额外 +1（T62 随机源）
 
-    // 坊市只看不买
-    await clickButton(page.getByRole('button', { name: '坊市' }))
-    const marketDialog = page.getByRole('dialog', { name: '坊市' })
-    await expect(marketDialog.getByText('持有灵石 50')).toBeVisible()
-    await clickButton(marketDialog.getByRole('button', { name: '关闭坊市' }))
+    // 坊市场景只看不买（T71 场景化：坊市弹层改挂场景容器；进入非灵田场景自动计时冻结）
+    await clickButton(page.getByRole('button', { name: '坊市场景' }))
+    const marketScene = page.locator('section[aria-label="坊市场景"]')
+    await expect(marketScene.getByText('持有灵石 50')).toBeVisible()
+    await expect(page.locator('header').getByText('离开灵田 · 计时已暂停')).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '灵田场景' }))
+    await expect(page.locator('header').getByText(/约 \d+ 秒后自动进入下一日/)).toBeVisible()
 
-    // 结束一天：日结算管线 → 次日重置（行动力 3/3、测验奖励锚现实日不随游戏日重置、自然生长 +1）
-    await clickButton(page.getByRole('button', { name: /结束这一天/ }))
-    await expect(page.getByText('第 1 月 · 第 2 天')).toBeVisible()
-    // T49 时间解耦：地力透支已删，同现实日推第二个游戏日无任何惩罚标签
+    // 结束一天（T79 时制）：手动日结已由「加速时光」取代，从预览读实际推进天数（≤3、待决机缘处停）
+    await clickButton(page.getByRole('button', { name: '加速时光' }))
+    const accelDialog = page.getByRole('dialog', { name: '加速时光' })
+    const planText = await accelDialog.getByText(/将推进 \d+ 天/).innerText()
+    const days = Number(planText.match(/将推进 (\d+) 天/)![1])
+    await clickButton(accelDialog.getByRole('button', { name: new RegExp(`加速 ${days} 天`) }))
+    await expect(accelDialog).toBeHidden()
+    await dismissChoiceIfVisible(page) // 停在待决机缘时出卡，搁下继续
+    // 次日重置（行动力 3/3、测验奖励锚现实日不随游戏日重置、自然生长 +推进天数）
+    await expect(page.getByText(`第 1 月 · 第 ${1 + days} 天`)).toBeVisible()
+    // T49 时间解耦：地力透支已删，同现实日推游戏日无任何惩罚标签
     await expect(page.getByText(/地力透支/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /任务堂 · 今日奖励已领 ✓/ })).toBeVisible()
     await expect(page.getByRole('button', { name: '浇灌 1 行动力' })).toBeEnabled()
     const nextDay = await readSave(page)
-    expect(nextDay.day).toBe(2)
+    expect(nextDay.day).toBe(1 + days)
     expect(nextDay.quizDone).toBe(true) // 奖励锚现实日：游戏日推进不重置
   })
 
@@ -230,7 +291,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(fresh.resources.stones).toBe(50)
   })
 
-  test('入定快进：种下青灵草入定 5 天，出关摘要可见、田块成熟可收获（T49 时间解耦）', async ({ page }) => {
+  test('加速快进：种下青灵草推进至成熟，田块可收获（T49 时间解耦 + T79 加速时光）', async ({ page }) => {
     await startNewGame(page, 'skip')
     // 领测验奖励拿灵气并种一块青灵草（新周期 5 天成熟）
     await finishDailyQuiz(page, 'fullScore')
@@ -239,30 +300,260 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
     await expect(plantDialog).toBeHidden()
 
-    // 入定 5 天：滑条设值后执行
-    await clickButton(page.getByRole('button', { name: '入定', exact: true }))
-    const meditateDialog = page.getByRole('dialog', { name: '入定' })
-    await expect(meditateDialog.getByText(/出关预演/)).toBeVisible()
-    await meditateDialog.locator('input[type="range"]').fill('5')
-    await expect(meditateDialog.getByText(/推进至 第 6 日/)).toBeVisible()
-    await clickButton(meditateDialog.getByRole('button', { name: '入定 5 天' }))
+    // 加速推进到成熟日（第 6 日）：单次 ≤3 天、待决机缘处停，逐轮推进
+    await accelDays(page, 6)
 
-    // 出关结果面板：弹层标题切换为「入定 · 已出关」，重新定位后断言逐日摘要 + 明日预告
-    const resultDialog = page.getByRole('dialog', { name: '入定 · 已出关' })
-    await expect(resultDialog).toBeVisible()
-    await expect(resultDialog.getByText('一晃 5 天过去')).toBeVisible()
-    await expect(resultDialog.getByText(/明日预告/)).toBeVisible()
-    await clickButton(resultDialog.getByRole('button', { name: '回到灵田' }))
-    await expect(resultDialog).toBeHidden()
-
-    // 存档真相源：第 6 天、1 号田成熟（入定期间缺水减产为设计内取舍）
+    // 存档真相源：灵田成熟即可收——灵雨等事件可提前催熟，日数不必恰在第 6 日，加速入口被成熟门控停用即到位
     const saved = await readSave(page)
-    expect(saved.day).toBe(6)
+    expect(saved.day).toBeGreaterThan(1)
     expect(saved.fields[0]).toMatchObject({ status: 'mature', herb: 'qingling' })
 
-    // 收获闭环：出关后当天即可收获
+    // 收获闭环：成熟当天即可收获
     await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
     const after = await readSave(page)
     expect(after.fields[0].status).toBe('empty')
+  })
+
+  test('洞府走查：三页签（图鉴/仓库/炼丹坊）切换与炼丹闭环（T72 场景化；DES-LINGZHIJI-ALCHEMY-001）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await finishDailyQuiz(page, 'fullScore')
+    // 种一块青灵草并加速催熟（与加速快进用例同路径）
+    await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
+    const plantDialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
+    await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
+    await expect(plantDialog).toBeHidden()
+    await accelDays(page, 6)
+    await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
+
+    // 全局行动栏「炼丹」切场景并定位到炼丹坊页签：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）
+    const globalBar = page.locator('section[aria-label="全局行动栏"]')
+    const cave = page.locator('section[aria-label="洞府场景"]')
+    await clickButton(globalBar.getByRole('button', { name: '炼丹', exact: true }))
+    await expect(cave).toBeVisible()
+    await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
+
+    // 三页签走查：图鉴计数行 → 仓库折算合计 → 回炼丹坊
+    await clickButton(cave.getByRole('button', { name: '图鉴页' }))
+    await expect(cave.getByText(/收集 \d+ \/ \d+ 种灵植/)).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '仓库页' }))
+    await expect(cave.getByText(/定额储备折算合计/)).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
+    await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
+
+    // 开炼聚气丹：材料一次性扣除
+    await clickButton(cave.getByRole('button', { name: '开炼' }).first())
+    await expect(cave.getByText(/炼制中 · 聚气丹/)).toBeVisible()
+
+    // 炉位互斥：炼制中全部开炼按钮禁用
+    await expect(cave.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
+
+    // 回灵田加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），
+    // 场景页签（洞府）与全局行动栏炼丹入口都亮「丹成可领」徽记
+    await clickButton(page.getByRole('button', { name: '灵田场景' }))
+    const doneDay = (await readSave(page)).alchemy?.brewing?.doneDay
+    expect(doneDay).toBeTruthy()
+    await accelDays(page, doneDay!)
+    await expect(page.locator('nav[aria-label="场景切换"]').getByRole('button', { name: '洞府场景' }).getByText(/丹成可领/)).toBeVisible()
+    await expect(globalBar.getByRole('button', { name: '炼丹' }).getByText(/丹成可领/)).toBeVisible()
+
+    // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放
+    await clickButton(globalBar.getByRole('button', { name: '炼丹' }))
+    await clickButton(cave.getByRole('button', { name: '领取' }))
+    await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
+    const saved = await readSave(page)
+    // 修为 = 丹药 +10 即服 + 收获修为（≥5 株青灵草 ×1，上品/变异掷点浮动），炉位已释放
+    expect(saved.cultivation).toBeGreaterThanOrEqual(15)
+  })
+
+  test('藏经阁走查：功课概览 + 委托闭环 + 功法页签（T73 场景化）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await finishDailyQuiz(page, 'fullScore')
+
+    // 场景页签切藏经阁：功课概览只读派生（已领奖励 + 复习计划），委托页签默认激活
+    const globalBar = page.locator('section[aria-label="全局行动栏"]')
+    const library = page.locator('section[aria-label="藏经阁场景"]')
+    await clickButton(page.locator('nav[aria-label="场景切换"]').getByRole('button', { name: '藏经阁场景' }))
+    await expect(library).toBeVisible()
+    await expect(library.getByText(/今日奖励已领 ✓/)).toBeVisible()
+    await expect(library.getByText('灵植堂委托 · 第 1 月')).toBeVisible()
+    // 新档首月不出委托（引擎口径：第 2 月起），空态文案可见
+    await expect(library.getByText('本月暂无可接委托 · 下月初刷新')).toBeVisible()
+
+    // 功法页签：新档功法 Lv1，进阶按钮禁用（合格奖励后心得 12/100 仍不足）
+    await clickButton(library.getByRole('button', { name: '功法页' }))
+    await expect(library.getByText(/当前：Lv1/)).toBeVisible()
+    await expect(library.getByRole('button', { name: '进阶' })).toBeDisabled()
+
+    // 注入第 1 月委托（引擎首月不出委托，注入可控验证接取 → 缺口禁用 → 放弃闭环）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.commissions.offers = [{ id: 'm1-qingling', herb: 'qingling', count: 2, reward: { kind: 'stones', amount: 30 } }]
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    // 全局行动栏「灵植堂」切场景并定位到委托页签（场景态瞬态，重进默认委托页）
+    await clickButton(globalBar.getByRole('button', { name: '灵植堂' }))
+    await expect(library.getByText(/青灵草 ×2/)).toBeVisible()
+    await clickButton(library.getByRole('button', { name: '接取', exact: true }))
+    // 库存 0：交付缺口禁用；放弃不扣库存，本月资格已消耗
+    await expect(library.getByRole('button', { name: '交付', exact: true })).toBeDisabled()
+    await clickButton(library.getByRole('button', { name: '放弃委托' }))
+    await expect(library.getByText('本月委托已接取（资格已消耗）· 下月刷新新委托')).toBeVisible()
+
+    // 二次注入：重置接取资格并补足库存，验证交付闭环（引擎月度限制不放宽，仅测试注入）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.commissions.acceptedThisMonth = false
+      data.game.inventory.qingling = 2
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(globalBar.getByRole('button', { name: '灵植堂' }))
+    await clickButton(library.getByRole('button', { name: '接取', exact: true }))
+    await clickButton(library.getByRole('button', { name: '交付', exact: true }))
+    await expect(library.getByText(/✓ 交付成功：灵石 \+30/)).toBeVisible()
+    const saved = await readSave(page)
+    expect(saved.resources.stones).toBe(80) // 50 初始 + 30 委托奖励
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.commissions.active, SAVE_KEY)).toBeNull()
+
+    // 功课概览「进入任务堂」仍走模态流程（衬底已换藏经阁内景，答题入口不回归）
+    await clickButton(library.getByRole('button', { name: '进入任务堂' }))
+    const quizDialog = page.getByRole('dialog', { name: '任务堂' })
+    await expect(quizDialog.getByText('今日功课')).toBeVisible()
+    await clickButton(quizDialog.getByRole('button', { name: '关闭任务堂' }))
+    await expect(quizDialog).toBeHidden()
+  })
+
+  test('入定挂起抉择：出关弹二选一卡，选择结算、搁下持久（DES-LINGZHIJI-ECHOICE-001）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    // 存档注入挂起机缘（特殊档 buriedCache：入定 4% 概率不可控，直接改档可控验证出关弹卡前置）
+    const stonesBefore = await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.encounter.pendingChoice = 'buriedCache'
+      localStorage.setItem(key, JSON.stringify(data))
+      return data.game.resources.stones
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+
+    // day 相自动弹卡（z-60 模态）：奇遇名 + 伏笔 + A/B 两选项
+    const card = page.getByRole('alertdialog', { name: '机缘待决 · 掘得遗藏' })
+    await expect(card).toBeVisible()
+    await expect(card.getByText('整理田埯时挖到一角残破图卷')).toBeVisible()
+    await expect(card.getByRole('button', { name: /A · 独占遗藏/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /B · 上缴宗门/ })).toBeVisible()
+
+    // 选 A：灵石 +30 即时入账，卡关，挂起清空
+    await clickButton(card.getByRole('button', { name: /A · 独占遗藏/ }))
+    await expect(card).toBeHidden()
+    const chosen = await page.evaluate((key) => {
+      const game = JSON.parse(localStorage.getItem(key)!).game
+      return { stones: game.resources.stones, pending: game.encounter.pendingChoice, logTop: game.log[0].title }
+    }, SAVE_KEY)
+    expect(chosen.stones).toBe(stonesBefore + 30)
+    expect(chosen.pending).toBeNull()
+    expect(chosen.logTop).toBe('机缘了结 · 独占遗藏')
+
+    // 搁下持久：换一个挂起 → 搁下 → 刷新重进仍弹（不腐烂）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.encounter.pendingChoice = 'hermitSeeds'
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const card2 = page.getByRole('alertdialog', { name: '机缘待决 · 神秘修士赠种' })
+    await expect(card2).toBeVisible()
+    await clickButton(card2.getByRole('button', { name: '暂且搁下' }))
+    await expect(card2).toBeHidden()
+    const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.encounter.pendingChoice, SAVE_KEY)
+    expect(kept).toBe('hermitSeeds')
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await expect(page.getByRole('alertdialog', { name: '机缘待决 · 神秘修士赠种' })).toBeVisible()
+  })
+
+  test('筑基渡劫走查：雷云压顶开劫 → 三错失败零损耗 → 再渡金身筑基（DES-LINGZHIJI-TRIBULATION-001，T83）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    // 存档注入修为圆满（pending 触发链由 vitest 覆盖，e2e 聚焦 UI 走查；沿机缘卡用例的注入模式）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.realm = 8
+      data.game.cultivation = 520
+      data.game.tribulation.status = 'pending'
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+
+    // 顶栏雷云状态条可见且可点 → 进入全屏渡劫层：9 题 3 灯限时拼写
+    const tribBtn = page.getByRole('button', { name: '⚡ 雷云压顶 · 渡劫' })
+    await expect(tribBtn).toBeVisible()
+    const before = await readSave(page)
+    await clickButton(tribBtn)
+    const trib = page.getByRole('dialog', { name: '筑基天劫' })
+    await expect(trib).toBeVisible()
+    await expect(trib.getByText('第 1/9 道')).toBeVisible()
+    await expect(trib.getByRole('timer')).toContainText(/⏳ \d+s/)
+
+    // 首渡连错三题：心灯尽灭 → 反馈清场后转失败屏「雷云未散」（渡劫层同一 dialog 切换内容）
+    for (let i = 0; i < 3; i++) {
+      const word = await page.evaluate((key) => {
+        const t = JSON.parse(localStorage.getItem(key)!).game.tribulation
+        return t.session.questions[t.session.idx].word
+      }, SAVE_KEY)
+      await page.getByLabel('拼写英文单词').fill(`${word}x`)
+      await clickButton(page.getByRole('button', { name: '渡雷' }))
+      await expect(trib.getByText(/✗/)).toBeVisible()
+    }
+    // 失败屏与渡劫层同根节点但 aria-label 随内容切换（反馈清场后由「筑基天劫」转「雷云未散」）
+    const failScreen = page.getByRole('dialog', { name: '雷云未散' })
+    await expect(failScreen.getByText('雷云未散')).toBeVisible()
+    const failed = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.tribulation, SAVE_KEY)
+    expect(failed).toMatchObject({ status: 'pending', session: null, attempts: 1, best: 0 })
+    // 零惩罚铁律：失败无任何损耗（与开劫前逐字段一致）
+    const afterFail = await readSave(page)
+    expect(afterFail.resources).toEqual(before.resources)
+    expect(afterFail.cultivation).toBe(before.cultivation)
+    expect(afterFail.realm).toBe(8)
+
+    // 回灵田后雷云仍在：顶栏状态条复现，可无限重试
+    await clickButton(failScreen.getByRole('button', { name: '回灵田' }))
+    await expect(failScreen).toBeHidden()
+    await expect(tribBtn).toBeVisible()
+
+    // 再渡金身：9 题全对 → 突破筑基金光 + 成绩单（渡劫层让位关闭）
+    await clickButton(tribBtn)
+    await expect(trib).toBeVisible()
+    for (let i = 0; i < 9; i++) {
+      const word = await page.evaluate((key) => {
+        const t = JSON.parse(localStorage.getItem(key)!).game.tribulation
+        return t.session.questions[t.session.idx].word
+      }, SAVE_KEY)
+      await page.getByLabel('拼写英文单词').fill(word)
+      await clickButton(page.getByRole('button', { name: '渡雷' }))
+      if (i < 8) await expect(trib.getByText('✓ 劫雷击散')).toBeVisible()
+    }
+    const milestone = page.getByRole('dialog', { name: '突破筑基' })
+    await expect(milestone).toBeVisible({ timeout: 10_000 })
+    await expect(trib).toBeHidden()
+
+    // 成绩单渡劫行：第 2 次渡劫 · 金身徽记；存档侧 status done、best 9、金身日志与杂交种子
+    await expect(milestone.getByText('第 2 次渡劫 · 击散 9/9 · 心灯余 3')).toBeVisible()
+    await expect(milestone.getByText('🏆 劫火金身')).toBeVisible()
+    const done = await page.evaluate((key) => {
+      const g = JSON.parse(localStorage.getItem(key)!).game
+      return { trib: g.tribulation, realm: g.realm, hasGoldLog: g.log.some((l: { title: string }) => l.title === '劫火金身') }
+    }, SAVE_KEY)
+    expect(done.trib).toMatchObject({ status: 'done', session: null, attempts: 1, best: 9 })
+    expect(done.realm).toBe(9)
+    expect(done.hasGoldLog).toBe(true)
+
+    // 继续修行 → 成绩单关闭回灵田
+    await clickButton(milestone.getByRole('button', { name: '继续修行（本版无后续境界）' }))
+    await expect(milestone).toBeHidden()
+    await expect(page.getByRole('heading', { name: '我的灵田' })).toBeVisible()
   })
 })

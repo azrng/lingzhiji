@@ -1,12 +1,15 @@
 // 灵植记 · 核心类型定义（CON-LINGZHIJI-SAVE-001 落地点，契约草案落地后为唯一事实来源）
 
 export type LibId = 'cet4' | 'cet6'
+// 丹方 id 由 constants.ELIXIRS 白名单定义（炼丹坊，随存档 v10）；此处 type-only 前向引用
+export type ElixirId = import('./constants').ElixirId
 export type CharacterId = 'junior-sister' | 'senior-brother' | 'senior-sister' | 'sweeping-monk' | 'junior-brother' | 'eldest-brother' | 'bookworm' | 'old-herbalist'
 
 export type HerbId =
   | 'qingling' | 'ninglu' | 'ziyun' | 'chisui' | 'longxue' | 'jiuye'
   | 'yuejian' | 'xuexin' | 'jinling' | 'xuanshen' | 'zhuguo'
   | 'bisui' | 'youming' | 'tianxin' | 'zijinhu'
+  | 'xiaoguang' | 'shuangyue' | 'xuelu' | 'tianxi' | 'chilong'
 
 // 物候三季（farming-depth.md §3.4）：6 月一循环，每季 2 月
 export type Season = 'sprout' | 'grow' | 'store'
@@ -29,6 +32,7 @@ export interface Herb {
   insectWard?: boolean // 驱虫：相邻田免疫虫害事件减产
   deepRoot?: boolean // 深根：连作地力消耗减半（−1 → 0）
   allSeason?: boolean // 灵韵：不适季惩罚也不吃适季加成
+  hybrid?: boolean // 杂交种只通过相融获得
   emoji?: string // 扩容新草素材未到位时的兜底徽记（T56，前 6 种走 3×2 素材图集）
 }
 
@@ -127,6 +131,7 @@ export interface CommissionOffer {
   id: string
   herb: HerbId
   count: number // 要求交付数量（株）
+  extra?: { herb: HerbId; count: number } // 组合委托的第二种灵草；旧档无此字段
   reward: CommissionReward
 }
 
@@ -152,6 +157,7 @@ export interface EncounterState {
   queued: EncounterId | null // 明日待兑现（预掷入队是「预告必兑现」的留痕；含普通档）
   cooldowns: Partial<Record<EncounterId, number>> // 特殊/传说档可再次触发日（兑现时置 day+冷却）
   seenOnce: EncounterId[] // 传说档已触发记录（全存档限一次）
+  pendingChoice: EncounterId | null // 入定中挂起的特殊/传说机缘（v10）：出关后弹二选一卡；只存 id，选项运行时查表
 }
 
 // 市场事件（market-events.md §3.2，随存档 v8）：月初生效、15 日预掷下月的月度行情
@@ -168,6 +174,28 @@ export interface CodexEntry {
   unlocked: boolean
   harvested: number
   mutants: number
+}
+
+// 炼丹坊（DES-LINGZHIJI-ALCHEMY-001，随存档 v10）：全局唯一炉位——null = 空闲；
+// 占用期间记录丹方与成丹日（doneDay = 开炼日 + 丹方天数，领取时比对，不入库存丹药）
+export interface AlchemyState {
+  brewing: { recipe: ElixirId; doneDay: number } | null
+}
+
+// 筑基渡劫（DES-LINGZHIJI-TRIBULATION-001，随存档 v12）：修为 520 后天劫拦截——
+// 雷云压顶（pending）才可开劫，渡过（done）才升筑基；会话入档跨刷新恢复
+export interface TribSession {
+  questions: QuizQuestion[] // 恒 9 道 spell 题（opts 空数组）
+  idx: number // 当前题下标 0-8
+  answers: (string | null)[] // 玩家输入原文；null = 未答，'' = 超时
+  hearts: number // 心灯余量 3→0（0 即失败，会话随之清空）
+}
+
+export interface TribulationState {
+  status: 'none' | 'pending' | 'done' // none = 未达标 / pending = 雷云压顶 / done = 已渡
+  session: TribSession | null // 渡劫进行中的会话（入档，跨刷新恢复）
+  attempts: number // 失败/作废累计（成绩单「第 N 次渡劫」= attempts + 1）
+  best: number // 历史最佳击散数（0-9；best === 9 即金身）
 }
 
 export interface Resources {
@@ -213,6 +241,8 @@ export interface GameState {
   encounter: EncounterState // 奇遇（v7）：预掷入队/冷却/传说限次三类持久状态
   market: MarketState // 市场事件（v8）：当月生效 + 15 日预掷的下月事件
   codex: Record<HerbId, CodexEntry> // 灵植图鉴（v9）：解锁/收获计数/变异计数
+  alchemy: AlchemyState // 炼丹坊（v10）：全局炉位状态
+  tribulation: TribulationState // 筑基渡劫（v12）：天劫状态/会话/尝试记录
   quizDaily: { done: boolean; session: QuizSession | null }
   learning: Learning
   realDay: RealDayState
@@ -245,6 +275,10 @@ export type ReasonCode =
   | 'NOT_ELIGIBLE'
   | 'INVALID_TARGET'
   | 'MAX_GONGFA'
+  | 'TRIB_NOT_PENDING' // 雷云未至：修为未圆满或已渡劫完成
+  | 'TRIB_IN_PROGRESS' // 渡劫会话进行中
+  | 'TRIB_NOT_IN_SESSION' // 没有进行中的渡劫会话
+  | 'INVALID_PHASE' // 阶段不符（渡劫开劫要求白天非月末）
   | 'NO_SAVE'
   | 'BAD_BASE64'
   | 'BAD_JSON'
@@ -286,3 +320,10 @@ export type GameAction =
   | { type: 'COMMISSION_ACCEPT'; offerId: string } // 灵植堂委托：接取（0 AP，每月最多 1 份）
   | { type: 'COMMISSION_DELIVER' } // 灵植堂委托：交付活跃委托（库存不足零副作用）
   | { type: 'COMMISSION_ABANDON' } // 灵植堂委托：放弃活跃委托（无惩罚，当月资格不退还）
+  | { type: 'ALCHEMY_BREW'; recipe: ElixirId } // 炼丹坊：开炼（0 AP，一次性扣材料/灵石/灵气，占炉位）
+  | { type: 'ALCHEMY_COLLECT' } // 炼丹坊：领取成丹（成丹即服：修为/心得直接生效，炉位释放）
+  | { type: 'ENCOUNTER_CHOOSE'; option: 0 | 1 } // 入定挂起抉择：结算挂起机缘的选中选项（冷却/限次在选择时置位）
+  | { type: 'TRIB_START' } // 渡劫开劫：pending → 抽 9 题建会话（0 AP；quota 期拒开）
+  | { type: 'TRIB_ANSWER'; choice: string } // 渡劫提交当前题：判分 → FSRS → 心灯/推进/结算
+  | { type: 'TRIB_TIMEOUT' } // 渡劫倒计时到点：等效提交空答案（熄灯，UI 定时器发）
+  | { type: 'TRIB_LEAVE' } // 渡劫中途退出：会话作废、attempts+1、status 保持 pending（零损耗可重试）

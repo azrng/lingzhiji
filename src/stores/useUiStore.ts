@@ -17,23 +17,36 @@ export type Toast = {
 // 突破演出（T63）：境界名（从突破日志标题提取），组件读 game.realm 计算解锁预告
 export type BreakthroughFlash = { realmName: string }
 
+// M5 场景（scenes.md §2.1）：瞬态 UI 状态不入档，载入默认灵田
+export type SceneId = 'field' | 'library' | 'market' | 'hall' | 'cave'
+
+// 洞府功能页签（T72，scenes.md §2.2）：全局行动栏入口要「切场景 + 定位页签」，页签态入 uiStore
+export type CaveTab = 'codex' | 'warehouse' | 'alchemy'
+
+// 藏经阁功能页签（T73，scenes.md §2.2）：灵植堂委托 / 功法，定位口径同洞府
+export type LibraryTab = 'commission' | 'gongfa'
+
 interface UiStore {
+  scene: SceneId
   quizOpen: boolean
-  marketOpen: boolean
   settingsOpen: boolean
-  commissionOpen: boolean
   meditateOpen: boolean
-  warehouseOpen: boolean
-  codexOpen: boolean
+  tribScreen: boolean // 渡劫全屏层开关（会话存在时自动开；终局由 TribulationScreen 判定后关）
+  caveTab: CaveTab
+  libraryTab: LibraryTab
+  timePaused: boolean
   tutorialStep: number // 0 不显示；1-3 引导步骤
   toasts: Toast[]
   flash: BreakthroughFlash | null // 突破演出（一次一条，后者覆盖）
+  choiceDismissedId: string | null // 已「暂且搁下」的挂起机缘 id（同 id 不再自动弹卡；换档/刷新自然复位）
+  setScene: (v: SceneId) => void
   setQuizOpen: (v: boolean) => void
-  setMarketOpen: (v: boolean) => void
   setSettingsOpen: (v: boolean) => void
-  setCommissionOpen: (v: boolean) => void
-  setWarehouseOpen: (v: boolean) => void
-  setCodexOpen: (v: boolean) => void
+  setCaveTab: (v: CaveTab) => void
+  setLibraryTab: (v: LibraryTab) => void
+  setTimePaused: (v: boolean) => void
+  setChoiceDismissedId: (id: string | null) => void
+  setTribScreen: (v: boolean) => void
   dismissFlash: () => void
   setMeditateOpen: (v: boolean) => void
   setTutorialStep: (v: number) => void
@@ -48,22 +61,26 @@ let seq = 1
 const MAX_TOASTS = 3
 
 export const useUiStore = create<UiStore>((set) => ({
+  scene: 'field',
   quizOpen: false,
-  marketOpen: false,
   settingsOpen: false,
-  commissionOpen: false,
   meditateOpen: false,
-  warehouseOpen: false,
-  codexOpen: false,
+  tribScreen: false,
+  caveTab: 'codex',
+  libraryTab: 'commission',
+  timePaused: false,
   tutorialStep: 0,
   toasts: [],
   flash: null,
+  choiceDismissedId: null,
+  setScene: (v) => set({ scene: v }),
   setQuizOpen: (v) => set({ quizOpen: v }),
-  setMarketOpen: (v) => set({ marketOpen: v }),
   setSettingsOpen: (v) => set({ settingsOpen: v }),
-  setCommissionOpen: (v) => set({ commissionOpen: v }),
-  setWarehouseOpen: (v) => set({ warehouseOpen: v }),
-  setCodexOpen: (v) => set({ codexOpen: v }),
+  setCaveTab: (v) => set({ caveTab: v }),
+  setLibraryTab: (v) => set({ libraryTab: v }),
+  setTimePaused: (v) => set({ timePaused: v }),
+  setChoiceDismissedId: (id) => set({ choiceDismissedId: id }),
+  setTribScreen: (v) => set({ tribScreen: v }),
   dismissFlash: () => set({ flash: null }),
   setMeditateOpen: (v) => set({ meditateOpen: v }),
   setTutorialStep: (v) => set({ tutorialStep: v }),

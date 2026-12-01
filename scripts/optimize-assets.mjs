@@ -38,6 +38,26 @@ const SPEC = [
   // 场景图（M5 备用未接线，仍随 public 部署）与全局页面底图：jpg 原尺寸转 q80
   ...['scene-cave', 'scene-hall', 'scene-library', 'scene-market'].map(n => ({ file: `${n}.jpg`, q: 80 })),
   { file: 'spirit-garden-background.jpg', q: 80, in: join(root, 'src', 'assets', 'spirit-garden-background.jpg') },
+  // T68/T64 新草补充素材（T69 补瘦身）：立绘 1254x1254 减半 627 后格 209 整除（显示最高 52px，4x 余量）；
+  // 生长图 836x1881 减半后格宽 104.5 非整除、商品袋 1246x1262 本就非整格——均保持原尺寸只转格式；
+  // 变异光效显示 w-40=160px，同 fx-mature-glow 先例减半到 256。
+  // T70 起 PNG 原稿已随 T69 移入备份目录：in 指原稿、out 落回 public（重绘后重生成走此通道）
+  { file: 'spirit-herbs-extra-sheet.png', half: [627, 627], q: 85, in: join(backup, 'spirit-herbs-extra-sheet.png'), out: join(pub, 'spirit-herbs-extra-sheet.webp') },
+  { file: 'spirit-herbs-growth-extra-sheet.png', q: 85, in: join(backup, 'spirit-herbs-growth-extra-sheet.png'), out: join(pub, 'spirit-herbs-growth-extra-sheet.webp') },
+  { file: 'market-goods-extra-sheet.png', q: 85 },
+  { file: 'fx-mutation-shimmer.png', half: [256, 256], q: 85 },
+  // T78 素材（2026-11-24 到货即复核通过）：原稿已在备份目录（in 指 backup，out 显式指目标）。
+  // 杂交两张减半安全（1536x1024→768x512、2048x2560→1024x1280，格 512→256 整除，Sprite 百分比定位不受影响）；
+  // 渡劫天幕全屏 cover 保持原尺寸 q80（同 scene-* 先例）；图标类显示 ≤40px 保持原尺寸；
+  // 三季灵田背景落 src/assets 供 theme.css 相对引用走打包器（子路径部署安全，同 spirit-garden-background）
+  { file: 'spirit-herbs-hybrid-sheet.png', half: [768, 512], q: 85, in: join(backup, 'spirit-herbs-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-hybrid-sheet.webp') },
+  { file: 'spirit-herbs-growth-hybrid-sheet.png', half: [1024, 1280], q: 85, in: join(backup, 'spirit-herbs-growth-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-growth-hybrid-sheet.webp') },
+  // 渡劫素材（#20/#21）已于 2026-11-29 随方向调整出库：scene-tribulation、icon-heart-lamp* 无消费方，转换件与原稿同批删除
+  { file: 'icon-alchemy-furnace.png', half: [256, 256], q: 85, in: join(backup, 'icon-alchemy-furnace.png'), out: join(pub, 'icon-alchemy-furnace.webp') },
+  ...['icon-elixir-juqi', 'icon-elixir-ningshen', 'icon-elixir-peiyuan', 'icon-elixir-longxue', 'icon-elixir-tianxin']
+    .map(n => ({ file: `${n}.png`, q: 85, in: join(backup, `${n}.png`), out: join(pub, `${n}.webp`) })),
+  ...['spirit-garden-spring.jpg', 'spirit-garden-summer.jpg', 'spirit-garden-autumn.jpg']
+    .map(n => ({ file: n, q: 80, in: join(backup, n), out: join(root, 'src', 'assets', n.replace('.jpg', '.webp')) })),
 ]
 
 mkdirSync(backup, { recursive: true })
@@ -47,7 +67,7 @@ let totalBefore = 0, totalAfter = 0
 
 for (const s of SPEC) {
   const src = s.in ?? join(pub, s.file)
-  const out = join(dirname(src), s.file.replace(/\.\w+$/, '') + '.webp')
+  const out = s.out ?? join(dirname(src), s.file.replace(/\.\w+$/, '') + '.webp')
   if (!existsSync(src)) {
     rows.push({ file: s.file, note: existsSync(out) ? '已转换（原稿已备份）' : '!! 源文件缺失' })
     continue

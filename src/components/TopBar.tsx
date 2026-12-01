@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { monthOf } from '../game/economy'
+import { dayInMonth, monthOf } from '../game/economy'
 import { QI_CAP, REALM_EXP, REALM_NAMES, seasonDefOf } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
@@ -8,14 +8,22 @@ import { assetUrl } from '../assetUrl'
 import { Pips, Sprite } from './ui'
 
 // 顶部状态栏：日期、境界与修为进度、资源、道心入口、设置入口
-export default function TopBar() {
+// modalBlocking / scenePause：有弹窗开着或处于灵田之外的场景时自动计时冻结（由 App 的计时器判定后传入）
+export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { secondsLeft: number; modalBlocking: boolean; scenePause: boolean }) {
   const g = useGameStore((s) => s.game)
+  const act = useGameStore((s) => s.act)
+  const setTribScreen = useUiStore((s) => s.setTribScreen)
   const next = REALM_EXP[g.realm + 1] ?? REALM_EXP[g.realm]
   const cur = REALM_EXP[g.realm]
   const pct = g.realm >= 9 ? 100 : Math.min(100, Math.round(((g.cultivation - cur) / (next - cur)) * 100))
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen)
+  const timePaused = useUiStore((s) => s.timePaused)
+  const setTimePaused = useUiStore((s) => s.setTimePaused)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const checkedToday = g.streak.lastCheckinDay === g.realDay.today
+  const monthDay = dayInMonth(g.day)
+  // 月末文案在「第 30 天倒计时」与「定额清点中」两种状态共用
+  const monthEndText = `月末 · 请准备定额，约 ${secondsLeft} 秒后结算`
 
   return (
     <header className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-4 py-4 mb-5 grid grid-cols-2 items-center gap-3 sm:px-5 md:flex md:gap-5 lg:gap-8 md:flex-wrap">
@@ -26,9 +34,12 @@ export default function TopBar() {
       <div className="order-2 md:order-none">
         <div className="text-xs text-gray-500 tracking-widest">入宗时日</div>
         <div className="mt-1 text-base text-info-600 font-semibold tracking-wide">
-          第 {monthOf(g.day)} 月 · 第 {((g.day - 1) % 30) + 1} 天
+          第 {monthOf(g.day)} 月 · 第 {monthDay} 天
           <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
         </div>
+        {/* 计时提示按优先级取第一条命中的：手动暂停 > 机缘挂起 > 定额清点中 > 弹窗期间冻结 > 非灵田场景 > 正常倒计时 */}
+        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : g.phase === 'quota' ? monthEndText : modalBlocking ? `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒` : scenePause ? `离开灵田 · 计时已暂停 · 剩余 ${secondsLeft} 秒` : monthDay === 30 ? monthEndText : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
+        <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
       </div>
       <div className="order-3 md:order-none min-w-0 md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">
         <div className="text-xs text-gray-500 tracking-widest">当前境界</div>
@@ -37,6 +48,21 @@ export default function TopBar() {
           <div className="h-full bg-gold rounded-full" style={{ width: `${pct}%` }} />
         </div>
         <div className="text-xs text-gray-500 mt-0.5">修为 {g.cultivation}/{g.realm >= 9 ? '—' : next}</div>
+        {/* 雷云压顶状态条（T83）：pending 且未在会话中才显示；quota 相禁开（引擎同拒 INVALID_PHASE），按钮灰显并提示 */}
+        {g.tribulation.status === 'pending' && !g.tribulation.session && (
+          <button
+            type="button"
+            disabled={g.phase === 'quota'}
+            onClick={() => {
+              const r = act({ type: 'TRIB_START' })
+              if (r.ok) setTribScreen(true)
+            }}
+            title={g.phase === 'quota' ? '月末清点中，结算后可开劫' : '修为圆满，雷云压顶：9 道劫雷限时拼写，3 盏心灯容错，失败零损耗可重试'}
+            className="fx-trib-glow mt-2 min-h-11 w-full px-3 py-2 rounded-xl text-xs font-semibold tracking-wider bg-gold text-gray-50 hover:bg-warning-400 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            ⚡ 雷云压顶 · 渡劫
+          </button>
+        )}
       </div>
       <div className="order-5 md:order-none col-span-2 flex items-center gap-x-4 gap-y-2 flex-wrap text-sm rounded-xl bg-primary-50/70 px-3 py-2">
         <Res col={0} row={0} label="灵石" value={g.resources.stones} />

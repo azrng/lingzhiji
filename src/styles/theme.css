@@ -75,12 +75,17 @@ body {
 }
 
 /* 灵田主界面使用山野场景，纸色蒙层保持文字与状态清晰。
-   背景图从 public/ 移入 src/assets/：CSS 相对 url 走打包器，子路径部署（base）下才会被正确重写。 */
+   背景图从 public/ 移入 src/assets/：CSS 相对 url 走打包器，子路径部署（base）下才会被正确重写。
+   物候三季底图（roadmap-assets.md #23，T78）：App 按当前物候设 data-season，未标注的 game-world（如任务堂）沿用默认底图。 */
 .game-world {
+  --world-img: url('../assets/spirit-garden-background.webp');
   background:
     linear-gradient(to bottom, color-mix(in srgb, var(--color-gray-50) 22%, transparent), color-mix(in srgb, var(--color-primary-100) 54%, transparent)),
-    url('../assets/spirit-garden-background.webp') center top / cover fixed;
+    var(--world-img) center top / cover fixed;
 }
+.game-world[data-season='sprout'] { --world-img: url('../assets/spirit-garden-spring.webp'); }
+.game-world[data-season='grow'] { --world-img: url('../assets/spirit-garden-summer.webp'); }
+.game-world[data-season='store'] { --world-img: url('../assets/spirit-garden-autumn.webp'); }
 
 .field-garden {
   background: color-mix(in srgb, var(--color-primary-50) 80%, transparent);
@@ -122,6 +127,9 @@ body {
 }
 .fx-pulse-error { animation: fx-pulse-error 0.6s ease-out 1; }
 .fx-glow-gold { box-shadow: 0 0 10px color-mix(in srgb, var(--color-gold) 35%, transparent); }
+
+/* 丹成金光（roadmap-assets.md #22，T78）：drop-shadow 沿立绘 alpha 轮廓发光，适合透明底 img（fx-glow-gold 的 box-shadow 只适合盒状元素） */
+.fx-glow-gold-img { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-gold) 45%, transparent)); }
 
 /* 按压反馈（§3.3）：用 animation 而非 transition，避免与组件级 transition-* 工具类互相覆盖 */
 @keyframes fx-press {
@@ -172,6 +180,14 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 }
 .fx-flash-gold { animation: fx-flash-gold 0.55s ease-out 1; }
 
+/* 变异光效（roadmap-assets.md #17，T65）：灵田异变保底田块的金紫柔光环，缓速呼吸；
+   keyframes 内含水平居中位移（同成熟光晕），降级时由 -translate-x-1/2 兜底居中 */
+@keyframes fx-mutation-shimmer-breath {
+  0%, 100% { opacity: 0.4; transform: translate(-50%, 0) scale(1); }
+  50% { opacity: 0.75; transform: translate(-50%, 0) scale(1.08); }
+}
+.fx-mutation-shimmer { animation: fx-mutation-shimmer-breath 4s ease-in-out infinite; }
+
 /* 突破演出（T61 P1-a，T63）：全屏金光呼吸一瞬 + 境界名浮现；2.8s 后由组件定时关闭 */
 @keyframes fx-breakthrough-back {
   0% { opacity: 0; }
@@ -188,6 +204,42 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 .fx-breakthrough-back { animation: fx-breakthrough-back 2.8s ease-out 1 forwards; }
 .fx-breakthrough-text { animation: fx-breakthrough-text 2.8s ease-out 1 forwards; }
 
+/* ---- M5 场景（scenes.md §2.1）：非灵田场景画框淡入 ---- */
+@keyframes fx-scene-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.fx-scene-fade { animation: fx-scene-fade 0.35s ease-out both; }
+
+/* ---- 筑基渡劫（DES-LINGZHIJI-TRIBULATION-001 §3.4，T83）：素材 #20/#21 已注销，
+   深紫夜空渐变 + 电光划过 + 金紫呼吸状态条均为 CSS 缺省方案 ---- */
+.fx-trib-bg {
+  background:
+    radial-gradient(ellipse at 50% -12%, color-mix(in srgb, #6E5A9E 34%, transparent) 0%, transparent 58%),
+    linear-gradient(180deg, #1B1035 0%, #241145 55%, #170B2C 100%);
+}
+/* 雷云层电光：低频划过（约 7s 一次），透明度闪烁近似远雷 */
+@keyframes fx-trib-lightning {
+  0%, 91%, 100% { opacity: 0; }
+  92% { opacity: 0.45; }
+  93.5% { opacity: 0.08; }
+  95% { opacity: 0.6; }
+  97% { opacity: 0; }
+}
+.fx-trib-lightning { animation: fx-trib-lightning 7s linear infinite; }
+/* 顶栏「雷云压顶」状态条：金紫呼吸光晕提示可渡劫 */
+@keyframes fx-trib-glow-breath {
+  0%, 100% { box-shadow: 0 0 4px color-mix(in srgb, var(--color-gold) 25%, transparent); }
+  50% { box-shadow: 0 0 14px color-mix(in srgb, var(--color-gold) 65%, transparent); }
+}
+.fx-trib-glow { animation: fx-trib-glow-breath 2.2s ease-in-out infinite; }
+/* 心灯熄灭：单灯淡出下沉（切题后由组件换灰显态） */
+@keyframes fx-trib-heart-out {
+  from { opacity: 1; transform: none; filter: none; }
+  to { opacity: 0.35; transform: translateY(2px); filter: grayscale(1); }
+}
+.fx-trib-heart-out { animation: fx-trib-heart-out 0.5s ease-out 1 forwards; }
+
 /* 减弱动效降级（§3.4）：摇摆 / 按压 / 脉冲 / 氛围层全静；飘字静态显示（fx.ts 按相同时长清理） */
 @media (prefers-reduced-motion: reduce) {
   .fx-sway,
@@ -196,10 +248,18 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
   .fx-mist-layer,
   .fx-firefly,
   .fx-mature-glow,
-  .fx-flash-gold { animation: none; }
+  .fx-flash-gold,
+  .fx-scene-fade,
+  .fx-mutation-shimmer,
+  .fx-trib-lightning,
+  .fx-trib-glow,
+  .fx-trib-heart-out { animation: none; }
+  .fx-mutation-shimmer { opacity: 0.5; }
   .fx-breakthrough-back { animation: none; opacity: 0.92; }
   .fx-breakthrough-text { animation: none; opacity: 1; }
   .fx-firefly { opacity: 0.4; }
   .fx-float-text { animation: none; transform: translate(-50%, -100%); }
   .fx-glow-gold { box-shadow: none; }
+  .fx-trib-glow { box-shadow: 0 0 8px color-mix(in srgb, var(--color-gold) 45%, transparent); }
+  .fx-trib-heart-out { opacity: 0.35; filter: grayscale(1); }
 }

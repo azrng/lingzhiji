@@ -33,11 +33,13 @@ describe('修为与突破（progression.md）', () => {
     expect(s.log[0].kind).toBe('breakthrough')
   })
 
-  it('达 520 突破筑基；修为不清零；里程碑由 UI 按 milestoneShown 派生展示', () => {
+  it('达 520 雷云压顶（v12 筑基门）：停练气九层待渡劫，不再直入筑基', () => {
     const s = createInitialState(1)
     gainCultivation(s, 520)
-    expect(s.realm).toBe(9)
+    expect(s.realm).toBe(8) // 筑基门拦截：realm=9 只能经渡劫会话结算
     expect(s.cultivation).toBe(520)
+    expect(s.tribulation.status).toBe('pending')
+    expect(s.log[0].title).toBe('雷云压顶')
     expect(s.milestoneShown).toBe(false) // 展示由 UI 派生：realm>=9 && !milestoneShown
   })
 

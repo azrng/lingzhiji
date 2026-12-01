@@ -63,8 +63,8 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     })
   }
 
-  it('SAVE_VERSION 升至 9，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
-    expect(SAVE_VERSION).toBe(9)
+  it('SAVE_VERSION 升至 11，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
+    expect(SAVE_VERSION).toBe(12)
     expect(SAVE_KEY).toBe('lingzhiji.save.v1')
   })
 
@@ -105,7 +105,7 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
 
   it('非正整数或超前版本拒绝（BAD_VERSION）', () => {
     const g = createInitialState(5)
-    expect(importCode(encode({ version: 10, savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
+    expect(importCode(encode({ version: 13, savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
     expect(importCode(encode({ version: 0, savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
     expect(importCode(encode({ version: '2', savedAt: 0, game: g })).reason).toBe('BAD_VERSION')
   })
@@ -235,7 +235,37 @@ describe('存档 v5 → v6 迁移（cultivation-commissions.md §3.3）', () => 
     expect(dirty((g) => { g.commissions.offers[0].count = 0 })).toBe('BAD_SHAPE')
     expect(dirty((g) => { (g.commissions.offers[0] as unknown as Record<string, unknown>).herb = 'moongrass' })).toBe('BAD_SHAPE')
     expect(dirty((g) => { (g.commissions.offers[0].reward as unknown as Record<string, unknown>).kind = 'fame' })).toBe('BAD_SHAPE')
-    expect(dirty((g) => { g.commissions.offers[1] = { ...g.commissions.offers[0], id: 'm2-ninglu' } })).toBe('BAD_SHAPE')
+    // 超量：夹具 1 份 offer，再塞两份到 3（>2 上限即拦）；旧写法 offers[1] 复制共 2 份合法，旧绿靠 validOffer 引用错误空转
+    expect(dirty((g) => { g.commissions.offers.push({ ...g.commissions.offers[0], id: 'm2-ninglu' }, { ...g.commissions.offers[0], id: 'm2-xuelu' }) })).toBe('BAD_SHAPE')
     expect(dirty((g) => { g.commissions.active = { id: '', herb: 'qingling', count: 1, reward: { kind: 'stones', amount: 1 } } })).toBe('BAD_SHAPE')
+  })
+})
+
+describe('存档 v11 组合委托校验（extra 字段，farming-goals.md）', () => {
+  const encode11 = (data: unknown): string => {
+    const bytes = new TextEncoder().encode(JSON.stringify(data))
+    let bin = ''
+    for (const b of bytes) bin += String.fromCharCode(b)
+    return btoa(bin)
+  }
+
+  // 合法组合委托夹具（chisui ×1 + ninglu ×2，与生成口径同构）
+  const combo = { id: 'm2-chisui-xuelu', herb: 'chisui', count: 1, extra: { herb: 'ninglu', count: 2 }, reward: { kind: 'stones' as const, amount: 104 } }
+
+  function withOffers(offers: unknown[]) {
+    const g = structuredClone(createInitialState(31))
+    g.commissions = { offers: offers as GameState['commissions']['offers'], acceptedThisMonth: false, active: null }
+    return importCode(encode11({ version: 11, savedAt: 0, game: g }))
+  }
+
+  it('组合委托 extra 异草合法；杂交草作为交付目标同样合法（排除的只是购买/赠种路径）', () => {
+    expect(withOffers([combo]).ok).toBe(true)
+    expect(withOffers([{ id: 'm2-xiaoguang', herb: 'xiaoguang', count: 2, reward: { kind: 'contribution', amount: 130 } }]).ok).toBe(true)
+  })
+
+  it('extra 与主草同草 / 数量 0 / 非法灵草均拒绝导入', () => {
+    expect(withOffers([{ ...combo, extra: { herb: 'chisui', count: 1 } }]).reason).toBe('BAD_SHAPE')
+    expect(withOffers([{ ...combo, extra: { herb: 'ninglu', count: 0 } }]).reason).toBe('BAD_SHAPE')
+    expect(withOffers([{ ...combo, extra: { herb: 'moongrass', count: 1 } }]).reason).toBe('BAD_SHAPE')
   })
 })

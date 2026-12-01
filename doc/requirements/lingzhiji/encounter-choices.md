@@ -3,7 +3,7 @@ doc_id: REQ-LINGZHIJI-ECHOICE-001
 doc_type: requirement
 module: lingzhiji
 feature: encounter-choices
-status: in-review
+status: approved
 last_updated: 2026-11-21
 relations:
   - doc/requirements/lingzhiji/encounters.md
@@ -64,7 +64,7 @@ relations:
 3. vitest：挂起/出关弹卡前置/选择结算/冷却限次置位/未选持久/月末延迟弹卡/存档 v10 迁移全绿
 4. e2e/smoke：抉择卡展示与选择流转
 
-## 7. 待确认项
+## 7. 待确认项（2026-11-21 随「炼丹坊 + 入定挂起依次开发」确认全部落定）
 
-1. 12 条选项文案与收益数值（初版见设计 §3.3，拍板可调）
-2. 挂起上限是否扩到 2（长入定 24 天可能命中 2 个特殊档——当前第二个自动结算的口径是否可接受）
+1. 12 条选项文案与收益数值：按设计 §3.3 初版落定（收益「A 资源 / B 另类资源」无标准答案；可玩后回调）
+2. 挂起上限：维持 1（已占位时第二个特殊/传说档照常自动结算——稀有档同日双至仍不漏结算，入定摘要与折叠日志保留「奇遇 ·」条目可回看）

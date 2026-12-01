@@ -15,12 +15,12 @@ function planted(seed: number): GameState {
 }
 
 describe('草药扩容（herb-codex.md §3.1）', () => {
-  it('HERBS 15 种：境界 0-8 每档可种，新草特质复用现有 5 种', () => {
-    expect(HERBS.length).toBe(15)
-    for (const realm of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+  it('HERBS 20 种：境界 0-9 每档可种，杂交草复用特质与 emoji 兜底', () => {
+    expect(HERBS.length).toBe(20)
+    for (const realm of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       expect(HERBS.some((h) => h.realm === realm)).toBe(true)
     }
-    expect(HERBS.filter((h) => h.emoji).length).toBe(9) // 新草均有 emoji 兜底
+    expect(HERBS.filter((h) => h.emoji).length).toBe(14) // T56 九草 + 杂交五草均有 emoji 兜底
     expect(HERBS.slice(0, 6).every((h) => !h.emoji)).toBe(true) // 前 6 种走素材图集
   })
 
@@ -124,7 +124,7 @@ describe('存档 v9（herb-codex.md §3.5）', () => {
     delete (v8.inventory as Record<string, number>).bisui
     v8.inventory.ninglu = 4 // 旧档已有库存 → 迁移后解锁
     const migrated = applyMigrations({ version: 8, savedAt: 1, game: v8 } as SaveData)
-    expect(migrated.version).toBe(9)
+    expect(migrated.version).toBe(12)
     expect(migrated.game.seeds.bisui).toBe(0)
     expect(migrated.game.inventory.bisui).toBe(0)
     expect(migrated.game.inventory.ninglu).toBe(4)
@@ -145,8 +145,27 @@ describe('存档 v9（herb-codex.md §3.5）', () => {
     expect(dirty((g) => { g.codex.jinling.harvested = 3 })).toBeNull()
   })
 
-  it('SAVE_VERSION 升至 9；HERB_BY_ID 白名单含 15 草', () => {
-    expect(SAVE_VERSION).toBe(9)
-    expect(Object.keys(HERB_BY_ID).length).toBe(15)
+  it('SAVE_VERSION 升至 11；HERB_BY_ID 白名单含 20 草', () => {
+    expect(SAVE_VERSION).toBe(12)
+    expect(Object.keys(HERB_BY_ID).length).toBe(20)
+  })
+})
+
+describe('存档 v11（herb-hybrid：v10 → v11 补杂交键）', () => {
+  it('v10 档迁移补 5 杂交键、旧单草委托原样保留（委托结构不变免迁移改写）', () => {
+    const v10 = createInitialState(1)
+    for (const id of ['xiaoguang', 'shuangyue', 'xuelu', 'tianxi', 'chilong']) {
+      delete (v10.seeds as Record<string, unknown>)[id]
+      delete (v10.inventory as Record<string, unknown>)[id]
+      delete (v10.codex as Record<string, unknown>)[id]
+    }
+    v10.commissions.offers = [{ id: 'm2-zhuguo', herb: 'zhuguo', count: 2, reward: { kind: 'contribution', amount: 95 } }]
+    const migrated = applyMigrations({ version: 10, savedAt: 1, game: v10 } as SaveData)
+    expect(migrated.version).toBe(12)
+    expect(migrated.game.seeds.shuangyue).toBe(0)
+    expect(migrated.game.inventory.chilong).toBe(0)
+    expect(migrated.game.codex.xiaoguang).toEqual({ unlocked: false, harvested: 0, mutants: 0 })
+    expect(migrated.game.commissions.offers).toEqual([{ id: 'm2-zhuguo', herb: 'zhuguo', count: 2, reward: { kind: 'contribution', amount: 95 } }])
+    expect(validate(migrated.game)).toBeNull()
   })
 })

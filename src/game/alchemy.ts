@@ -1,0 +1,61 @@
+// 炼丹坊（DES-LINGZHIJI-ALCHEMY-001）：引擎侧实现（存档 v10）。开炼校验序固定
+// （境界→炉位空→材料→灵石→灵气），任一失败零消耗；成丹即服不入库存，领取时比对 doneDay 生效。
+// 炉位不随日终结算推进（endDay 无炉位管线）：入定批量推进 s.day 天然使 doneDay 相对提前。
+import { ELIXIR_BY_ID, HERB_BY_ID } from './constants'
+import { addLog } from './log'
+import { gainCultivation } from './progression'
+import type { AlchemyState, ElixirId, GameState, HerbId, ReasonCode } from './types'
+
+// 空炉位状态：新档开局与 v9→v10 迁移共用
+export function defaultAlchemy(): AlchemyState {
+  return { brewing: null }
+}
+
+// 开炼条件判定（引擎校验与弹层禁用态同源）：境界→炉位→材料→灵石→灵气，返回首个不满足项
+export function canBrew(s: GameState, id: ElixirId): ReasonCode | null {
+  const def = ELIXIR_BY_ID[id]
+  if (s.realm < def.realm) return 'REALM_LOCKED'
+  if (s.alchemy.brewing) return 'ALREADY_DONE'
+  for (const [herb, need] of Object.entries(def.herbs)) {
+    if (s.inventory[herb as HerbId] < (need ?? 0)) return 'NO_HERB'
+  }
+  if (s.resources.stones < def.stones) return 'NO_STONES'
+  if (s.resources.qi < def.qi) return 'NO_QI'
+  return null
+}
+
+// 材料清单文案（开炼日志与弹层共用）：「青灵草×5、紫云芝×1」
+export function materialsText(def: { herbs: Partial<Record<HerbId, number>> }): string {
+  return Object.entries(def.herbs)
+    .map(([herb, n]) => `${HERB_BY_ID[herb as HerbId].name}×${n}`)
+    .join('、')
+}
+
+// 开炼：一次性扣除材料/灵石/灵气并占炉位（中途不可撤，炉位占用即成本）
+export function brew(s: GameState, id: ElixirId): ReasonCode | null {
+  const err = canBrew(s, id)
+  if (err) return err
+  const def = ELIXIR_BY_ID[id]
+  for (const [herb, need] of Object.entries(def.herbs)) {
+    s.inventory[herb as HerbId] -= need ?? 0
+  }
+  s.resources.stones -= def.stones
+  s.resources.qi -= def.qi
+  s.alchemy.brewing = { recipe: id, doneDay: s.day + def.days }
+  addLog(s, { kind: 'action', icon: '⚗️', title: `开炼 · ${def.name}`, text: `${materialsText(def)}，${def.stones} 灵石，${def.days} 天后丹成` })
+  return null
+}
+
+// 领取：成丹即服（修为走 gainCultivation 统一口，心得直接入账），炉位释放
+export function collect(s: GameState): ReasonCode | null {
+  const brewing = s.alchemy.brewing
+  if (!brewing) return 'INVALID_TARGET'
+  if (s.day < brewing.doneDay) return 'NOT_MATURE'
+  const def = ELIXIR_BY_ID[brewing.recipe]
+  s.alchemy.brewing = null
+  if (def.effect.kind === 'cultivation') gainCultivation(s, def.effect.amount)
+  else s.resources.insight += def.effect.amount
+  const effect = def.effect.kind === 'cultivation' ? `修为 +${def.effect.amount}` : `心得 +${def.effect.amount}`
+  addLog(s, { kind: 'settle', icon: '🔥', title: `丹成 · ${def.name}`, text: `${effect}（丹炉已空）` })
+  return null
+}

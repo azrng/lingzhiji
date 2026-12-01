@@ -27,7 +27,15 @@ last_updated: 2026-11-19
 | lingzhiji | 灵植图鉴与稀有变异（T56） | 设计 | `design/lingzhiji/herb-codex.md` | approved | DES-LINGZHIJI-CODEX-001 → REQ-LINGZHIJI-CODEX-001 |
 | lingzhiji | 市场事件与行情周期（T57） | 需求 | `requirements/lingzhiji/market-events.md` | approved | REQ-LINGZHIJI-MARKET-001 |
 | lingzhiji | 市场事件与行情周期（T57） | 设计 | `design/lingzhiji/market-events.md` | approved | DES-LINGZHIJI-MARKET-001 → REQ-LINGZHIJI-MARKET-001 |
-| lingzhiji | 入定挂起抉择（选择式奇遇二期，T64） | 需求 | `requirements/lingzhiji/encounter-choices.md` | in-review | REQ-LINGZHIJI-ECHOICE-001 |
-| lingzhiji | 入定挂起抉择（选择式奇遇二期，T64） | 设计 | `design/lingzhiji/encounter-choices.md` | in-review | DES-LINGZHIJI-ECHOICE-001 → REQ-LINGZHIJI-ECHOICE-001 |
-| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 需求 | `requirements/lingzhiji/alchemy.md` | in-review | REQ-LINGZHIJI-ALCHEMY-001 |
-| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 设计 | `design/lingzhiji/alchemy.md` | in-review | DES-LINGZHIJI-ALCHEMY-001 → REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 入定挂起抉择（选择式奇遇二期） | 需求 | `requirements/lingzhiji/encounter-choices.md` | approved | REQ-LINGZHIJI-ECHOICE-001 |
+| lingzhiji | 入定挂起抉择（选择式奇遇二期） | 设计 | `design/lingzhiji/encounter-choices.md` | approved | DES-LINGZHIJI-ECHOICE-001 → REQ-LINGZHIJI-ECHOICE-001 |
+| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 需求 | `requirements/lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 设计 | `design/lingzhiji/alchemy.md` | approved | DES-LINGZHIJI-ALCHEMY-001 → REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 需求 | `requirements/lingzhiji/herb-hybrid.md` | approved | REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 设计 | `design/lingzhiji/herb-hybrid.md` | approved | DES-LINGZHIJI-HYBRID-001 → REQ-LINGZHIJI-HYBRID-001 |
+| lingzhiji | 筑基渡劫试炼（T83 复活） | 需求 | `requirements/lingzhiji/tribulation.md` | approved | REQ-LINGZHIJI-TRIBULATION-001 |
+| lingzhiji | 筑基渡劫试炼（T83 复活） | 设计 | `design/lingzhiji/tribulation.md` | approved | DES-LINGZHIJI-TRIBULATION-001 → REQ-LINGZHIJI-TRIBULATION-001 |
+| lingzhiji | 杂交与委托种植目标（T80） | 需求 | `requirements/lingzhiji/farming-goals.md` | approved | REQ-LINGZHIJI-FARMING-GOALS-001 |
+| lingzhiji | 杂交与委托种植目标（T80） | 设计 | `design/lingzhiji/farming-goals.md` | approved | DES-LINGZHIJI-FARMING-GOALS-001 → REQ-LINGZHIJI-FARMING-GOALS-001 |
+| lingzhiji | M5 场景系统（T71–T73） | 需求 | `requirements/lingzhiji/scenes.md` | approved | REQ-LINGZHIJI-SCENES-001 |
+| lingzhiji | M5 场景系统（T71–T73） | 设计 | `design/lingzhiji/scenes.md` | approved | DES-LINGZHIJI-SCENES-001 → REQ-LINGZHIJI-SCENES-001 |

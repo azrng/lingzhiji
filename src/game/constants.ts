@@ -20,6 +20,40 @@ export const HERBS: Herb[] = [
   { id: 'youming', name: '幽冥花', price: 200, realm: 6, qi: 3, days: 17, yield: 2, sell: 180, exp: 8, seasons: ['store'], shade: true, emoji: '🥀' },
   { id: 'tianxin', name: '天心莲', price: 230, realm: 7, qi: 3, days: 18, yield: 2, sell: 210, exp: 9, seasons: ['grow'], wet: true, emoji: '🌸' },
   { id: 'zijinhu', name: '紫金葫芦', price: 300, realm: 8, qi: 3, days: 21, yield: 2, sell: 280, exp: 12, seasons: ['store'], emoji: '🍐' },
+  // 杂交种（herb-hybrid.md §3.2）：卖价按「每田每天不低于较贵父母」校准——T80 数值细评后上调宵光花 / 天息草 / 赤龙果三处，
+  // 初版只有霜月草、血露花达标；杂交筑基前不可种，上调不影响前期进程
+  { id: 'xiaoguang', name: '宵光花', price: 250, realm: 9, qi: 4, days: 18, yield: 3, sell: 160, exp: 15, seasons: ['store'], hybrid: true, emoji: '🌟' },
+  { id: 'shuangyue', name: '霜月草', price: 120, realm: 9, qi: 3, days: 12, yield: 4, sell: 60, exp: 12, seasons: ['grow'], wet: true, hybrid: true, emoji: '❄️' },
+  { id: 'xuelu', name: '血露花', price: 110, realm: 9, qi: 3, days: 10, yield: 3, sell: 55, exp: 20, seasons: ['sprout', 'grow'], hybrid: true, emoji: '🌺' },
+  { id: 'tianxi', name: '天息草', price: 90, realm: 9, qi: 2, days: 6, yield: 5, sell: 45, exp: 9, seasons: [], allSeason: true, hybrid: true, emoji: '🍃' },
+  { id: 'chilong', name: '赤龙果', price: 300, realm: 9, qi: 5, days: 24, yield: 2, sell: 330, exp: 26, seasons: ['store'], hybrid: true, emoji: '🔥' },
+]
+
+// 普通灵植的词根用于图鉴和相融提示；配方按父本无序匹配。
+export const HERB_ROOTS: Partial<Record<HerbId, { root: string; meaning: string; examples: string }>> = {
+  qingling: { root: 'spir-', meaning: '气息', examples: 'inspire 鼓舞 · respire 呼吸' },
+  ninglu: { root: 'aqu-', meaning: '水', examples: 'aquatic 水生的 · aquarium 水族馆' },
+  ziyun: { root: 'viol-', meaning: '紫', examples: 'violet 紫罗兰' },
+  chisui: { root: 'sanguin-', meaning: '血', examples: 'sanguinary 血腥的' },
+  longxue: { root: 'draco-', meaning: '龙', examples: 'dragon 龙 · draconian 严酷的' },
+  jiuye: { root: 'foli-', meaning: '叶', examples: 'foliage 叶子' },
+  yuejian: { root: 'lun-', meaning: '月', examples: 'lunar 月球的' },
+  xuexin: { root: 'cand-', meaning: '白亮', examples: 'incandescent 白炽的' },
+  jinling: { root: 'lumin-', meaning: '光', examples: 'luminous 发光的 · illuminate 照亮' },
+  xuanshen: { root: 'myst-', meaning: '玄奥', examples: 'mystery 谜' },
+  zhuguo: { root: 'rub-', meaning: '红', examples: 'ruby 红宝石' },
+  bisui: { root: 'chlor-', meaning: '绿', examples: 'chlorophyll 叶绿素' },
+  youming: { root: 'noct-', meaning: '夜', examples: 'nocturnal 夜行的' },
+  tianxin: { root: 'cel-', meaning: '天', examples: 'celestial 天上的' },
+  zijinhu: { root: 'aur-', meaning: '金', examples: 'aureate 金色的' },
+}
+
+export const HYBRIDS: { id: HerbId; parents: [HerbId, HerbId] }[] = [
+  { id: 'xiaoguang', parents: ['youming', 'jinling'] },
+  { id: 'shuangyue', parents: ['yuejian', 'xuexin'] },
+  { id: 'xuelu', parents: ['chisui', 'ninglu'] },
+  { id: 'tianxi', parents: ['tianxin', 'qingling'] },
+  { id: 'chilong', parents: ['longxue', 'zhuguo'] },
 ]
 
 // 物候三季（farming-depth.md §3.4）：6 月一循环、每季 2 月，与月度灵潮并行
@@ -43,6 +77,8 @@ export const HERB_BY_ID = Object.fromEntries(HERBS.map((h) => [h.id, h])) as Rec
 
 // 境界内最高档灵草（同境界取表中靠后者 = 更进阶）：赠种奇遇与秘境开启行情共用
 export const topRealmHerb = (realm: number): Herb => HERBS.filter((h) => h.realm <= realm).reduce((a, b) => (b.realm >= a.realm ? b : a))
+// 赠种奇遇只能赠普通种子，杂交种必须通过相融获得。
+export const topRealmSeedHerb = (realm: number): Herb => HERBS.filter((h) => !h.hybrid && h.realm <= realm).reduce((a, b) => (b.realm >= a.realm ? b : a))
 
 export const REALM_NAMES = [
   '练气一层', '练气二层', '练气三层', '练气四层', '练气五层',
@@ -177,6 +213,47 @@ export const ENCOUNTERS: EncounterDef[] = [
 
 export const ENCOUNTER_BY_ID = Object.fromEntries(ENCOUNTERS.map((e) => [e.id, e])) as Record<EncounterId, EncounterDef>
 
+// ---- 入定挂起抉择（DES-LINGZHIJI-ECHOICE-001，随存档 v10）：特殊/传说档在入定中挂起，
+// 出关后弹二选一卡。每 id 一对固定选项（A 资源 / B 另类资源，无标准答案），effect 复用
+// EventEffect 联合走共用解释器（applyEffect 零改动）；存档只存 id，选项运行时查表。
+// 挂起上限 1：已挂起时后续特殊档照常自动结算（第二个不挂，REQ §4 既定口径） ----
+export interface EncounterChoiceOption {
+  label: string // 选项标题（按钮）
+  text: string // 收益描述（正文）
+  effect: EventEffect
+}
+
+export type ChoiceEncounterId = 'hermitSeeds' | 'fieldMutation' | 'youngBeast' | 'buriedCache' | 'masterCave' | 'ancientSpring'
+
+export const ENCOUNTER_CHOICES: Record<ChoiceEncounterId, [EncounterChoiceOption, EncounterChoiceOption]> = {
+  hermitSeeds: [
+    { label: '收下赠种', text: '当前境界可种最高档种子 ×2', effect: { kind: 'seed', herb: 'topRealm', amount: 2 } },
+    { label: '改要盘缠', text: '灵石 +25', effect: { kind: 'resource', resource: 'stones', amount: 25 } },
+  ],
+  fieldMutation: [
+    { label: '引异变入田', text: '随机生长中田下茬保底变异（需有生长中田）', effect: { kind: 'mutation', randomField: true } },
+    { label: '稳住灵田', text: '随机生长中田当茬产量 +2', effect: { kind: 'yield', delta: 2, randomField: true } },
+  ],
+  youngBeast: [
+    { label: '救治幼兽', text: '修为 +5、心得 +5', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 5 }, { kind: 'resource', resource: 'insight', amount: 5 }] } },
+    { label: '索取谢礼', text: '灵石 +18', effect: { kind: 'resource', resource: 'stones', amount: 18 } },
+  ],
+  buriedCache: [
+    { label: '独占遗藏', text: '灵石 +30', effect: { kind: 'resource', resource: 'stones', amount: 30 } },
+    { label: '上缴宗门', text: '贡献 +12', effect: { kind: 'resource', resource: 'contribution', amount: 12 } },
+  ],
+  masterCave: [
+    { label: '参悟遗刻', text: '修为 +25', effect: { kind: 'cultivation', amount: 25 } },
+    { label: '搬空宝藏', text: '心得 +22、灵石 +15', effect: { kind: 'bundle', effects: [{ kind: 'resource', resource: 'insight', amount: 22 }, { kind: 'resource', resource: 'stones', amount: 15 }] } },
+  ],
+  ancientSpring: [
+    { label: '引泉入田', text: '全部生长中田生长 +3 天', effect: { kind: 'growth', delta: 3 } },
+    { label: '汲泉修炼', text: '修为 +18', effect: { kind: 'cultivation', amount: 18 } },
+  ],
+}
+
+export const CHOICE_ENCOUNTER_IDS = Object.keys(ENCOUNTER_CHOICES) as ChoiceEncounterId[]
+
 // 稀有变异（herb-codex.md §3.2，T56）：收获时逐株独立判定概率；灵田异变奇遇保底至少 1 株
 export const MUTATION_RATE = 0.03
 // 吐纳灵光一闪（T61 趣味走查 P1-c）：额外 +1 修为的概率
@@ -211,6 +288,40 @@ export const MARKET_EVENTS: MarketEventDef[] = [
 ]
 
 export const MARKET_EVENT_BY_ID = Object.fromEntries(MARKET_EVENTS.map((e) => [e.id, e])) as Record<MarketEventId, MarketEventDef>
+
+// ---- 炼丹坊（DES-LINGZHIJI-ALCHEMY-001，随存档 v10）：灵草+灵石+灵气→丹药→修为/心得的第二条转化线。
+// 5 丹方跨境界组合（材料刻意跨草接力，制造「种什么」的规划决策）；炉位全局 1 个、成丹即服不入库存。
+// 数值原则：丹药修为效率略高于「卖草买残卷」（价值倍增来源），sim 校准筑基提速 ≤10% 为硬性验收。
+// 天心丹开炼门=筑基（T67 校准 T66 走查③）：练气九层修为 410~520 浮动而筑基线 520，任何正数丹效都可能单丹跨过终局，
+// 只能以门控收正为「筑基后长线内容」；+320 待二期境界阈值出来再定档 ----
+export type ElixirId = 'juqi' | 'ningshen' | 'peiyuan' | 'longxue' | 'tianxin'
+
+export interface ElixirDef {
+  id: ElixirId
+  name: string
+  realm: number // 开炼境界下标
+  herbs: Partial<Record<HerbId, number>> // 材料灵草与株数
+  stones: number // 灵石消耗
+  qi: number // 灵气消耗
+  days: number // 炼制天数（doneDay = 开炼日 + days；入定批量推进 s.day 天然使成丹相对提前）
+  effect: { kind: 'cultivation' | 'insight'; amount: number } // 成丹即服：修为走 gainCultivation 统一口
+}
+
+export const ELIXIRS: ElixirDef[] = [
+  { id: 'juqi', name: '聚气丹', realm: 0, herbs: { qingling: 5 }, stones: 10, qi: 1, days: 3, effect: { kind: 'cultivation', amount: 10 } },
+  { id: 'ningshen', name: '凝神丹', realm: 2, herbs: { ninglu: 3, ziyun: 1 }, stones: 30, qi: 1, days: 4, effect: { kind: 'insight', amount: 25 } },
+  { id: 'peiyuan', name: '培元丹', realm: 4, herbs: { jinling: 2, xuanshen: 2 }, stones: 60, qi: 2, days: 5, effect: { kind: 'cultivation', amount: 60 } },
+  { id: 'longxue', name: '龙血丹', realm: 6, herbs: { bisui: 2, youming: 2, longxue: 1 }, stones: 120, qi: 2, days: 6, effect: { kind: 'cultivation', amount: 150 } },
+  { id: 'tianxin', name: '天心丹', realm: 9, herbs: { tianxin: 2, zijinhu: 1 }, stones: 200, qi: 3, days: 7, effect: { kind: 'cultivation', amount: 320 } },
+]
+
+export const ELIXIR_BY_ID = Object.fromEntries(ELIXIRS.map((e) => [e.id, e])) as Record<ElixirId, ElixirDef>
+
+// ---- 筑基渡劫（DES-LINGZHIJI-TRIBULATION-001，随存档 v12）：修为 520 后天劫拦截。
+// 9 道拼写题限时作答，错/超时熄 1 盏心灯，3 盏全灭失败；全对 = 金身加发随机杂交种子 ×1 ----
+export const TRIB_QUESTIONS = 9 // 劫雷数（题数）
+export const TRIB_HEARTS = 3 // 心灯数（容错上限）
+export const TRIB_SECONDS = 20 // 每题限时（秒；UI 倒计时用，不入档）
 
 // 明日预告池（time-decouple.md §3.6）：行情 / 灵潮 / 天象 / 后山四类氛围钩子；
 // 首版纯文案不绑定真实事件触发（预告 ≠ 必然发生），由 drawTomorrowHint 按 rngState 确定性抽取
@@ -261,5 +372,6 @@ export const INITIAL = {
   seeds: {
     qingling: 3, ninglu: 0, ziyun: 0, chisui: 0, longxue: 0, jiuye: 0,
     yuejian: 0, xuexin: 0, jinling: 0, xuanshen: 0, zhuguo: 0, bisui: 0, youming: 0, tianxin: 0, zijinhu: 0,
+    xiaoguang: 0, shuangyue: 0, xuelu: 0, tianxi: 0, chilong: 0,
   } as Record<HerbId, number>,
 }

@@ -3,7 +3,7 @@ doc_id: REQ-LINGZHIJI-HYBRID-001
 doc_type: requirement
 module: lingzhiji
 feature: herb-hybrid
-status: in-review
+status: approved
 last_updated: 2026-11-29
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md

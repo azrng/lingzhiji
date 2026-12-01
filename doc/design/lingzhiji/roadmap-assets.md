@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-ROADMAP
 doc_type: design
 module: lingzhiji
 status: approved
-last_updated: 2026-11-28
+last_updated: 2026-12-01
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/index.md
@@ -14,7 +14,7 @@ relations:
 > 本文档自 tasks/T25.md 吸收（T25 现实日锚 M1 交付后按任务滚动规则淘汰，独有内容落此处防丢失）。
 > M1 现实日锚机制细节见 `real-day.md`；本文只保留未交付方向的路线、拍板与素材规格。
 
-## 路线状态（2026-11-17）
+## 路线状态（2026-11-17 制定，2026-12-01 回写）
 
 | 方向 | 内容 | 状态 |
 |---|---|---|
@@ -24,15 +24,15 @@ relations:
 | M3 氛围·生长动画 | 灵草 4 阶段生长帧 + pop + 光晕 | ✅ 已交付（f606b32，T40；#2–#4 氛围件 T42 已接线；**遗留：发芽列植株占格仅 1.2–3.6% 刚播种近乎不可见需重绘放大、植株周围半透明彩噪点，覆盖同名 spirit-herbs-growth-sheet.png 即生效零代码改动**，自 T40.md 滚动吸收） |
 | M2 学习强化 | ts-fsrs 错词调度 + 发音 + 音标 + 题型注册表 | ✅ 已交付（71966ac，T33；题卡纸纹 #10 T42 已接线） |
 | 素材接线收尾 | M1 徽标 #11–#13 + 雾/萤火/光晕 #2–#4 + 纸纹 #10 | ✅ 已接线（T42） |
-| M4 融合试点 | 灵雨浇灌拼写挑战 + 词灵图鉴雏形 | ⬜ 未立项（待真实试玩结论再拍板） |
-| M5 场景扩展 | 藏经阁/坊市/大殿/洞府四场景 + 导航 | ✅ 已立项（REQ/DES-LINGZHIJI-SCENES-001，2026-11-29 补齐阶段 0 待用户确认；#5–#9 素材已交付） |
+| M4 融合试点 | 灵雨浇灌拼写挑战 + 词灵图鉴雏形 | ⬜ 未立项（原条目待拍板）；同为融合玩法的灵植词根杂交（T80）与筑基渡劫试炼（T83）已先行落地 |
+| M5 场景扩展 | 藏经阁/坊市/大殿/洞府四场景 + 导航 | ✅ 已交付（T71–T73，2026-11-30；REQ/DES-LINGZHIJI-SCENES-001；#5–#9 素材已接线） |
 | 种田玩法深化 | 轮作 / 搭配增益 / 种植专精 / 更多灵植 | ✅ 首批落地（T56 草药 6→15 + 图鉴 + 变异，8add1c2 后续提交；#14/#15/#16/#17 素材**已全量点亮（T68 复核通过）**） |
 | T56 新草素材 | 9 新草立绘 + 生长行扩展 + 变异视觉 + 坊市商品格 | ✅ 已点亮（T68 重绘复核通过置 `EXTRA_HERB_ASSETS_READY=true`；遗留优化项见下方「T68 素材遗留清单」） |
 
 ## 调试备注（自 T27 吸收）
 
 - DebugPanel（`?debug=1`）催熟用「1 号田立即成熟」；「跳到本月第 30 天」只改日期不推生长
-- 地力透支期（同现实日第 2+ 游戏日）会锁灌注，调试路径别依赖灌注
+- 地力透支机制已随 T49 时间解耦删除（2026-11-18），灌注不再因同现实日多推而锁定
 
 ## 拍板记录（沿用 T25，2026-11-15/16）
 
@@ -99,7 +99,7 @@ relations:
 | #16，3×3 | `market-goods-extra-sheet.png` | 1246×1262 | 9 种新草坊市袋装图标，按 HERBS 第 7–15 项顺序 |
 | #17，单张 | `fx-mutation-shimmer.png` | 1254×1254 | 金紫柔光变异叠加效果 |
 
-**T65 接线状态（2026-11-21）**：接线代码全部就位，保留现有前六种素材位置不变——#16 商品袋（网格均匀、内容干净）已直接点亮（`MarketPanel` `EXTRA_GOODS_POS`）；#14 立绘（`HerbSprite` idx≥6）、#15 生长图（`FieldGrid` 4 列×9 行）、#17 变异光效（`FieldGrid` 田格 `mutationGuaranteed` 叠加，图鉴行 34px 过小不叠、保留 ✨ 徽记）由 `src/components/ui.tsx` 的 `EXTRA_HERB_ASSETS_READY` 一键门控（当前 `false`，emoji 兜底运行）。重绘素材覆盖 `public/assets/` 同名文件后置 `true` 即全量点亮（点亮时需浏览器过一遍立绘/生长/光效裁切）。顺带修复 T56 遗留越界：委托/定额弹层原按 3×2 旧图集裁切，新草 idx≥6 行号越界被 CSS 钳到底行错显九叶莲，已统一改走 `HerbSprite`。
+**T65 接线状态（2026-11-21；指当时的「新草素材 UI 接线」，该任务号 2026-12-01 起由「全应用 UI/UX 审查」复用）**：接线代码全部就位，保留现有前六种素材位置不变——#16 商品袋（网格均匀、内容干净）已直接点亮（`MarketPanel` `EXTRA_GOODS_POS`）；#14 立绘（`HerbSprite` idx≥6）、#15 生长图（`FieldGrid` 4 列×9 行）、#17 变异光效（`FieldGrid` 田格 `mutationGuaranteed` 叠加，图鉴行 34px 过小不叠、保留 ✨ 徽记）由 `src/components/ui.tsx` 的 `EXTRA_HERB_ASSETS_READY` 一键门控（当前 `false`，emoji 兜底运行）。重绘素材覆盖 `public/assets/` 同名文件后置 `true` 即全量点亮（点亮时需浏览器过一遍立绘/生长/光效裁切）。顺带修复 T56 遗留越界：委托/定额弹层原按 3×2 旧图集裁切，新草 idx≥6 行号越界被 CSS 钳到底行错显九叶莲，已统一改走 `HerbSprite`。
 
 **T64 素材重绘缺陷清单（T65 实检，重绘时逐项规避）**：
 
@@ -139,7 +139,7 @@ relations:
 | 20 | 渡劫天幕背景 `scene-tribulation.jpg`（可选增强，不阻塞） | 16:9 约 2048×1152 JPG | 1 张 | 压顶雷云翻涌+紫电隐现+远山山门剪影+地面微光法阵；上 2/3 雷云天空、下 1/3 留空供题卡 UI；对齐 scene-* 内景观感（非室内但同色系） | 渡劫全屏层底图（缺省 CSS 渐变兜底） |
 | 21 | 心灯图标 `icon-heart-lamp.png` + `icon-heart-lamp-off.png`（可选，emoji 🕯 兜底） | 128×128 透明 PNG | 2 枚 | 莲花灯/烛灯意象：亮态暖金光焰、熄态同形灰暗无焰 | 渡劫 UI 心灯 3 盏（答错熄灯） |
 
-> **2026-11-29 注销 #20 / #21**：渡劫素材随 farming-goals 方向（筑基自动突破，不走渡劫门槛）失去消费方，经用户确认删除——转换件（`public/assets/scene-tribulation.webp`、`icon-heart-lamp*.webp`）与原稿（`design/original-assets/`）同批出库，`scripts/optimize-assets.mjs` SPEC 同步移除。上行保留规格原文作历史记录；渡劫需求 / 设计文档（`tribulation.md` ×2）仍留作方向备选。
+> **2026-11-29 注销 #20 / #21**：渡劫素材随 farming-goals 方向（筑基自动突破，不走渡劫门槛）失去消费方，经用户确认删除——转换件（`public/assets/scene-tribulation.webp`、`icon-heart-lamp*.webp`）与原稿（`design/original-assets/`）同批出库，`scripts/optimize-assets.mjs` SPEC 同步移除。上行保留规格原文作历史记录。**2026-11-30 更新**：渡劫经用户拍板复活并随 T83 落地（修为 520 拦截 + 9 题限时拼写），当前以 CSS 深紫渐变 + emoji 心灯缺省呈现；专用天幕 / 心灯素材未补，是否重画待拍板。
 
 ### #18/#19 逐株绘制要点（父母基因「形取一方、色取另一方」）
 

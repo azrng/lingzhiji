@@ -3,7 +3,7 @@ doc_id: DES-INDEX
 doc_type: design-index
 module: root
 status: approved
-last_updated: 2026-11-19
+last_updated: 2026-12-01
 relations:
   - doc/index.md
   - doc/requirements/lingzhiji/v0.1-prd.md
@@ -26,7 +26,7 @@ relations:
 | lingzhiji | 氛围音频（BGM 场景切换 / 音效映射 / 声音开关） | `lingzhiji/audio-impl.md` | approved | REQ §20 |
 | lingzhiji | 界面动效包（收获飘字 / 摇摆 / toast / 粒子 / 降级） | `lingzhiji/motion-pack.md` | approved | REQ §21 |
 | lingzhiji | 种田深化第一批（特质 / 地力轮作 / 邻作 / 物候 / 存档 v3） | `lingzhiji/farming-depth.md` | approved | REQ §22 |
-| lingzhiji | 灵植堂委托（M6b） | `lingzhiji/cultivation-commissions.md` | in-review | REQ-LINGZHIJI-COMMISSION-001 |
+| lingzhiji | 灵植堂委托（M6b） | `lingzhiji/cultivation-commissions.md` | approved | REQ-LINGZHIJI-COMMISSION-001 |
 | lingzhiji | M2 学习强化（FSRS 调度 / 发音 / ECDICT 音标 / 题型注册表 / 存档 v4） | `lingzhiji/srs-audio.md` | approved | REQ §8.1 §8.5 §8.6 |
 | lingzhiji | 扩展路线与素材清单（M2–M5 方向 / 13 项素材规格 / 调研事实，自 T25 吸收） | `lingzhiji/roadmap-assets.md` | approved | REQ §19 §20 §21 |
 | lingzhiji | 时间解耦与节奏压缩（入定 / 生长期÷3 / 删地力透支 / 测验锚现实日 / 存档 v5） | `lingzhiji/time-decouple.md` | approved | REQ-LINGZHIJI-TIME-001 |
@@ -36,7 +36,7 @@ relations:
 | lingzhiji | 入定挂起抉择（特殊奇遇挂起 / 出关二选一 / 存档 v10 共享窗口） | `lingzhiji/encounter-choices.md` | approved | REQ-LINGZHIJI-ECHOICE-001 |
 | lingzhiji | 炼丹坊（5 丹方 / 炉位 / 成丹即服 / 存档 v10 共享窗口） | `lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
 | lingzhiji | 灵植词根杂交（词根表 15 / 配方 5 组 / 相融收获结算 / 存档 v11 共享窗口） | `lingzhiji/herb-hybrid.md` | approved | REQ-LINGZHIJI-HYBRID-001 |
-| lingzhiji | 筑基渡劫试炼（历史备选） | `lingzhiji/tribulation.md` | 暂停 | REQ-LINGZHIJI-TRIBULATION-001 |
+| lingzhiji | 筑基渡劫试炼（T83） | `lingzhiji/tribulation.md` | approved | REQ-LINGZHIJI-TRIBULATION-001 |
 | lingzhiji | 杂交与委托种植目标（T80） | `lingzhiji/farming-goals.md` | approved | REQ-LINGZHIJI-FARMING-GOALS-001 |
 | lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | REQ-LINGZHIJI-SCENES-001 |
 

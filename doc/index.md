@@ -3,7 +3,7 @@ doc_id: DOC-INDEX
 doc_type: index
 module: root
 status: approved
-last_updated: 2026-11-19
+last_updated: 2026-12-01
 ---
 
 # 文档总索引
@@ -13,8 +13,8 @@ last_updated: 2026-11-19
 | 模块 | 功能 | 类型 | 文档 | 状态 | 关联 |
 |---|---|---|---|---|---|
 | lingzhiji | 灵植记（修仙种田 × 背单词） | 需求 | `requirements/lingzhiji/v0.1-prd.md` | approved | REQ-LINGZHIJI-001 |
-| lingzhiji | 灵植堂委托（M6b） | 需求 | `requirements/lingzhiji/cultivation-commissions.md` | in-review | REQ-LINGZHIJI-COMMISSION-001 |
-| lingzhiji | 灵植堂委托（M6b） | 设计 | `design/lingzhiji/cultivation-commissions.md` | in-review | DES-LINGZHIJI-COMMISSION-001 → REQ-LINGZHIJI-COMMISSION-001 |
+| lingzhiji | 灵植堂委托（M6b） | 需求 | `requirements/lingzhiji/cultivation-commissions.md` | approved | REQ-LINGZHIJI-COMMISSION-001 |
+| lingzhiji | 灵植堂委托（M6b） | 设计 | `design/lingzhiji/cultivation-commissions.md` | approved | DES-LINGZHIJI-COMMISSION-001 → REQ-LINGZHIJI-COMMISSION-001 |
 | lingzhiji | 阶段 0 设计文档索引（架构 / 核心循环 / 种植 / 任务堂 / 经济 / 境界 / 存档 / 界面） | 设计 | `design/index.md` | approved | DES-INDEX → 各功能设计 |
 | lingzhiji | 氛围包音频候选（M3 前置素材选定） | 设计 | `design/lingzhiji/mood-pack-audio.md` | approved | DES-LINGZHIJI-AUDIO → PRD §19 / T25 M3 |
 | lingzhiji | 氛围音频（BGM / 音效 / 声音开关） | 设计 | `design/lingzhiji/audio-impl.md` | approved | DES-LINGZHIJI-AUDIO-IMPL → PRD §20 |
@@ -29,8 +29,8 @@ last_updated: 2026-11-19
 | lingzhiji | 市场事件与行情周期（T57） | 设计 | `design/lingzhiji/market-events.md` | approved | DES-LINGZHIJI-MARKET-001 → REQ-LINGZHIJI-MARKET-001 |
 | lingzhiji | 入定挂起抉择（选择式奇遇二期） | 需求 | `requirements/lingzhiji/encounter-choices.md` | approved | REQ-LINGZHIJI-ECHOICE-001 |
 | lingzhiji | 入定挂起抉择（选择式奇遇二期） | 设计 | `design/lingzhiji/encounter-choices.md` | approved | DES-LINGZHIJI-ECHOICE-001 → REQ-LINGZHIJI-ECHOICE-001 |
-| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 需求 | `requirements/lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
-| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T65） | 设计 | `design/lingzhiji/alchemy.md` | approved | DES-LINGZHIJI-ALCHEMY-001 → REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T63） | 需求 | `requirements/lingzhiji/alchemy.md` | approved | REQ-LINGZHIJI-ALCHEMY-001 |
+| lingzhiji | 炼丹坊（灵草消耗端与修为倍增线，T63） | 设计 | `design/lingzhiji/alchemy.md` | approved | DES-LINGZHIJI-ALCHEMY-001 → REQ-LINGZHIJI-ALCHEMY-001 |
 | lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 需求 | `requirements/lingzhiji/herb-hybrid.md` | approved | REQ-LINGZHIJI-HYBRID-001 |
 | lingzhiji | 灵植词根杂交（词根遗传因子，T80 落地） | 设计 | `design/lingzhiji/herb-hybrid.md` | approved | DES-LINGZHIJI-HYBRID-001 → REQ-LINGZHIJI-HYBRID-001 |
 | lingzhiji | 筑基渡劫试炼（T83 复活） | 需求 | `requirements/lingzhiji/tribulation.md` | approved | REQ-LINGZHIJI-TRIBULATION-001 |

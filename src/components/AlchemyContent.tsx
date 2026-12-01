@@ -85,7 +85,7 @@ export default function AlchemyContent() {
                     <span key={herb} className="inline-flex items-center gap-1">
                       <HerbSprite herb={h} size={18} />
                       {h.name}×{n}
-                      <span className={have >= (n ?? 0) ? 'text-success-500' : 'text-error-400'}>（有 {have}）</span>
+                      <span className={have >= (n ?? 0) ? 'text-success-500' : 'text-error-500'}>（有 {have}）</span>
                     </span>
                   )
                 })}
@@ -111,7 +111,7 @@ export default function AlchemyContent() {
         })}
       </div>
 
-      <p className="text-xs text-gray-400 leading-relaxed">
+      <p className="text-xs text-gray-500 leading-relaxed">
         游戏日自动推进炼制；加速时光会在丹成时停下。炉位是弟子私产，不受月末定额与收田影响。
       </p>
     </div>

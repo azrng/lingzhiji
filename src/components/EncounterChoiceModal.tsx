@@ -1,9 +1,8 @@
+import { useRef } from 'react'
 import { ENCOUNTER_BY_ID, ENCOUNTER_CHOICES } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { Btn } from './ui'
-import { useModalFocus } from './ui'
-import { useRef } from 'react'
+import { Btn, useModalFocus } from './ui'
 
 // 入定挂起抉择卡（DES-LINGZHIJI-ECHOICE-001 §3.4，唯一新 UI，z-60 模态）：
 // 出关回灵田（day 相）后自动弹出；两选项收益无标准答案，选择即结算入账；

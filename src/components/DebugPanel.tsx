@@ -19,8 +19,9 @@ export default function DebugPanel() {
   const patch = (mutate: (g: ReturnType<typeof useGameStore.getState>['game']) => void) => {
     const g = structuredClone(useGameStore.getState().game)
     mutate(g)
-    useGameStore.setState({ game: g })
-    persist(g)
+    // 存档后同步回写 lastSavedAt：否则多标签轮询会把这次直写判成「他页覆盖」，单标签也弹横幅
+    const savedAt = persist(g)
+    useGameStore.setState({ game: g, lastSavedAt: savedAt || useGameStore.getState().lastSavedAt })
   }
 
   // 跳到本月第 30 天：等效推进若干游戏日（T49 后无地力透支计数，直接改日即可）

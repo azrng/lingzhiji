@@ -169,13 +169,15 @@ export default function TribulationScreen() {
             <div className="text-sm text-gold-pale tabular-nums">第 {idx + 1}/{TRIB_QUESTIONS} 道</div>
           </div>
 
-          {/* 心灯（素材 #21 已注销，emoji 缺省）：熄灭盏灰显；判定瞬间刚灭的一盏播淡出动画 */}
-          <div className="mt-5 flex items-center justify-center gap-3" aria-label={`心灯余 ${hearts}/${TRIB_HEARTS}`}>
+          {/* 心灯（素材 #21 已注销，emoji 缺省）：熄灭盏灰显；判定瞬间刚灭的一盏播淡出动画。
+              role=img 让「心灯余 N/3」可被读屏读出（无 role 的 div 会忽略 aria-label）。
+              点燃盏显式给浅色：蜡烛 emoji 默认按文本样式呈现，会继承正文深色而在深紫底上几乎不可见 */}
+          <div role="img" className="mt-5 flex items-center justify-center gap-3" aria-label={`心灯余 ${hearts}/${TRIB_HEARTS}`}>
             {Array.from({ length: TRIB_HEARTS }, (_, i) => (
               <span
                 key={i}
                 aria-hidden
-                className={`text-3xl select-none ${i < hearts ? '' : 'opacity-40 grayscale'} ${fb && !fb.correct && i === fb.hearts ? 'fx-trib-heart-out' : ''}`}
+                className={`text-3xl select-none text-gold-pale ${i < hearts ? '' : 'opacity-40 grayscale'} ${fb && !fb.correct && i === fb.hearts ? 'fx-trib-heart-out' : ''}`}
               >
                 🕯
               </span>
@@ -211,12 +213,13 @@ export default function TribulationScreen() {
 
           {/* 作答行：作答中是输入框；反馈期间展示正确拼写与判定 */}
           <div className="mt-5">
+            {/* 反馈区直接落在深紫底上，文字一律用浅色：gray-700 / success-500 在此底色上对比度仅约 2.1:1 / 2.7:1 */}
             {fb ? (
               <div className="text-center">
-                <div className="font-serif text-2xl tracking-widest text-gray-700 select-none">{q.word}</div>
+                <div className="font-serif text-2xl tracking-widest text-gray-50 select-none">{q.word}</div>
                 <div role="status" className="mt-3 text-sm">
                   {fb.correct ? (
-                    <span className="text-success-500">✓ 劫雷击散</span>
+                    <span className="text-success-200">✓ 劫雷击散</span>
                   ) : fb.timeout ? (
                     <span className="text-error-400">⏳ 限时已过，心灯熄灭 · 正确拼写见上</span>
                   ) : (
@@ -251,13 +254,7 @@ export default function TribulationScreen() {
   )
 }
 
-// 雷云电光层（装饰，不拦截交互）：低频白光划过，reduced-motion 降级为静态
+// 雷云电光层（装饰，不拦截交互）：低频白光划过，reduced-motion 降级为静态；光斑渐变写在 theme.css 的 .fx-trib-lightning
 function Lightning() {
-  return (
-    <div
-      aria-hidden
-      className="fx-trib-lightning pointer-events-none fixed inset-0"
-      style={{ background: 'radial-gradient(ellipse at 62% 16%, rgba(255, 255, 255, 0.45) 0%, transparent 44%)' }}
-    />
-  )
+  return <div aria-hidden className="fx-trib-lightning pointer-events-none fixed inset-0" />
 }

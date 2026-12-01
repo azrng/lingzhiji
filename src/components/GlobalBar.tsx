@@ -76,7 +76,7 @@ export default function GlobalBar() {
         <Btn className="!min-h-11" variant="gold" onClick={() => tryAct(() => act({ type: 'EMERGENCY_SEED' }))}
           title="山穷水尽的救助：库存清空且无种可播时，领 1 枚青灵草种子">应急领种</Btn>
       )}
-      {failHint && <span className="text-xs text-warning-500">{failHint}</span>}
+      {failHint && <span aria-live="polite" className="text-xs text-warning-500">{failHint}</span>}
     </section>
   )
 }

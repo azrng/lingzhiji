@@ -226,7 +226,10 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
   95% { opacity: 0.6; }
   97% { opacity: 0; }
 }
-.fx-trib-lightning { animation: fx-trib-lightning 7s linear infinite; }
+.fx-trib-lightning {
+  background: radial-gradient(ellipse at 62% 16%, rgba(255, 255, 255, 0.45) 0%, transparent 44%);
+  animation: fx-trib-lightning 7s linear infinite;
+}
 /* 顶栏「雷云压顶」状态条：金紫呼吸光晕提示可渡劫 */
 @keyframes fx-trib-glow-breath {
   0%, 100% { box-shadow: 0 0 4px color-mix(in srgb, var(--color-gold) 25%, transparent); }

@@ -96,14 +96,15 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         <img src={assetUrl('fx-mature-glow.webp')} alt="" aria-hidden className="fx-mature-glow absolute bottom-0 left-1/2 -translate-x-1/2 w-40 max-w-none" />
       )}
       <Sprite sheet="plot-states-sheet.webp" cols={2} rows={2} col={0} row={0} size={140} />
+      {/* 新图集以植株根部对齐，需上移到田土中心；其他图集保留各自现有落点。 */}
       <span
-        className={`absolute bottom-2 left-1/2 -translate-x-1/2${swayDelay === undefined ? '' : ' fx-sway'}`}
+        className={`absolute ${f.herb && herbIdx < 6 ? 'bottom-12' : 'bottom-2'} left-1/2 -translate-x-1/2${swayDelay === undefined ? '' : ' fx-sway'}`}
         style={swayDelay === undefined ? undefined : { animationDelay: `${swayDelay}s` }}
       >
-        {/* 生长图集：前 6 草走 4×6 旧图（T40）；第 7–15 草走 4×9 补充图（T65，EXTRA_HERB_ASSETS_READY 点亮）；
+        {/* 生长图集：前 6 草走 4×6 图集；第 7–15 草走 4×9 补充图（T65，EXTRA_HERB_ASSETS_READY 点亮）；
             未点亮时按阶段放大的 emoji 兜底（T56 扩容先例，素材登记 roadmap-assets.md） */}
         {f.herb && herbIdx < 6 ? (
-          <Sprite sheet="spirit-herbs-growth-sheet.webp" cols={4} rows={6} col={stage} row={herbIdx} size={104} />
+          <Sprite sheet="spirit-herbs-growth-v2.webp" cols={4} rows={6} col={stage} row={herbIdx} size={104} />
         ) : f.herb && herbIdx >= 6 && herbIdx < 15 && EXTRA_HERB_ASSETS_READY ? (
           <Sprite sheet="spirit-herbs-growth-extra-sheet.webp" cols={4} rows={9} col={stage} row={herbIdx - 6} size={104} />
         ) : f.herb && herbIdx >= 15 && HYBRID_ASSETS_READY ? (

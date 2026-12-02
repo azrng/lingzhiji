@@ -19,6 +19,7 @@ const SPEC = [
   // 雪碧图：Sprite 百分比定位，减半仅当网格整除保持（1536x1024/3x2、1024x1536/4x6、1280x256/5x1）
   { file: 'spirit-herbs-sheet.png', half: [768, 512], q: 85 },
   { file: 'spirit-herbs-growth-sheet.png', half: [512, 768], q: 85 },
+  { file: 'spirit-herbs-growth-v2.png', half: [512, 768], q: 85, in: join(backup, 'spirit-herbs-growth-v2.png'), out: join(pub, 'spirit-herbs-growth-v2.webp') },
   { file: 'event-icons-sheet-extra.png', half: [640, 128], q: 85 },
   // 奇数尺寸 sheet（1774x887/1983x793/1261x1247）减半破坏网格对齐：保持原尺寸只转格式
   { file: 'market-goods-sheet.png', q: 85 },

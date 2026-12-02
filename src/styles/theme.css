@@ -166,10 +166,10 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 }
 .fx-firefly { animation: fx-firefly-float 7s ease-in-out infinite; }
 
-/* 成熟光晕：垫在成熟植株下方的金色呼吸（keyframes 内含水平居中位移，降级时由 -translate-x-1/2 兜底） */
+/* 成熟光晕：水平居中由组件控制，动画只负责缩放，避免重复位移。 */
 @keyframes fx-mature-glow-breath {
-  0%, 100% { opacity: 0.35; transform: translate(-50%, 0) scale(1); }
-  50% { opacity: 0.7; transform: translate(-50%, 0) scale(1.12); }
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.12); }
 }
 .fx-mature-glow { animation: fx-mature-glow-breath 3s ease-in-out infinite; }
 
@@ -180,11 +180,10 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 }
 .fx-flash-gold { animation: fx-flash-gold 0.55s ease-out 1; }
 
-/* 变异光效（roadmap-assets.md #17，T65）：灵田异变保底田块的金紫柔光环，缓速呼吸；
-   keyframes 内含水平居中位移（同成熟光晕），降级时由 -translate-x-1/2 兜底居中 */
+/* 变异光效（roadmap-assets.md #17，T65）：居中由组件控制，动画只缩放。 */
 @keyframes fx-mutation-shimmer-breath {
-  0%, 100% { opacity: 0.4; transform: translate(-50%, 0) scale(1); }
-  50% { opacity: 0.75; transform: translate(-50%, 0) scale(1.08); }
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.75; transform: scale(1.08); }
 }
 .fx-mutation-shimmer { animation: fx-mutation-shimmer-breath 4s ease-in-out infinite; }
 

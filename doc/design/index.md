@@ -13,6 +13,7 @@ relations:
 
 | 模块 | 功能 | 文档 | 状态 | 关联需求 |
 |---|---|---|---|---|
+| lingzhiji | 玩家流程衔接 | `lingzhiji/player-journey.md` | approved | REQ-LINGZHIJI-JOURNEY-001 |
 | lingzhiji | 总体技术设计（分层 / 技术栈 / 随机数 / 测试策略） | `architecture.md` | approved | REQ-LINGZHIJI-001 |
 | lingzhiji | 核心循环（时间 / AP / 日结算 / 随机事件） | `lingzhiji/core-loop.md` | approved | REQ §2 §4 §7 §11 |
 | lingzhiji | 灵田种植（播种 / 浇灌 / 收获 / 开荒 / 灌注） | `lingzhiji/farming.md` | approved | REQ §3 §5.2 §6 |

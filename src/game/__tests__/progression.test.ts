@@ -119,10 +119,14 @@ describe('存档（save.md）', () => {
     expect(load(memoryStorage()).reason).toBe('NO_SAVE')
   })
 
-  it('迁移链当前为空（v1）', () => {
+  it('旧档迁移保留游戏进度并关闭首轮引导', () => {
     const s = createInitialState(1)
     const data = { version: 1, savedAt: 0, game: s }
-    expect(applyMigrations(data).game).toEqual(s)
+    const migrated = applyMigrations(data).game
+    expect(migrated.firstJourney).toEqual({ dismissed: true, harvested: false })
+    expect(migrated.resources).toEqual(s.resources)
+    expect(migrated.fields).toEqual(s.fields)
+    expect(migrated.learning).toEqual(s.learning)
   })
 
   it('测验会话中间态完整入档（进度与已答记录）', () => {

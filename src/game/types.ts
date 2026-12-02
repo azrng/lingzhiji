@@ -250,6 +250,7 @@ export interface GameState {
   month: { unpaidStreak: number; ledger: MonthRecord[] }
   milestoneShown: boolean
   tutorialDone: boolean
+  firstJourney: { dismissed: boolean; harvested: boolean } // 首轮引导（v13）
   log: LogEntry[] // 新条目在前，环形保留 50 条
   rngState: number // mulberry32 内部状态，随档保存保证可复现
 }
@@ -314,7 +315,8 @@ export type GameAction =
   | { type: 'END_DAY' }
   | { type: 'MEDITATE'; days: number } // 入定：逐日批量跑 endDay 管线，月末自动出关（time-decouple.md §3.1）
   | { type: 'MILESTONE_SHOWN' } // 筑基结算成绩单已展示（一次性标记）
-  | { type: 'TUTORIAL_DONE' } // 新手引导完成/跳过
+  | { type: 'TUTORIAL_DONE'; skipJourney?: boolean } // 新手说明完成；跳过时一并关闭首轮引导
+  | { type: 'JOURNEY_DISMISS' } // 关闭首轮引导
   | { type: 'DEBUG_CULTIVATE'; amount: number } // 调试：修为入账（走突破检查，仅 ?debug=1 使用）
   | { type: 'QUOTA_RESOLVE'; pay: boolean; plan: Partial<Record<HerbId, number>> }
   | { type: 'COMMISSION_ACCEPT'; offerId: string } // 灵植堂委托：接取（0 AP，每月最多 1 份）

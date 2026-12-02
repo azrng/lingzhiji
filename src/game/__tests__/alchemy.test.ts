@@ -133,7 +133,7 @@ describe('炼丹坊：存档 v10（DES-LINGZHIJI-ALCHEMY-001 §3.4）', () => {
   it('v9 档迁移补空炉位且校验通过；doneDay 白名单与正整数校验', () => {
     const v9 = { version: 9, savedAt: 1, game: createInitialState(1) } as SaveData
     const migrated = applyMigrations(v9)
-    expect(migrated.version).toBe(12)
+    expect(migrated.version).toBe(13)
     expect(migrated.game.alchemy).toEqual({ brewing: null })
     expect(validate(migrated.game)).toBeNull()
 
@@ -147,8 +147,8 @@ describe('炼丹坊：存档 v10（DES-LINGZHIJI-ALCHEMY-001 §3.4）', () => {
     expect(dirty((g) => { g.alchemy.brewing = { recipe: 'juqi', doneDay: 4 } })).toBeNull()
   })
 
-  it('SAVE_VERSION 升至 11；丹方表 5 张且材料/天数/效果齐备', () => {
-    expect(SAVE_VERSION).toBe(12)
+  it('SAVE_VERSION 升至 13；丹方表 5 张且材料/天数/效果齐备', () => {
+    expect(SAVE_VERSION).toBe(13)
     expect(ELIXIRS).toHaveLength(5)
     for (const def of ELIXIRS) {
       expect(Object.keys(def.herbs).length).toBeGreaterThanOrEqual(1)

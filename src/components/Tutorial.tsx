@@ -27,8 +27,8 @@ export default function Tutorial() {
   const act = useGameStore((s) => s.act)
   if (step <= 0) return null
   const cur = STEPS[step - 1]
-  const finish = () => {
-    act({ type: 'TUTORIAL_DONE' })
+  const finish = (skipJourney = false) => {
+    act({ type: 'TUTORIAL_DONE', skipJourney })
     setStep(0)
   }
   return (
@@ -38,7 +38,7 @@ export default function Tutorial() {
         <h3 className="font-serif text-xl text-info-600 tracking-wider mb-3">{cur.title}</h3>
         <p className="text-sm text-gray-700 leading-relaxed">{cur.text}</p>
         <div className="flex items-center justify-between mt-6">
-          <button onClick={finish} className="min-h-11 px-3 -ml-3 text-xs text-gray-500 hover:text-gray-700">跳过指引</button>
+          <button onClick={() => finish(true)} className="min-h-11 px-3 -ml-3 text-xs text-gray-500 hover:text-gray-700">跳过指引</button>
           <div className="flex items-center gap-2">
             {STEPS.map((_, i) => (
               <span key={i} className={`w-2 h-2 rounded-full ${i < step ? 'bg-gold' : 'bg-gray-300'}`} />

@@ -12,6 +12,8 @@ async function clickButton(locator: Locator): Promise<void> {
   try {
     await locator.click({ timeout: 3000 })
   } catch {
+    // 页面已跳转说明点击可能已经生效，由调用方的后续状态断言确认。
+    if (!(await locator.isVisible().catch(() => false))) return
     await locator.click({ force: true, timeout: 3000 })
   }
 }
@@ -168,6 +170,7 @@ async function finishDailyQuiz(page: Page, mode: 'fullScore' | 'allWrong'): Prom
 test.describe('灵植记 · 玩家旅程', () => {
   test('完整一日：指引 → 满分答题 → 播种照料 → 加速时光推进进入次日', async ({ page }) => {
     await startNewGame(page, 'finish')
+    await expect(page.getByRole('region', { name: '首轮修行' }).getByText('先积攒灵气')).toBeVisible()
     await expect(page.getByText('第 1 月 · 第 1 天')).toBeVisible()
     await expect(page.getByRole('button', { name: /道心 0 今日未打卡/ })).toBeVisible()
 
@@ -180,6 +183,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(afterQuiz.resources.qi).toBe(3)
     expect(afterQuiz.resources.contribution).toBe(5)
     expect(afterQuiz.resources.insight).toBe(12)
+    await expect(page.getByRole('region', { name: '首轮修行' }).getByText('种下第一株灵草')).toBeVisible()
 
     // 播种：灵气 3 足够种一块青灵草（消耗 1 灵气，不占行动力）
     await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
@@ -189,6 +193,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
     await expect(plantDialog).toBeHidden()
     await expect(page.getByText(/生长 0\/5 天/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '首轮修行' }).getByText('等待灵草成熟')).toBeVisible()
 
     // 照料：浇灌与吐纳各耗 1 行动力（3 → 1）
     await clickButton(page.getByRole('button', { name: '浇灌 1 行动力' }))
@@ -221,6 +226,34 @@ test.describe('灵植记 · 玩家旅程', () => {
     const nextDay = await readSave(page)
     expect(nextDay.day).toBe(1 + days)
     expect(nextDay.quizDone).toBe(true) // 奖励锚现实日：游戏日推进不重置
+  })
+
+  test('首轮收获与要事：真实状态、刷新恢复和委托导航', async ({ page }) => {
+    await startNewGame(page, 'finish')
+    // 将现有合法存档推进到成熟场景，集中验证收获后的引导与刷新恢复。
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.day = 26
+      data.game.fields[0] = { id: 1, status: 'mature', fertility: 1, herb: 'qingling', progress: 5, curYield: 5, dry: 0, halved: false }
+      data.game.commissions.active = { id: 'journey-test', herb: 'ninglu', count: 2, reward: { kind: 'stones', amount: 30 } }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const guidance = page.getByRole('region', { name: '首轮修行' })
+    const tasks = page.getByRole('region', { name: '当前要事' })
+    await expect(guidance.getByText('收获成熟的灵草')).toBeVisible()
+    await expect(tasks.getByText(/定额还差 15 当量/)).toBeVisible()
+    await expect(tasks.getByText(/凝露花 2 株/)).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '收获 · 1 行动力' }))
+    await expect(guidance.getByText('为收成安排去处')).toBeVisible()
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await expect(guidance.getByText('为收成安排去处')).toBeVisible()
+    await clickButton(guidance.getByRole('button', { name: '知道了' }))
+    await expect(guidance).toHaveCount(0)
+    await clickButton(tasks.getByRole('button', { name: '查看委托' }))
+    await expect(page.getByText(/灵植堂委托 · 第 1 月/)).toBeVisible()
   })
 
   test('答题全错：未达合格线仍放行，按未合格档发奖', async ({ page }) => {
@@ -552,7 +585,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(done.hasGoldLog).toBe(true)
 
     // 继续修行 → 成绩单关闭回灵田
-    await clickButton(milestone.getByRole('button', { name: '继续修行（本版无后续境界）' }))
+    await clickButton(milestone.getByRole('button', { name: '回到灵田' }))
     await expect(milestone).toBeHidden()
     await expect(page.getByRole('heading', { name: '我的灵田' })).toBeVisible()
   })

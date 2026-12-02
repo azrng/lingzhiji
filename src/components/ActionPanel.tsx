@@ -44,7 +44,7 @@ export default function ActionPanel() {
   }
 
   return (
-    <section className="bg-gray-50/95 border border-gray-50 rounded-3xl shadow-lg px-5 py-5 sm:px-7">
+    <section id="journey-actions" tabIndex={-1} className="bg-gray-50/95 border border-gray-50 rounded-3xl shadow-lg px-5 py-5 sm:px-7">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
         <div><h2 className="font-serif text-xl tracking-widest text-info-600">今日修行</h2><p className="mt-1 text-xs text-gray-600">照料灵田，积累修为</p></div>
         <div className="flex items-center gap-2 rounded-full bg-warning-50 px-4 py-2" title="每日 3 点、次日回满：浇灌/吐纳/收获各 1 点，开荒 2 点；坊市、播种、灌注不消耗">

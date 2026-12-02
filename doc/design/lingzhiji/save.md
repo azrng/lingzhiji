@@ -30,7 +30,7 @@ relations:
 
 ### 3.1 读写封装（`src/game/save.ts`）
 
-- localStorage 唯一读写点（UI 与 store 禁止直用，对齐 frontend-AGENTS.md 无后端数据口径）；键名常量 `lingzhiji.save.v1`——**键名与结构版本解耦**，结构升级不改键（避免玩家丢档），当前结构版本 SAVE_VERSION = 6
+- localStorage 唯一读写点（UI 与 store 禁止直用，对齐 frontend-AGENTS.md 无后端数据口径）；键名常量 `lingzhiji.save.v1`——**键名与结构版本解耦**，结构升级不改键（避免玩家丢档），当前结构版本 SAVE_VERSION = 13
 - 接口：`persist(state)` / `load(): Result<GameState>` / `exportCode(): string` / `importCode(code): Result<GameState>`
 - 保存失败（隐私模式 / 容量满）：捕获后返回失败，UI toast「存档保存失败，进度暂存于本页」，游戏状态留在内存继续游玩
 
@@ -53,6 +53,7 @@ relations:
 - **v9 → v10（2026-11-21 炼丹坊 / 入定挂起抉择，已落地；两功能共享 v10 窗口，炼丹坊先落地定号）**：补 `alchemy = { brewing: null }` 空炉位；导入校验 brewing 为 null 或 `{ 丹方 id 白名单, doneDay 正整数 }`——**doneDay 不设 ≥ day 下限**（成丹后可多日不领，`doneDay < day` 是合法挂起态，硬校验会误杀存档）；入定挂起抉择随后在同一迁移内补 `encounter.pendingChoice`（见 encounter-choices.md §3.5）
 - **v10 → v11（2026-11-24 词根杂交，已落地，DES-LINGZHIJI-HYBRID-001）**：仅补 5 个杂交灵植空键——`seeds`/`inventory` 默认 0、`codex` 默认 `{ unlocked: false, harvested: 0, mutants: 0 }`，旧字段原样交 validate。委托结构（`herb` + 可选 `extra`）向后兼容，旧单草委托零改写免迁移；迁移只在读入时内存升格，下一次 dispatch 持久化时自然写回 v11（惰性回写）。委托校验同步修复存量引用错误：奖励金额原误读 offer 顶层 `x.amount`（恒 undefined → 校验恒 false，**自 v6 起任何生成了委托选项的真实存档重载即被 BAD_SHAPE 拒档**，既有绿测属空转绿），改读 `reward.amount`，并新增 `extra` 异草校验（与主草同草拒绝，见 cultivation-commissions.md §3.3）
 - **v11 → v12（2026-11-30 筑基渡劫，已落地，DES-LINGZHIJI-TRIBULATION-001）**：补 `tribulation = { status, session, attempts, best }`——旧档 `realm ≥ 9` 视为已渡（`done`，不回退不补劫），否则 `none`（下次修为入账到 520 自然转 `pending`）；`session` 恒 null、`attempts`/`best` 归零：旧档无渡劫历史，成绩单按全零不显示渡劫行、不造假数据。导入校验覆盖：`status` 三枚举、`attempts` 非负整数、`best` 0-9、会话结构 `validTribSession`（9 道拼写题 `from='review'`/`kind='spell'`/`opts` 空、`answers` 元素为 null/''/非空串、下标 0-8、心灯 1-3——0 心即失败会话随之清空，持久态不存 0 心）。渡劫进行中刷新按会话中间态入档恢复（tribulation.md §3.1）
+- **v12 → v13（玩家流程衔接）**：补首轮引导状态，旧档默认关闭引导，其他资源、学习和经营数据保留；字段与校验以 `src/game/types.ts`、`src/game/save.ts` 为准。
 - 后续结构变更继续在 `migrations: ((old) => new)[]` 顺序迁移链追加；迁移只在新版本代码中新增，旧档读入即升格后入库——该链是 M2+ 内容扩展的标准通道
 - 二期境界扩展等按 PRD §5.2 要求保留已有修为、种植、资源与学习记录，不得清空进度
 

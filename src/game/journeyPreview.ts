@@ -1,0 +1,74 @@
+import type { FirstJourney, JourneyTip } from './journey'
+
+export type PreviewScene = 'field' | 'library' | 'market' | 'cave'
+export type PreviewPreset = 'first' | 'growing' | 'mature' | 'busy' | 'foundation-seed' | 'foundation-no-seed'
+
+export interface JourneyPreviewState {
+  scene: PreviewScene
+  step: number
+  skipped: boolean
+  tips: JourneyTip[]
+  matureCount: number
+  foundation: boolean
+  hasHybridSeed: boolean
+  notice: string
+}
+
+export interface JourneyPreviewService {
+  create: (preset: PreviewPreset) => JourneyPreviewState
+  firstJourney: (state: JourneyPreviewState) => FirstJourney | null
+  perform: (state: JourneyPreviewState, action: string) => JourneyPreviewState
+}
+
+const FIRST_STEPS: FirstJourney[] = [
+  { step: 1, total: 4, title: '先积攒灵气', description: '完成任务堂可获得灵气，答错也能得到一份奖励。', action: '前往任务堂' },
+  { step: 2, total: 4, title: '种下第一株灵草', description: '已有灵气和种子，点击一块空田，选择想种的灵植。', action: '去播种' },
+  { step: 3, total: 4, title: '等待灵草成熟', description: '灵草会随游戏日生长；也可以用加速时光，提前迎来收获。', action: '加速时光' },
+  { step: 3, total: 4, title: '收获成熟的灵草', description: '灵草已成熟，前往灵田收获。', action: '查看灵田' },
+  { step: 4, total: 4, title: '为收成安排去处', description: '月末定额从仓库灵草中缴纳；留意储备后，可到坊市出售多余收成。', action: '知道了' },
+]
+
+// 原型数据仅存在内存，确认后由真实状态派生与行动接替。
+export const journeyPreviewService: JourneyPreviewService = {
+  create: (preset) => ({
+    scene: 'field',
+    step: preset === 'growing' ? 2 : preset === 'mature' ? 3 : preset === 'busy' ? 4 : 0,
+    skipped: preset === 'busy' || preset.startsWith('foundation'),
+    matureCount: preset === 'busy' ? 2 : preset === 'mature' ? 1 : 0,
+    tips: preset === 'busy' ? [
+      { id: 'mature', text: '2 块灵田已成熟，等待收获。', action: '去收获' },
+      { id: 'quota', text: '距月末 4 天，定额还差 5 当量。', action: '查看定额' },
+      { id: 'commission', text: '委托还差凝露花 2 株。', action: '查看委托' },
+    ] : preset === 'mature' ? [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '去收获' }] : [],
+    foundation: preset.startsWith('foundation'),
+    hasHybridSeed: preset === 'foundation-seed',
+    notice: '',
+  }),
+  firstJourney: (state) => state.skipped || state.step >= FIRST_STEPS.length ? null : FIRST_STEPS[state.step],
+  perform: (state, action) => {
+    if (action === 'skip') return { ...state, skipped: true, notice: '已跳过首轮引导，仍可自由修行。' }
+    if (action === 'first') {
+      if (state.step === 0) return { ...state, scene: 'library', notice: '完成一次模拟功课，获得 1 点灵气。' }
+      if (state.step === 1) return { ...state, notice: '点击下方空田，种下青灵草。' }
+      if (state.step === 2) return { ...state, step: 3, matureCount: 1, tips: [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '去收获' }], notice: '时光流转，青灵草成熟了。' }
+      if (state.step === 4) return { ...state, skipped: true, notice: '首轮引导已完成，可以自由修行。' }
+      return { ...state, notice: '点击下方成熟灵草收获。' }
+    }
+    if (action === 'study') return { ...state, scene: 'field', step: Math.max(state.step, 1), notice: '模拟功课完成，灵气 +1。' }
+    if (action === 'plant' && state.step === 1) return { ...state, step: 2, notice: '青灵草已播种。' }
+    if (action === 'harvest' && state.step === 3) return { ...state, step: 4, matureCount: 0, tips: [], notice: '已收获青灵草。月末定额需要留存灵草，也可前往坊市出售。' }
+    if (action === 'harvest' && state.matureCount > 0) {
+      const matureCount = state.matureCount - 1
+      const others = state.tips.filter((tip) => tip.id !== 'mature')
+      const tips = matureCount ? [{ id: 'mature', text: `${matureCount} 块灵田已成熟，等待收获。`, action: '去收获' }, ...others] : others
+      return { ...state, matureCount, tips, notice: '模拟收获完成。' }
+    }
+    if (action === 'quota') return { ...state, notice: '模拟预览：本月定额 15 当量，库存 10 当量。' }
+    if (action === 'commission') return { ...state, scene: 'library', notice: '模拟委托：还需凝露花 2 株。' }
+    if (action === 'codex') return { ...state, foundation: false, scene: 'cave', notice: '洞府图鉴：在这里查看已发现的灵植。' }
+    if (action === 'continue') return { ...state, foundation: false, scene: 'field', notice: '筑基后可继续经营灵田。' }
+    if (action === 'field' || action === 'library' || action === 'market' || action === 'cave') return { ...state, scene: action, notice: '' }
+    if (action === 'mature') return { ...state, notice: '模拟预览：请在灵田选择成熟作物收获。' }
+    return state
+  },
+}

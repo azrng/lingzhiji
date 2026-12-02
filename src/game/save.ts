@@ -7,7 +7,7 @@ import type { GameState, HerbId, ReasonCode } from './types'
 
 // 键名与版本号解耦：保持 v1 键名避免玩家丢档，版本演进只走 SAVE_VERSION + migrations
 export const SAVE_KEY = 'lingzhiji.save.v1'
-export const SAVE_VERSION = 12
+export const SAVE_VERSION = 13
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -241,6 +241,8 @@ export function validate(game: unknown): ReasonCode | null {
     g.streak.history.every((v) => nonNegInt(v)) &&
     g.streak.history.every((v, i) => i === 0 || v > g.streak!.history[i - 1]) &&
     isBool(g.milestoneShown) && isBool(g.tutorialDone) &&
+    typeof g.firstJourney === 'object' && g.firstJourney !== null &&
+    isBool(g.firstJourney.dismissed) && isBool(g.firstJourney.harvested) &&
     Array.isArray(g.log) && g.log.length <= LOG_MAX &&
     g.log.every((l) => typeof l === 'object' && l !== null && nonNegInt(l.day) && isStr(l.title) && isStr(l.text)) &&
     nonNegInt(g.rngState)
@@ -550,6 +552,11 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
         },
       },
     }
+  },
+  // 旧档不强加新手引导，其他存档内容原样保留并继续校验。
+  (data) => {
+    if (data.version !== 12) return data
+    return { ...data, version: 13, game: { ...data.game, firstJourney: { dismissed: true, harvested: false } } }
   },
 ]
 

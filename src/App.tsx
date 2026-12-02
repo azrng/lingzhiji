@@ -21,6 +21,7 @@ import BreakthroughFlash from './components/BreakthroughFlash'
 import DebugPanel from './components/DebugPanel'
 import StartScreen from './screens/StartScreen'
 import Tutorial from './components/Tutorial'
+import JourneyPanel from './components/JourneyPanel'
 import { EventToasts, TabBanner } from './components/EventToast'
 import { useGameStore } from './stores/useGameStore'
 import { useUiStore } from './stores/useUiStore'
@@ -132,7 +133,7 @@ function GameScreen() {
   // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）
   const effectiveScene = phase === 'quota' ? 'hall' : scene
   const sceneBody = effectiveScene === 'field' ? (
-    <><FieldGrid /><ActionPanel /></>
+    <><JourneyPanel /><FieldGrid /><ActionPanel /></>
   ) : effectiveScene === 'market' ? (
     <SceneFrame id="market" label="坊市" sub="灵物往来：种子与灵草，在这里各得其所。">
       <MarketContent />

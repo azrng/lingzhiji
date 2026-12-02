@@ -12,6 +12,7 @@ last_updated: 2026-12-01
 
 | 模块 | 功能 | 类型 | 文档 | 状态 | 关联 |
 |---|---|---|---|---|---|
+| lingzhiji | 玩家流程衔接 | 需求 / 设计 | `requirements/lingzhiji/player-journey.md` / `design/lingzhiji/player-journey.md` | approved | REQ-LINGZHIJI-JOURNEY-001 → DES-LINGZHIJI-JOURNEY-001 |
 | lingzhiji | 灵植记（修仙种田 × 背单词） | 需求 | `requirements/lingzhiji/v0.1-prd.md` | approved | REQ-LINGZHIJI-001 |
 | lingzhiji | 灵植堂委托（M6b） | 需求 | `requirements/lingzhiji/cultivation-commissions.md` | approved | REQ-LINGZHIJI-COMMISSION-001 |
 | lingzhiji | 灵植堂委托（M6b） | 设计 | `design/lingzhiji/cultivation-commissions.md` | approved | DES-LINGZHIJI-COMMISSION-001 → REQ-LINGZHIJI-COMMISSION-001 |

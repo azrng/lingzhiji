@@ -29,7 +29,7 @@ export default function FieldGrid() {
   const mature = g.fields.filter((field) => field.status === 'mature').length
 
   return (
-    <section className="field-garden relative rounded-3xl border border-primary-200/80 p-4 sm:p-5 lg:p-6">
+    <section id="journey-fields" tabIndex={-1} className="field-garden relative rounded-3xl border border-primary-200/80 p-4 sm:p-5 lg:p-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs tracking-[.2em] text-primary-700">青云宗 · 灵植堂</p>

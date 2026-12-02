@@ -16,6 +16,7 @@ last_updated: 2026-12-01
 
 | 模块 | 功能 | 文档 | 状态 | 说明 |
 |---|---|---|---|---|
+| lingzhiji | 玩家流程衔接 | `lingzhiji/player-journey.md` | approved | 首轮引导、当前要事和筑基后杂交衔接，已落地 |
 | lingzhiji | 灵植记 PRD v0.1 | `lingzhiji/v0.1-prd.md` | approved | MVP：灵草种植阶梯 + 定额缴纳 + 任务堂背单词 + 修为境界（目标筑基） |
 | lingzhiji | 灵植堂委托（M6b） | `lingzhiji/cultivation-commissions.md` | approved | 月度可选委托，为已有灵草增加目标与用途；2026-11-19 接引擎落地 |
 | lingzhiji | 时间解耦与节奏压缩（T49） | `lingzhiji/time-decouple.md` | approved | 入定快进+生长期÷3+删地力透支+测验奖励锚现实日；设计见 `design/lingzhiji/time-decouple.md` |

@@ -175,7 +175,7 @@ describe('存档 v8（market-events.md §3.2）', () => {
     expect(dirty((g) => { (g as { market?: unknown }).market = undefined })).toBe('BAD_SHAPE')
   })
 
-  it('SAVE_VERSION 升至 11', () => {
-    expect(SAVE_VERSION).toBe(12)
+  it('SAVE_VERSION 升至 13', () => {
+    expect(SAVE_VERSION).toBe(13)
   })
 })

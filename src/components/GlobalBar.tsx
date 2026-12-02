@@ -38,7 +38,7 @@ export default function GlobalBar() {
   }
 
   return (
-    <section aria-label="全局行动栏" className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-3 py-2.5 mb-5 flex items-center gap-2 flex-wrap">
+    <section id="journey-global" tabIndex={-1} aria-label="全局行动栏" className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-3 py-2.5 mb-5 flex items-center gap-2 flex-wrap">
       <Btn className="!min-h-11 !px-4" onClick={() => setQuizOpen(true)} variant={g.quizDaily.done ? 'secondary' : 'primary'}
         title="10 道背词题：合格 +3 灵气 +5 贡献 +8 心得（满分心得再 +4）；资源奖励每个现实日一次，加练只更新复习计划">
         任务堂 {g.quizDaily.done ? '· 今日奖励已领 ✓' : '· 今日可领奖励'}

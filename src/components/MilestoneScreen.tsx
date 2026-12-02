@@ -2,10 +2,12 @@ import { useRef, type ReactNode } from 'react'
 import { assetUrl } from '../assetUrl'
 import { monthOf } from '../game/economy'
 import { characterImage } from '../game/characters'
-import { TRIB_QUESTIONS } from '../game/constants'
+import { HYBRIDS, TRIB_QUESTIONS } from '../game/constants'
 import { LIBS } from '../game/wordbank'
 import { useGameStore } from '../stores/useGameStore'
-import { Btn, useModalFocus } from './ui'
+import { useUiStore } from '../stores/useUiStore'
+import { useModalFocus } from './ui'
+import FoundationNext from './FoundationNext'
 
 // 筑基结算（progression.md §3.4）：一次性全屏成绩单；恢复后未标记仍会重新展示
 export default function MilestoneScreen() {
@@ -13,6 +15,8 @@ export default function MilestoneScreen() {
   useModalFocus(dialogRef)
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
+  const setScene = useUiStore((s) => s.setScene)
+  const setCaveTab = useUiStore((s) => s.setCaveTab)
   const c4 = g.learning.libs.cet4
   const c6 = g.learning.libs.cet6
   return (
@@ -45,10 +49,13 @@ export default function MilestoneScreen() {
           <Row k="定额" v={g.month.ledger.length ? g.month.ledger.map((l) => `第${l.month}月${l.detail}`).join('、') : '尚无结算记录'} />
           <p className="text-xs text-gray-600 mt-2">学习数据用于回顾，不代表单词掌握程度。</p>
         </div>
-        <div className="mt-7">
-          <Btn variant="gold" className="!px-10 !py-3" onClick={() => act({ type: 'MILESTONE_SHOWN' })}>
-            继续修行（本版无后续境界）
-          </Btn>
+        <p className="mt-5 text-sm text-gold-pale">本版暂无后续境界，你仍可继续种植与修行。</p>
+        <div className="mt-4 w-full">
+          <FoundationNext
+            hasHybridSeed={HYBRIDS.some((hybrid) => g.seeds[hybrid.id] > 0)}
+            onContinue={() => { if (act({ type: 'MILESTONE_SHOWN' }).ok) setScene('field') }}
+            onCodex={() => { if (act({ type: 'MILESTONE_SHOWN' }).ok) { setCaveTab('codex'); setScene('cave') } }}
+          />
         </div>
       </div>
     </div>

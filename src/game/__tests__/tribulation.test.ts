@@ -242,7 +242,7 @@ describe('存档 v12：迁移、校验与会话恢复（save.md / tribulation.md
   it('v11→v12 迁移：realm≥9 视为已渡（done），否则 none；会话空、计数归零', () => {
     for (const [realm, status] of [[8, 'none'], [9, 'done']] as const) {
       const migrated = applyMigrations(v11Data(realm))
-      expect(migrated.version).toBe(12)
+      expect(migrated.version).toBe(13)
       expect(migrated.game.tribulation).toEqual({ status, session: null, attempts: 0, best: 0 })
       expect(validate(migrated.game)).toBeNull()
     }

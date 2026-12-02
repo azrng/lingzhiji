@@ -61,6 +61,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     month: { unpaidStreak: 0, ledger: [] },
     milestoneShown: false,
     tutorialDone: false,
+    firstJourney: { dismissed: false, harvested: false },
     log: [],
     rngState: seed >>> 0,
   }
@@ -461,7 +462,8 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
   // 月末定额交互中只允许结算动作（core-loop.md §3.3）；
   // 渡劫例外（DES-LINGZHIJI-TRIBULATION-001 §3.2）：TRIB_* 整族放行——作答/超时/退出不受
   // phase 门控（已开的渡劫月末可答完），开劫的月末拒绝由 tribulation.start 按 INVALID_PHASE 承担
-  if (state.phase === 'quota' && action.type !== 'QUOTA_RESOLVE' && !action.type.startsWith('TRIB_')) {
+  // 成绩单可能在月末出现；允许关闭它，玩家才能回到大殿完成定额。
+  if (state.phase === 'quota' && action.type !== 'QUOTA_RESOLVE' && action.type !== 'MILESTONE_SHOWN' && !action.type.startsWith('TRIB_')) {
     err = 'INVALID_TARGET'
   } else {
     switch (action.type) {
@@ -473,6 +475,7 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
         break
       case 'HARVEST':
         err = farming.harvest(state, action.fieldId, rng)
+        if (err === null) state.firstJourney.harvested = true
         break
       case 'IRRIGATE':
         err = farming.irrigate(state)
@@ -535,6 +538,11 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
         break
       case 'TUTORIAL_DONE':
         state.tutorialDone = true
+        if (action.skipJourney) state.firstJourney.dismissed = true
+        err = null
+        break
+      case 'JOURNEY_DISMISS':
+        state.firstJourney.dismissed = true
         err = null
         break
       case 'DEBUG_CULTIVATE':

@@ -52,7 +52,9 @@ const SPEC = [
   // 三季灵田背景落 src/assets 供 theme.css 相对引用走打包器（子路径部署安全，同 spirit-garden-background）
   { file: 'spirit-herbs-hybrid-sheet.png', half: [768, 512], q: 85, in: join(backup, 'spirit-herbs-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-hybrid-sheet.webp') },
   { file: 'spirit-herbs-growth-hybrid-sheet.png', half: [1024, 1280], q: 85, in: join(backup, 'spirit-herbs-growth-hybrid-sheet.png'), out: join(pub, 'spirit-herbs-growth-hybrid-sheet.webp') },
-  // 渡劫素材（#20/#21）已于 2026-11-29 随方向调整出库：scene-tribulation、icon-heart-lamp* 无消费方，转换件与原稿同批删除
+  // 渡劫天幕保持原尺寸；两盏灯使用同一裁切框，确保亮灭切换时灯座位置不跳动。
+  { file: 'scene-tribulation.png', q: 80, in: join(backup, 'scene-tribulation.png'), out: join(pub, 'scene-tribulation.webp') },
+  ...['icon-heart-lamp', 'icon-heart-lamp-off'].map(n => ({ file: `${n}.png`, crop: { left: 300, top: 220, width: 650, height: 800 }, half: [130, 160], q: 85, in: join(backup, `${n}.png`), out: join(pub, `${n}.webp`) })),
   { file: 'icon-alchemy-furnace.png', half: [256, 256], q: 85, in: join(backup, 'icon-alchemy-furnace.png'), out: join(pub, 'icon-alchemy-furnace.webp') },
   ...['icon-elixir-juqi', 'icon-elixir-ningshen', 'icon-elixir-peiyuan', 'icon-elixir-longxue', 'icon-elixir-tianxin']
     .map(n => ({ file: `${n}.png`, q: 85, in: join(backup, `${n}.png`), out: join(pub, `${n}.webp`) })),
@@ -74,6 +76,7 @@ for (const s of SPEC) {
   }
   if (!existsSync(out)) {
     let pipe = sharp(src)
+    if (s.crop) pipe = pipe.extract(s.crop)
     if (s.half) pipe = pipe.resize(s.half[0], s.half[1], { kernel: 'lanczos3' })
     await pipe.webp({ quality: s.q, effort: 4 }).toFile(out)
   }

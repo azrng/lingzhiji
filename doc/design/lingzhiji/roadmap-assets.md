@@ -141,6 +141,8 @@ relations:
 
 > **2026-11-29 注销 #20 / #21**：渡劫素材随 farming-goals 方向（筑基自动突破，不走渡劫门槛）失去消费方，经用户确认删除——转换件（`public/assets/scene-tribulation.webp`、`icon-heart-lamp*.webp`）与原稿（`design/original-assets/`）同批出库，`scripts/optimize-assets.mjs` SPEC 同步移除。上行保留规格原文作历史记录。**2026-11-30 更新**：渡劫经用户拍板复活并随 T83 落地（修为 520 拦截 + 9 题限时拼写），当前以 CSS 深紫渐变 + emoji 心灯缺省呈现；专用天幕 / 心灯素材未补，是否重画待拍板。
 
+**2026-12-02 T85 补充**：用户确认素材方向后接入新的渡劫天幕与心灯亮灭图；原稿保存在 `design/original-assets/`，运行时使用 `public/assets/` 中的 WebP，转换规格记录于 `scripts/optimize-assets.mjs`。天幕覆盖答题及失败屏，心灯按剩余数量切换亮灭状态。
+
 ### #18/#19 逐株绘制要点（父母基因「形取一方、色取另一方」）
 
 | 杂交草 | 父母（词根意象） | 绘制要点 |

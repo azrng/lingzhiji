@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { assetUrl } from '../assetUrl'
 import { loadPrefs, setBgmScene, speak } from '../audio'
 import { TRIB_HEARTS, TRIB_QUESTIONS, TRIB_SECONDS } from '../game/constants'
 import { isCorrectChoice } from '../game/quiz'
@@ -10,7 +11,7 @@ import { Btn, useModalFocus } from './ui'
 
 // 筑基渡劫全屏层（DES-LINGZHIJI-TRIBULATION-001 §3.4，T83）：修为圆满后 9 道劫雷限时拼写，
 // 心灯 3 盏容错，3 错/超时失败；零惩罚铁律——失败/退出零损耗可无限重试。
-// 素材 #20/#21 已注销：深紫渐变底 + 电光 + emoji 心灯为 CSS 缺省方案（theme.css fx-trib-*）。
+// 天幕以半透明图片叠在深紫背景上，保持浅色文字可读。
 // 反馈节奏：对 0.9s / 错或超时 1.5s——引擎 answer/timeout 立即推进/结算，UI 用快照冻结上一题反馈
 
 // 提交反馈快照：会话可能已结算清空（失败/成功路径），反馈渲染只依赖快照
@@ -124,7 +125,7 @@ export default function TribulationScreen() {
         aria-label="雷云未散"
         className="fixed inset-0 z-[65] fx-trib-bg overflow-y-auto"
       >
-        <Lightning />
+        <TribulationBackdrop />
         <div className="relative min-h-full flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
           <div className="text-6xl" aria-hidden>⛈</div>
           <h2 className="font-serif text-3xl text-gold-pale tracking-widest">雷云未散</h2>
@@ -159,7 +160,7 @@ export default function TribulationScreen() {
       aria-label="筑基天劫"
       className="fixed inset-0 z-[65] fx-trib-bg overflow-y-auto"
     >
-      <Lightning />
+      <TribulationBackdrop />
       <div className="relative max-w-2xl mx-auto min-h-full flex flex-col px-4 py-6 sm:px-6 sm:py-10">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -169,18 +170,16 @@ export default function TribulationScreen() {
             <div className="text-sm text-gold-pale tabular-nums">第 {idx + 1}/{TRIB_QUESTIONS} 道</div>
           </div>
 
-          {/* 心灯（素材 #21 已注销，emoji 缺省）：熄灭盏灰显；判定瞬间刚灭的一盏播淡出动画。
-              role=img 让「心灯余 N/3」可被读屏读出（无 role 的 div 会忽略 aria-label）。
-              点燃盏显式给浅色：蜡烛 emoji 默认按文本样式呈现，会继承正文深色而在深紫底上几乎不可见 */}
+          {/* 读屏保留心灯余量，图片只负责区分亮灭状态。 */}
           <div role="img" className="mt-5 flex items-center justify-center gap-3" aria-label={`心灯余 ${hearts}/${TRIB_HEARTS}`}>
             {Array.from({ length: TRIB_HEARTS }, (_, i) => (
-              <span
+              <img
                 key={i}
+                src={assetUrl(i < hearts ? 'icon-heart-lamp.webp' : 'icon-heart-lamp-off.webp')}
+                alt=""
                 aria-hidden
-                className={`text-3xl select-none text-gold-pale ${i < hearts ? '' : 'opacity-40 grayscale'} ${fb && !fb.correct && i === fb.hearts ? 'fx-trib-heart-out' : ''}`}
-              >
-                🕯
-              </span>
+                className={`h-12 w-10 object-contain select-none ${fb && !fb.correct && i === fb.hearts ? 'fx-trib-heart-out' : ''}`}
+              />
             ))}
           </div>
 
@@ -213,7 +212,7 @@ export default function TribulationScreen() {
 
           {/* 作答行：作答中是输入框；反馈期间展示正确拼写与判定 */}
           <div className="mt-5">
-            {/* 反馈区直接落在深紫底上，文字一律用浅色：gray-700 / success-500 在此底色上对比度仅约 2.1:1 / 2.7:1 */}
+            {/* 反馈区覆盖天幕图片，使用浅色文字保持可读。 */}
             {fb ? (
               <div className="text-center">
                 <div className="font-serif text-2xl tracking-widest text-gray-50 select-none">{q.word}</div>
@@ -221,9 +220,9 @@ export default function TribulationScreen() {
                   {fb.correct ? (
                     <span className="text-success-200">✓ 劫雷击散</span>
                   ) : fb.timeout ? (
-                    <span className="text-error-400">⏳ 限时已过，心灯熄灭 · 正确拼写见上</span>
+                    <span className="text-error-100">⏳ 限时已过，心灯熄灭 · 正确拼写见上</span>
                   ) : (
-                    <span className="text-error-400">✗ 「{fb.answer}」不正确，心灯熄灭 · 正确拼写见上</span>
+                    <span className="text-error-100">✗ 「{fb.answer}」不正确，心灯熄灭 · 正确拼写见上</span>
                   )}
                 </div>
               </div>
@@ -254,7 +253,10 @@ export default function TribulationScreen() {
   )
 }
 
-// 雷云电光层（装饰，不拦截交互）：低频白光划过，reduced-motion 降级为静态；光斑渐变写在 theme.css 的 .fx-trib-lightning
-function Lightning() {
-  return <div aria-hidden className="fx-trib-lightning pointer-events-none fixed inset-0" />
+// 背景和电光均为装饰层，不拦截交互。
+function TribulationBackdrop() {
+  return <>
+    <img src={assetUrl('scene-tribulation.webp')} alt="" aria-hidden className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-30" />
+    <div aria-hidden className="fx-trib-lightning pointer-events-none fixed inset-0" />
+  </>
 }

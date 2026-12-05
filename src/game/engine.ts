@@ -388,7 +388,7 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
     addLog(state, { kind: 'settle', icon: '🧾', title: '月末已至', text: '执事前来核对定额' })
     lastHint = ''
   }
-  // 折叠批次日志：保留突破与月末条目，其余（事件/缺水/逐日预告）收拢为 ≤2 条汇总
+  // 折叠批次日志：保留突破、月末与随机事件条目，其余（逐日预告等）收拢为 ≤2 条汇总
   const after = state.log
   let overlap = Math.min(oldLog.length, after.length)
   while (overlap > 0 && !after.slice(after.length - overlap).every((e, k) => JSON.stringify(e) === oldLog[k])) {
@@ -398,8 +398,9 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
   const survivors = after.slice(after.length - overlap)
   // 折叠保留：突破、月末、市场事件公告与风声（经营决策信息，T57）、奇遇兑现（T58——稀有事件
   // 只收进「事件 N 起」会让玩家错过灵田异变/赠种等关键细节）、机缘待决（v10 挂起提示，同 T58 理由；
-  // 24 天约 2-5 条，日志环 50 条容量可承受）
-  const kept = added.filter((l) => l.kind === 'breakthrough' || l.title === '月末已至' || l.title === '坊市风声' || l.title.startsWith('坊市行情') || l.title.startsWith('奇遇 · ') || l.title.startsWith('机缘待决 · '))
+  // 24 天约 2-5 条，日志环 50 条容量可承受）、随机事件（T88——灵雨/虫害/灵石等直接改动资源与产量，
+  // 只留「事件 N 起」等于悄悄改动；T79 起单次加速最多 3 天，期望不到 1 条，不会刷屏）
+  const kept = added.filter((l) => l.kind === 'breakthrough' || l.title === '月末已至' || l.title === '坊市风声' || l.title.startsWith('坊市行情') || l.title.startsWith('奇遇 · ') || l.title.startsWith('机缘待决 · ') || l.title.startsWith('事件 · '))
   const events = perDay.reduce((a, d) => a + d.events.length, 0)
   const maturedTotal = perDay.reduce((a, d) => a + d.matured.length, 0)
   const breaks = added.filter((l) => l.kind === 'breakthrough').length

@@ -508,6 +508,37 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(page.getByRole('alertdialog', { name: '机缘待决 · 神秘修士赠种' })).toBeVisible()
   })
 
+  test('拼写题回车提交：反馈停留、进度不前进（T88 回车连带触发回归）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    // 直接注入进行中的拼写测验（spell 题型 10 场后才解锁，注入保证确定性；存档校验按 spell 口径放行 opts 空数组）
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const words = ['harvest', 'moon', 'stone', 'river', 'cloud', 'field', 'seed', 'root', 'leaf', 'dawn']
+      data.game.quizDaily.session = {
+        lib: 'cet4',
+        questions: words.map((w) => ({ word: w, meaning: `n. ${w}`, from: 'review', opts: [], kind: 'spell' })),
+        idx: 0,
+        answers: Array(10).fill(null),
+        phase: 'testing',
+      }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(page.getByRole('button', { name: /任务堂 · 今日可领奖励/ }))
+    const dialog = page.getByRole('dialog', { name: '任务堂' })
+    await expect(dialog.getByText('灵种拼写')).toBeVisible()
+
+    // 故意拼错并回车提交：反馈与「下一题」必须停留、进度不前进（修复前同一次回车会点掉「下一题」直接跳题）
+    await dialog.getByLabel('拼写英文单词').fill('xxxx')
+    await dialog.getByLabel('拼写英文单词').press('Enter')
+    await expect(dialog.getByText(/✗ 正确答案/)).toBeVisible()
+    await expect(dialog.getByText('1/10', { exact: true })).toBeVisible()
+    await page.waitForTimeout(400)
+    await expect(dialog.getByText(/✗ 正确答案/)).toBeVisible()
+    await expect(dialog.getByText('1/10', { exact: true })).toBeVisible()
+  })
+
   test('筑基渡劫走查：雷云压顶开劫 → 三错失败零损耗 → 再渡金身筑基（DES-LINGZHIJI-TRIBULATION-001，T83）', async ({ page }) => {
     await startNewGame(page, 'skip')
     // 存档注入修为圆满（pending 触发链由 vitest 覆盖，e2e 聚焦 UI 走查；沿机缘卡用例的注入模式）
@@ -557,7 +588,8 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(failScreen).toBeHidden()
     await expect(tribBtn).toBeVisible()
 
-    // 再渡金身：9 题全对 → 突破筑基金光 + 成绩单（渡劫层让位关闭）
+    // 再渡金身：9 题全对 → 突破筑基金光 + 成绩单（渡劫层让位关闭）；
+    // 末题改用回车提交（T88 回归）：成功结算的成绩单不能被同一次回车点掉
     await clickButton(tribBtn)
     await expect(trib).toBeVisible()
     for (let i = 0; i < 9; i++) {
@@ -565,8 +597,10 @@ test.describe('灵植记 · 玩家旅程', () => {
         const t = JSON.parse(localStorage.getItem(key)!).game.tribulation
         return t.session.questions[t.session.idx].word
       }, SAVE_KEY)
-      await page.getByLabel('拼写英文单词').fill(word)
-      await clickButton(page.getByRole('button', { name: '渡雷' }))
+      const input = page.getByLabel('拼写英文单词')
+      await input.fill(word)
+      if (i === 8) await input.press('Enter')
+      else await clickButton(page.getByRole('button', { name: '渡雷' }))
       if (i < 8) await expect(trib.getByText('✓ 劫雷击散')).toBeVisible()
     }
     const milestone = page.getByRole('dialog', { name: '突破筑基' })

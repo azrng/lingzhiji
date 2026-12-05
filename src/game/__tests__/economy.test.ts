@@ -1,6 +1,6 @@
 // 经济单测：折算取整方向、欠缴与收田、应急领种谓词（PRD §9/§10/§16.6）
 import { describe, expect, it } from 'vitest'
-import { convertRate, seedPrice } from '../economy'
+import { autofillQuotaPlan, convertRate, seedPrice } from '../economy'
 import { applyAction, dispatch, createInitialState } from '../engine'
 
 describe('取整方向（economy.md）', () => {
@@ -284,5 +284,37 @@ describe('珍品架', () => {
     expect(r2.reason).toBe('NO_STONES')
     expect(r2.state!.fields[0].dry).toBe(2)
     expect(r2.state!.wateredToday).toBe(false)
+  })
+})
+
+// 月末定额自动预填（T88）：只取不超额的部分，须高阶灵草补足时留给玩家决定
+describe('月末定额自动预填（T88）', () => {
+  // 只声明用到的草种，其余按初始 0 库存补齐成完整 inventory
+  const inv = (partials: { qingling?: number; ninglu?: number; ziyun?: number; xuanshen?: number }) => {
+    const s = createInitialState(1)
+    return { ...s.inventory, ...partials }
+  }
+
+  it('库存充足时正好缴足，不多取一株', () => {
+    expect(autofillQuotaPlan(inv({ qingling: 20 }))).toEqual({ qingling: 15 })
+  })
+
+  it('低折算不足时不取高阶补超额（旧算法 ceil 会取 1 株紫云芝超缴 3 当量）', () => {
+    // 青灵草折算 1 ×10，剩 5 当量；紫云芝折算 8，一株即超额 → 不取
+    expect(autofillQuotaPlan(inv({ qingling: 10, ziyun: 1 }))).toEqual({ qingling: 10 })
+  })
+
+  it('走查实测场景：13 青灵草 + 2 玄参只用低折算凑 13，玄参由玩家决定', () => {
+    // 玄参折算 18，floor(15/18)=0 → 不取
+    expect(autofillQuotaPlan(inv({ qingling: 13, xuanshen: 2 }))).toEqual({ qingling: 13 })
+  })
+
+  it('跨草接力不超额：4 青灵草 + 2 凝露花凑 8，剩余 7 不硬凑', () => {
+    // 凝露花折算 2：floor(11/2)=5 但库存只有 2 → 取 2；剩 7 当量无更低折算可补
+    expect(autofillQuotaPlan(inv({ qingling: 4, ninglu: 2, ziyun: 2 }))).toEqual({ qingling: 4, ninglu: 2 })
+  })
+
+  it('空仓库返回空方案', () => {
+    expect(autofillQuotaPlan(inv({}))).toEqual({})
   })
 })

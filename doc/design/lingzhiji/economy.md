@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: economy
 status: approved
-last_updated: 2026-11-24
+last_updated: 2026-12-05
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -69,7 +69,7 @@ relations:
 ```text
 QuotaModal:
   展示: 本月需求（一阶灵草 ×15）· 库存折算合计 · 欠缴后果说明
-  选择: 各灵草株数步进器（默认按折算值从低到高自动预填建议方案）
+  选择: 各灵草株数步进器（自动预填按折算值从低到高、只取不超额的部分；须高阶灵草超额补足时由玩家手动决定——T88，超额不找零）
   预览: 已选折算合计 / 剩余需求 · 缴纳后库存 · 首月免罚或缴足 +10 贡献
   [确认缴纳]（折算 ≥15 才可用）   [本月不缴]（首月无此惩罚提示）
 ```

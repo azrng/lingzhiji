@@ -4,7 +4,7 @@ doc_type: requirement
 module: lingzhiji
 feature: time-decouple
 status: approved
-last_updated: 2026-11-18
+last_updated: 2026-12-05
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/requirements/lingzhiji/cultivation-commissions.md
@@ -66,7 +66,7 @@ relations:
 | 中断 | 推进到月末（monthDay=30）自动出关，置 `phase='quota'` 进定额结算 |
 | 突破 | 逐日结算中自然触发的境界突破照常结算并入摘要，不打断入定 |
 | 干旱 | 入定期间无法浇灌：`!wateredToday` 照常累计 dryStreak，达 3 减产一次并清零重计——这是入定的核心取舍点 |
-| 日志 | 多日结算折叠为汇总条目（入定 N 天：事件 X 起/成熟 Y 田/减产 Z），不逐日刷穿 50 条环形日志 |
+| 日志 | 多日结算折叠为汇总条目（入定 N 天：事件 X 起/成熟 Y 田/减产 Z），不逐日刷穿 50 条环形日志；随机事件与奇遇条目保留明细，不收进汇总（T88） |
 | 预演 | 滑条联动、确定性预览：推进至第几日、成熟田、缺水风险行；预演不落盘 |
 
 ### 4.2 生长期压缩（÷3 取整）

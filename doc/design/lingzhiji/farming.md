@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: farming
 status: approved
-last_updated: 2026-11-24
+last_updated: 2026-12-05
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -118,7 +118,7 @@ empty ──PLANT──► growing ──progress ≥ 生长期──► mature 
 
 | 场景 | 行为 |
 |---|---|
-| 境界达标但灵气不足 | 播种拒绝 `NO_QI`，提示「灵气不足（2/2），完成任务堂可获得灵气」 |
+| 境界达标但灵气不足 | 播种拒绝 `NO_QI`，提示灵气不足并附两个来源（任务堂合格 +3 每现实日一次、加速时光每满 3 天聚灵 +1；与 `reasonText.QI_SOURCES_TEXT` 同源，T88） |
 | 开局全错只得 1 灵气 | 仍可种 1 块青灵草（PRD §13 引导口径），提示剩余灵气 |
 | 无生长中作物点灌注 | 拒绝 `NO_CROP`，不扣灵气 |
 | 同日播种多块 | 允许；错峰提示仅在日志提醒同日成熟风险，不做自动排产 |

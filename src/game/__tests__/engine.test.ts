@@ -401,8 +401,8 @@ describe('入定批量结算（time-decouple.md §3.1 + T54 闭关收益）', ()
     const r = dispatch(before, { type: 'MEDITATE', days: 5 })
     expect(r.ok).toBe(true)
     const added = r.state!.log.filter((l) => !before.log.some((b) => JSON.stringify(b) === JSON.stringify(l)))
-    // 环形截断下 added 可能被挤出，上限判定不受影响
-    const base = added.filter((l) => !l.title.startsWith('奇遇 · '))
+    // 环形截断下 added 可能被挤出，上限判定不受影响；随机事件（T88）与奇遇同属保留清单，一并排除
+    const base = added.filter((l) => !l.title.startsWith('奇遇 · ') && !l.title.startsWith('事件 · '))
     expect(base.length).toBeLessThanOrEqual(2)
     expect(r.state!.log[0]).toMatchObject({ kind: 'settle', title: '入定 5 天' })
     expect(r.state!.log.some((l) => l.title === '明日预告')).toBe(true)
@@ -410,6 +410,19 @@ describe('入定批量结算（time-decouple.md §3.1 + T54 闭关收益）', ()
     const enc = added.filter((l) => l.title.startsWith('奇遇 · '))
     expect(enc.length).toBe(1)
     expect(enc[0].text.length).toBeGreaterThan(0)
+  })
+
+  it('随机事件条目保留不收拢（T88）：事件直接改动资源与产量，不能只剩「事件 N 起」', () => {
+    const before = planted(7)
+    const r = dispatch(before, { type: 'MEDITATE', days: 3 })
+    expect(r.ok).toBe(true)
+    const added = r.state!.log.filter((l) => !before.log.some((b) => JSON.stringify(b) === JSON.stringify(l)))
+    // seed 7 的 3 天批次触发 2 起随机事件：条目完整保留（含资源/产量增减说明），汇总行仍统计事件数
+    const evs = added.filter((l) => l.title.startsWith('事件 · '))
+    expect(evs.length).toBeGreaterThanOrEqual(2)
+    expect(evs.every((l) => l.text.length > 0)).toBe(true)
+    expect(r.state!.log[0]).toMatchObject({ kind: 'settle', title: '入定 3 天' })
+    expect(r.state!.log[0].text).toMatch(/事件 \d+ 起/)
   })
 
   it('入定期间成熟照常、缺水豁免（T54 灵泉阵：干旱不再是入定的取舍）', () => {

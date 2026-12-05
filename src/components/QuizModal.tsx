@@ -170,15 +170,17 @@ function Testing() {
     if (chosen !== null && correct) setGoldFlash(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosen])
+  // 焦点延后到当前按键事件序列结束之后再移：回车提交后若立刻把焦点移到「下一题」，同一次回车的后续事件
+  // 会点掉它（答题者看不到对错反馈就跳到了下一题）；回车点「下一题」后立刻聚焦新题第一项，同理会被连带选中
   useEffect(() => {
     setSpellInput('')
     const target = chosen === null ? optionsRef.current : nextRef.current
     // spell 题无选项，焦点落输入框
-    if (q.kind === 'spell' && chosen === null) {
-      target?.querySelector<HTMLInputElement>('input')?.focus()
-      return
-    }
-    target?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+    const next = q.kind === 'spell' && chosen === null
+      ? target?.querySelector<HTMLInputElement>('input')
+      : target?.querySelector<HTMLButtonElement>('button:not([disabled])')
+    const timer = window.setTimeout(() => next?.focus(), 0)
+    return () => window.clearTimeout(timer)
   }, [session.idx, chosen])
   // 题面按题型分流
   const prompt = (() => {

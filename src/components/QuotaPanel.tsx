@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { convertRate, monthOf } from '../game/economy'
+import { autofillQuotaPlan, convertRate, monthOf } from '../game/economy'
 import { QUOTA_TARGET, HERBS } from '../game/constants'
 import { quotaConverted } from '../game/engine'
 import { useGameStore } from '../stores/useGameStore'
@@ -19,6 +19,9 @@ export default function QuotaPanel() {
   const month = monthOf(g.day)
 
   const converted = quotaConverted(plan)
+  // 不超额能凑到的最大折算（T88）：预填只取不超额的部分；须用高阶灵草超额补足时把决定留给玩家
+  const autoPlan = autofillQuotaPlan(g.inventory)
+  const autoConverted = quotaConverted(autoPlan)
   const ownedTotal = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
   const ok = converted >= QUOTA_TARGET
   const firstMonth = month === 1
@@ -28,21 +31,8 @@ export default function QuotaPanel() {
     setPlan((p) => ({ ...p, [id]: Math.min(inv, Math.max(0, (p[id] ?? 0) + d)) }))
   }
 
-  // 自动预填：按折算值从低到高，缴足即止
-  const autofill = () => {
-    let need = QUOTA_TARGET
-    const p: Partial<Record<string, number>> = {}
-    for (const h of [...HERBS].sort((a, b) => convertRate(a) - convertRate(b))) {
-      const inv = g.inventory[h.id]
-      const take = Math.min(inv, Math.ceil(need / convertRate(h)))
-      if (take > 0) {
-        p[h.id] = take
-        need -= take * convertRate(h)
-      }
-      if (need <= 0) break
-    }
-    setPlan(p)
-  }
+  // 自动预填：只取不超额的部分（算法在 economy.autofillQuotaPlan，单测覆盖）
+  const autofill = () => setPlan(autoPlan)
 
   // 结算（缴或不缴都推进）后回灵田：大殿的月末仪式完成
   const resolve = (pay: boolean) => {
@@ -85,11 +75,18 @@ export default function QuotaPanel() {
           </div>
 
           {HERBS.some((h) => g.inventory[h.id] > 0) && (
-            <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left min-h-11">按折算值从低到高自动预填 →</button>
+            <>
+              <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left min-h-11">按折算值从低到高自动预填 →</button>
+              {autoConverted < QUOTA_TARGET && (
+                <div className="text-xs text-gray-500">
+                  不超额最多可缴 {autoConverted} 株（还差 {QUOTA_TARGET - autoConverted}）；再用高阶灵草补足会超额（不找零），是否多缴自行决定。
+                </div>
+              )}
+            </>
           )}
 
           <div className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-gray-700">
-            已选折算合计：<b className={ok ? 'text-success-500' : 'text-warning-500'}>{converted}</b> / {QUOTA_TARGET} 株
+            已选折算合计：<b className={converted === QUOTA_TARGET ? 'text-success-500' : 'text-warning-500'}>{converted}</b> / {QUOTA_TARGET} 株
             <span className="ml-2">{ok ? (converted > QUOTA_TARGET ? `超额 ${converted - QUOTA_TARGET} 株，不找零` : '已足额') : `还差 ${QUOTA_TARGET - converted} 株`}</span>
           </div>
 

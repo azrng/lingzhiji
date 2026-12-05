@@ -1,7 +1,13 @@
 // 动作失败原因 → 玩家可读文案（各功能文档「条件不足态」的统一出口）
+import { MEDITATE_QI_EVERY, REWARD_PASS } from '../game/constants'
+
+// 灵气来源（灵气不足类提示共用，T88）：任务堂奖励每个现实日一次，领过后同一会话内只剩加速时光聚灵。
+// 只写任务堂会把已领奖的玩家引去一场没有资源的加练；数值取自常量，避免文案与规则漂移
+export const QI_SOURCES_TEXT = `任务堂合格 +${REWARD_PASS.qi}（每现实日一次），加速时光每满 ${MEDITATE_QI_EVERY} 天聚灵 +1`
+
 export const REASON_TEXT: Record<string, string> = {
   REALM_LOCKED: '境界不足',
-  NO_QI: '灵气不足，完成任务堂可获得灵气',
+  NO_QI: `灵气不足：${QI_SOURCES_TEXT}`,
   NO_SEED: '种子库存不足，可去坊市购买',
   NO_HERB: '灵草库存不足',
   NOT_EMPTY: '该田已有作物',

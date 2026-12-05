@@ -4,7 +4,7 @@ import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES } from '../game/constants'
 import { monthOf, seedPrice } from '../game/economy'
 import { effDays, hybridForField, seasonAdj, shadeAdj } from '../game/farming'
-import { REASON_TEXT } from './reasonText'
+import { QI_SOURCES_TEXT, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
 
@@ -229,7 +229,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
       g.realm < h.realm
         ? `需${REALM_NAMES[h.realm]}`
         : g.resources.qi < h.qi
-          ? `灵气不足（${g.resources.qi}/${h.qi}），完成任务堂可获得灵气`
+          ? `灵气不足（${g.resources.qi}/${h.qi}），${QI_SOURCES_TEXT}`
           : g.seeds[h.id] < 1
             ? h.hybrid ? '种子库存不足 · 通过相邻灵植相融获得' : '种子库存不足 · 可在下方购买'
             : null

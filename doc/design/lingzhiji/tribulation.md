@@ -113,7 +113,7 @@ TRIB_START 抽题:
 ```
 
 - 倒计时：组件本地 state（`setInterval` 1s 递减）+ 环形/线性进度条；**到 0 发 `TRIB_TIMEOUT` action**（计时器不入档；刷新恢复后当前题计时重置满 20s）
-- 答对反馈：题卡金光脉冲（复用 `fx-flash-gold`）+「劫雷击散」飘字 → 下一题（自动重置输入与聚焦，抄 QuizModal spell 模式）
+- 答对反馈：题卡金光脉冲（复用 `fx-flash-gold`）+「劫雷击散」飘字 → 下一题（自动重置输入与聚焦，抄 QuizModal spell 模式；回车提交延后到按键事件结束，防末题成绩单被同一次回车点掉——T88）
 - 答错反馈：心灯切换熄灭图并轻微下沉 + 显示正确拼写（1.5s）→ 下一题；第 3 错全灭 → 失败屏「雷云未散，择日再渡」→ [回灵田]
 - 成功：9 题答完 → 全屏金光爆发（复用 BreakthroughFlash 样式与 `fx-breakthrough-*` 关键帧）→ realm=9 → 现有 MilestoneScreen 链自动接管（含 §3.5 渡岩段落）
 - reduced-motion：雷云/电光/金光全部静态降级；倒计时为数字+进度条（无动效依赖）

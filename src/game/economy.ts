@@ -122,6 +122,28 @@ export function confiscateField(s: GameState, rng: Rng): boolean {
   return true
 }
 
+// 月末定额自动预填（economy.md §3.3，T88）：按折算值从低到高取整数株，只取不会超额的部分。
+// 补足剩余额度若必须超额（如只剩高阶灵草，一株就超出剩余额度），不替玩家多缴——超额不找零，
+// 留出差额由玩家自己决定；纯函数便于单测，定额面板直接调用
+export function autofillQuotaPlan(
+  inventory: GameState['inventory'],
+  target: number = QUOTA_TARGET,
+): Partial<Record<HerbId, number>> {
+  let need = target
+  const plan: Partial<Record<HerbId, number>> = {}
+  // 复制后排序：HERBS 常量表的原顺序被图集与列表依赖，不能就地排
+  const byRate = [...HERBS].sort((a, b) => convertRate(a) - convertRate(b))
+  for (const herb of byRate) {
+    // 向下取整：剩 3 当量时宁可不取折算 2 的第二株（会超额 1），也不多缴
+    const take = Math.min(inventory[herb.id], Math.floor(need / convertRate(herb)))
+    if (take > 0) {
+      plan[herb.id] = take
+      need -= take * convertRate(herb)
+    }
+  }
+  return plan
+}
+
 // 月末定额结算（economy.md §3.3）：pay=true 时按 plan 缴纳（需足额），否则按欠缴规则处罚
 export function resolveQuota(
   s: GameState,

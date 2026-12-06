@@ -265,16 +265,17 @@ function Testing() {
       {q.kind === 'spell' ? (
         chosen === null ? (
           <div className="flex justify-center gap-3">
+            {/* 窄屏放不下时只让输入框收缩、按钮保持单行（T90）：默认两者按比例收缩，按钮文字会折成多行甚至整行溢出 */}
             <input
               ref={spellInputRef}
               aria-label="拼写英文单词"
               value={spellInput}
               onChange={(e) => setSpellInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && spellInput.trim()) act({ type: 'QUIZ_ANSWER', choice: spellInput }) }}
-              className="min-h-12 w-64 rounded-xl border border-gray-300 px-4 font-serif text-lg tracking-widest"
+              className="min-h-12 w-64 min-w-0 rounded-xl border border-gray-300 px-4 font-serif text-lg tracking-widest"
               placeholder="拼出英文词"
             />
-            <Btn disabled={!spellInput.trim()} onClick={() => act({ type: 'QUIZ_ANSWER', choice: spellInput })}>确认拼写</Btn>
+            <Btn className="shrink-0" disabled={!spellInput.trim()} onClick={() => act({ type: 'QUIZ_ANSWER', choice: spellInput })}>确认拼写</Btn>
           </div>
         ) : (
           <div className="text-center font-serif text-2xl tracking-widest text-gray-600 select-none">{q.word}</div>

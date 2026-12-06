@@ -228,6 +228,7 @@ export default function TribulationScreen() {
               </div>
             ) : (
               <div className="flex justify-center gap-3">
+                {/* 同任务堂拼写行（T90）：窄屏放不下时只让输入框收缩，按钮保持单行 */}
                 <input
                   ref={inputRef}
                   aria-label="拼写英文单词"
@@ -240,13 +241,13 @@ export default function TribulationScreen() {
                     // 提交前确认输入框仍在屏上：反馈期间输入框不渲染，可挡住同一按键重复排入的提交
                     window.setTimeout(() => { if (inputRef.current) onSubmit(input) }, 0)
                   }}
-                  className="min-h-12 w-64 rounded-xl border border-gray-300 bg-gray-50 px-4 font-serif text-lg tracking-widest"
+                  className="min-h-12 w-64 min-w-0 rounded-xl border border-gray-300 bg-gray-50 px-4 font-serif text-lg tracking-widest"
                   placeholder="拼出英文词"
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck={false}
                 />
-                <Btn variant="gold" disabled={!input.trim()} onClick={() => onSubmit(input)}>渡雷</Btn>
+                <Btn variant="gold" className="shrink-0" disabled={!input.trim()} onClick={() => onSubmit(input)}>渡雷</Btn>
               </div>
             )}
           </div>

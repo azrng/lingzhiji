@@ -267,6 +267,37 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(nav.getByRole('button', { name: '处理待决机缘' })).toBeVisible()
     await expect(tips.getByText(/有一份机缘等待抉择/)).toBeVisible()
     expect((await tips.boundingBox())!.height).toBeGreaterThan(60)
+
+    // 键盘 Tab 按桌面的视觉顺序自左向右走顶栏：暂停时间 → 道心 → 设置，再进导航行。
+    // 顶栏窄屏的行序靠 order 调整，DOM 一旦改回窄屏顺序，桌面同一行就会从右往左走。
+    // 从导航行第一个页签倒着 Shift+Tab 取顶栏按钮：弹层关掉后浏览器的顺序焦点起点不固定，从 body 正着走不稳
+    await page.evaluate(() => (document.querySelector('nav[aria-label="场景切换"] button[aria-label="灵田场景"]') as HTMLElement).focus({ preventScroll: true }))
+    const headerOrder: string[] = []
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Shift+Tab')
+      headerOrder.unshift(await page.evaluate(() => {
+        const el = document.activeElement
+        if (!el || !el.closest('header')) return '不在顶栏'
+        return (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ')
+      }))
+    }
+    expect(headerOrder.map((name) => name.slice(0, 4))).toEqual(['暂停时间', '道心 0', '设置'])
+
+    // 切场景回到页面顶部（清点面板、别的场景里都要滚到下面才点得到按钮，回灵田时不该停在页面中段）。
+    // 用键盘切场景：用点击的话 Playwright 会先把页签滚回视野，页面本来就接近顶部，验不到这条
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    await page.evaluate(() => (document.querySelector('nav[aria-label="场景切换"] button[aria-label="藏经阁场景"]') as HTMLElement).focus({ preventScroll: true }))
+    await page.keyboard.press('Enter')
+    await expect(page.locator('section[aria-label="藏经阁场景"]')).toBeVisible()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+    // 进游戏同样回顶：窄屏开始页比视口高，开始按钮在页面底部，点它之前页面已经被滚下去。
+    // 先清掉本用例的存档：带着旧档点开始会先弹覆盖确认，startNewGame 不处理这一步
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => localStorage.clear())
+    await startNewGame(page, 'skip')
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 
   test('首轮收获与要事：真实状态、刷新恢复和委托导航', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { installSfxClick, setBgmScene } from './audio'
 import TopBar from './components/TopBar'
 import FieldGrid from './components/FieldGrid'
@@ -131,6 +131,11 @@ function GameScreen() {
 
   // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）
   const effectiveScene = phase === 'quota' ? 'hall' : scene
+  // 进入游戏与切换场景（含月末结算后自动回灵田）时回到页面顶部：开始页、定额面板都要把按钮滚到眼前才点得到，
+  // 沿用旧滚动位置会让新画面从中段开始（窄屏上顶栏、导航、操作条整屏不见）
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [effectiveScene])
   // 灵田：操作条排在要事与田块之前，首屏即可浇灌 / 吐纳 / 加速；要事条目增减不改变操作条的位置
   const sceneBody = effectiveScene === 'field' ? (
     <><ActionPanel /><JourneyPanel /><FieldGrid /></>

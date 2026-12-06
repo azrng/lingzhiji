@@ -228,6 +228,47 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(nextDay.quizDone).toBe(true) // 奖励锚现实日：游戏日推进不重置
   })
 
+  test('首屏与导航收敛：导航一行、操作条与首块田在首屏、要事空态一行（T91）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    const nav = page.locator('nav[aria-label="场景切换"]')
+    // 五个场景页签与任务堂同在导航行；坊市 / 炼丹 / 仓库 / 图鉴 / 灵植堂 / 功法随场景页签进入，不再有重复入口
+    await expect(nav.getByRole('button')).toHaveCount(6)
+    await expect(nav.getByRole('button', { name: /任务堂 · 今日可领奖励/ })).toBeVisible()
+    await expect(page.locator('section[aria-label="全局行动栏"]')).toHaveCount(0)
+    for (const name of ['坊市', '炼丹', '仓库', '图鉴', '灵植堂', '功法 Lv1']) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+    }
+
+    // 操作条排在要事与灵田之前；默认视口 1280×800 下浇灌 / 加速与首块田的播种入口都在首屏内
+    const order = await page.evaluate(() => {
+      const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top
+      return { actions: top('#journey-actions'), tips: top('section[aria-label="当前要事"]'), fields: top('#journey-fields') }
+    })
+    expect(order.actions).toBeLessThan(order.tips)
+    expect(order.tips).toBeLessThan(order.fields)
+    await expect(page.getByRole('button', { name: '浇灌 1 行动力' })).toBeInViewport()
+    await expect(page.getByRole('button', { name: '加速时光' })).toBeInViewport()
+    await expect(page.getByRole('button', { name: '1 号灵田，选择种子' })).toBeInViewport()
+
+    // 要事无线索时收成一行；有机缘等线索时才展开成卡片（高约 100px 起）
+    const tips = page.getByRole('region', { name: '当前要事' })
+    expect((await tips.boundingBox())!.height).toBeLessThan(60)
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.encounter.pendingChoice = 'buriedCache'
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const card = page.getByRole('alertdialog', { name: /机缘待决/ })
+    await clickButton(card.getByRole('button', { name: '暂且搁下' }))
+    await expect(card).toBeHidden()
+    // 搁下后入口落在导航行，要事展开并给出同一条线索
+    await expect(nav.getByRole('button', { name: '处理待决机缘' })).toBeVisible()
+    await expect(tips.getByText(/有一份机缘等待抉择/)).toBeVisible()
+    expect((await tips.boundingBox())!.height).toBeGreaterThan(60)
+  })
+
   test('首轮收获与要事：真实状态、刷新恢复和委托导航', async ({ page }) => {
     await startNewGame(page, 'finish')
     // 将现有合法存档推进到成熟场景，集中验证收获后的引导与刷新恢复。
@@ -358,11 +399,13 @@ test.describe('灵植记 · 玩家旅程', () => {
     await accelDays(page, 6)
     await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
 
-    // 全局行动栏「炼丹」切场景并定位到炼丹坊页签：炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）
-    const globalBar = page.locator('section[aria-label="全局行动栏"]')
+    // 导航页签进洞府、再选炼丹坊页签（T91 起原全局行动栏的快捷入口并入场景页签）：
+    // 炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）
+    const nav = page.locator('nav[aria-label="场景切换"]')
     const cave = page.locator('section[aria-label="洞府场景"]')
-    await clickButton(globalBar.getByRole('button', { name: '炼丹', exact: true }))
+    await clickButton(nav.getByRole('button', { name: '洞府场景' }))
     await expect(cave).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
     await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
 
     // 三页签走查：图鉴计数行 → 仓库折算合计 → 回炼丹坊
@@ -380,17 +423,16 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 炉位互斥：炼制中全部开炼按钮禁用
     await expect(cave.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
 
-    // 回灵田加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），
-    // 场景页签（洞府）与全局行动栏炼丹入口都亮「丹成可领」徽记
+    // 回灵田加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），场景页签（洞府）亮「丹成可领」徽记
     await clickButton(page.getByRole('button', { name: '灵田场景' }))
     const doneDay = (await readSave(page)).alchemy?.brewing?.doneDay
     expect(doneDay).toBeTruthy()
     await accelDays(page, doneDay!)
-    await expect(page.locator('nav[aria-label="场景切换"]').getByRole('button', { name: '洞府场景' }).getByText(/丹成可领/)).toBeVisible()
-    await expect(globalBar.getByRole('button', { name: '炼丹' }).getByText(/丹成可领/)).toBeVisible()
+    await expect(nav.getByRole('button', { name: '洞府场景' }).getByText(/丹成可领/)).toBeVisible()
 
-    // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放
-    await clickButton(globalBar.getByRole('button', { name: '炼丹' }))
+    // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放；页签态是瞬态 UI 状态，这里显式选到炼丹坊页签
+    await clickButton(nav.getByRole('button', { name: '洞府场景' }))
+    await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
     await clickButton(cave.getByRole('button', { name: '领取' }))
     await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
     const saved = await readSave(page)
@@ -403,9 +445,9 @@ test.describe('灵植记 · 玩家旅程', () => {
     await finishDailyQuiz(page, 'fullScore')
 
     // 场景页签切藏经阁：功课概览只读派生（已领奖励 + 复习计划），委托页签默认激活
-    const globalBar = page.locator('section[aria-label="全局行动栏"]')
+    const nav = page.locator('nav[aria-label="场景切换"]')
     const library = page.locator('section[aria-label="藏经阁场景"]')
-    await clickButton(page.locator('nav[aria-label="场景切换"]').getByRole('button', { name: '藏经阁场景' }))
+    await clickButton(nav.getByRole('button', { name: '藏经阁场景' }))
     await expect(library).toBeVisible()
     await expect(library.getByText(/今日奖励已领 ✓/)).toBeVisible()
     await expect(library.getByText('灵植堂委托 · 第 1 月')).toBeVisible()
@@ -425,8 +467,8 @@ test.describe('灵植记 · 玩家旅程', () => {
     }, SAVE_KEY)
     await page.reload()
     await clickButton(page.getByRole('button', { name: '继续修行' }))
-    // 全局行动栏「灵植堂」切场景并定位到委托页签（场景态瞬态，重进默认委托页）
-    await clickButton(globalBar.getByRole('button', { name: '灵植堂' }))
+    // 导航页签切藏经阁并定位到委托页签（场景态瞬态，重进默认委托页）
+    await clickButton(nav.getByRole('button', { name: '藏经阁场景' }))
     await expect(library.getByText(/青灵草 ×2/)).toBeVisible()
     await clickButton(library.getByRole('button', { name: '接取', exact: true }))
     // 库存 0：交付缺口禁用；放弃不扣库存，本月资格已消耗
@@ -443,7 +485,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     }, SAVE_KEY)
     await page.reload()
     await clickButton(page.getByRole('button', { name: '继续修行' }))
-    await clickButton(globalBar.getByRole('button', { name: '灵植堂' }))
+    await clickButton(nav.getByRole('button', { name: '藏经阁场景' }))
     await clickButton(library.getByRole('button', { name: '接取', exact: true }))
     await clickButton(library.getByRole('button', { name: '交付', exact: true }))
     await expect(library.getByText(/✓ 交付成功：灵石 \+30/)).toBeVisible()

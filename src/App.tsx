@@ -3,7 +3,6 @@ import { installSfxClick, setBgmScene } from './audio'
 import TopBar from './components/TopBar'
 import FieldGrid from './components/FieldGrid'
 import ActionPanel from './components/ActionPanel'
-import GlobalBar from './components/GlobalBar'
 import SceneNav from './components/SceneNav'
 import SceneFrame from './components/SceneFrame'
 import MarketContent from './components/MarketContent'
@@ -132,8 +131,9 @@ function GameScreen() {
 
   // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）
   const effectiveScene = phase === 'quota' ? 'hall' : scene
+  // 灵田：操作条排在要事与田块之前，首屏即可浇灌 / 吐纳 / 加速；要事条目增减不改变操作条的位置
   const sceneBody = effectiveScene === 'field' ? (
-    <><JourneyPanel /><FieldGrid /><ActionPanel /></>
+    <><ActionPanel /><JourneyPanel /><FieldGrid /></>
   ) : effectiveScene === 'market' ? (
     <SceneFrame id="market" label="坊市" sub="灵物往来：种子与灵草，在这里各得其所。">
       <MarketContent />
@@ -156,14 +156,13 @@ function GameScreen() {
         {/* 提示列紧跟顶栏挂载：占位零高度不占布局，提示从顶栏下沿开始排，不压顶栏右侧操作区 */}
         <EventToasts />
         <SceneNav />
-        <GlobalBar />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-5 min-w-0">{sceneBody}</main>
           <DayLog />
         </div>
       </div>
 
-      {/* 弹层：全屏层（任务堂）独占；坊市/洞府三功能/藏经阁委托功法已场景化（T71/T72/T73），月末定额在大殿面板结算 */}
+      {/* 弹层：全屏层（任务堂）独占；坊市 / 洞府 / 藏经阁已场景化（T71/T72/T73），月末定额在大殿面板结算 */}
       {phase !== 'quota' && quizOpen && <QuizModal />}
       {phase !== 'quota' && settingsOpen && <SettingsModal />}
       {/* 入定挂起抉择卡（v10）：day 相自动弹出、z-60 模态；quota 相不弹（定额优先）；入定出关面板打开时延迟弹出

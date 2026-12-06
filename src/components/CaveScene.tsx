@@ -6,9 +6,9 @@ import WarehouseContent from './WarehouseContent'
 import AlchemyContent from './AlchemyContent'
 
 // 洞府场景（T72，scenes.md §2.2）：图鉴 / 仓库 / 炼丹坊三页签内嵌现有功能，逻辑零改动。
-// 页签态放 uiStore 而非局部 useState：全局行动栏入口要「切场景 + 定位页签」（scenes.md §2.1），
+// 页签态放 uiStore 而非局部 useState：场景外的入口要「切场景 + 定位页签」（如筑基成绩单的「查看图鉴」），
 // 洞府页签在场景未挂载时也需被定位。
-// 页签 accessible name 用「X 页」与全局行动栏同名入口（图鉴/仓库/炼丹）区分，避免 e2e 定位撞车
+// 页签 accessible name 用「X 页」与场景页签（「洞府场景」）区分，避免自动化定位撞车
 const TABS: { id: CaveTab; label: string; desc: string }[] = [
   { id: 'codex', label: '图鉴', desc: '灵植图鉴：收集进度、灵草详情与变异记录（只读）' },
   { id: 'warehouse', label: '仓库', desc: '查看成品灵草库存与定额储备折算；出售请去坊市' },

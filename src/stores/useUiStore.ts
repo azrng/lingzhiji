@@ -20,7 +20,7 @@ export type BreakthroughFlash = { realmName: string }
 // M5 场景（scenes.md §2.1）：瞬态 UI 状态不入档，载入默认灵田
 export type SceneId = 'field' | 'library' | 'market' | 'hall' | 'cave'
 
-// 洞府功能页签（T72，scenes.md §2.2）：全局行动栏入口要「切场景 + 定位页签」，页签态入 uiStore
+// 洞府功能页签（T72，scenes.md §2.2）：场景外入口要「切场景 + 定位页签」（如筑基成绩单查看图鉴），页签态入 uiStore
 export type CaveTab = 'codex' | 'warehouse' | 'alchemy'
 
 // 藏经阁功能页签（T73，scenes.md §2.2）：灵植堂委托 / 功法，定位口径同洞府

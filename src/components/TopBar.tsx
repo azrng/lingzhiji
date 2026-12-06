@@ -27,28 +27,53 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
   const monthEndText = `月末 · 请准备定额，约 ${secondsLeft} 秒后结算`
 
   return (
-    <header className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-4 py-4 mb-5 grid grid-cols-2 items-center gap-3 sm:px-5 md:flex md:gap-5 lg:gap-8 md:flex-wrap">
-      <div className="order-1 md:order-none flex items-center gap-3 md:pr-4 md:border-r border-gray-200">
+    // 窄屏：品牌与入口同一行，时日 / 境界 / 资源各占整行；md 起横向排开，放不下时整块换行（按钮不逐字折行）
+    <header className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-3 py-3 mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 sm:px-5 md:py-4 md:gap-5 lg:gap-6">
+      <div className="flex items-center gap-3 md:pr-4 md:border-r border-gray-200">
         <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary-700 font-serif text-2xl text-gray-50">植</div>
-        <div><div className="font-serif text-xl tracking-widest text-primary-900">灵植记</div><div className="text-xs text-gray-500">青云宗 · 灵植堂</div></div>
+        <div><div className="font-serif text-xl tracking-widest text-primary-900">灵植记</div><div className="hidden text-xs text-gray-500 sm:block">青云宗 · 灵植堂</div></div>
       </div>
-      <div className="order-2 md:order-none">
-        <div className="text-xs text-gray-500 tracking-widest">入宗时日</div>
-        <div className="mt-1 text-base text-info-600 font-semibold tracking-wide">
-          第 {monthOf(g.day)} 月 · 第 {monthDay} 天
-          <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
-        </div>
-        {/* 计时提示按优先级取第一条命中的：手动暂停 > 机缘挂起 > 定额清点中 > 弹窗期间冻结 > 非灵田场景 > 正常倒计时 */}
-        <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : g.phase === 'quota' ? monthEndText : modalBlocking ? `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒` : scenePause ? `离开灵田 · 计时已暂停 · 剩余 ${secondsLeft} 秒` : monthDay === 30 ? monthEndText : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
-        <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
+      <div className="ml-auto flex shrink-0 items-center gap-2 md:order-last md:gap-3">
+        {/* 道心徽标（real-day.md §4）：🕯 + 连胜数，当日已打卡 ✓ / 未打卡 ⚠，点击开修行日历 */}
+        <button
+          onClick={() => setCalendarOpen(true)}
+          title={checkedToday ? '今日已打卡 · 点击查看修行日历' : '今日未打卡：完成 10 题即算，答错也算 · 点击查看修行日历'}
+          className={`min-h-11 px-2 sm:px-3 py-2 rounded-xl text-sm font-medium border whitespace-nowrap flex items-center gap-1.5 ${
+            checkedToday ? 'bg-success-50 border-success-200 text-success-500' : 'bg-warning-50 border-warning-200 text-warning-500'
+          }`}
+        >
+          {/* 道心烛火图标（roadmap-assets.md #11）：替换原 emoji 🕯 兜底 */}
+          <img src={assetUrl('icon-daoxin-candle.webp')} alt="" aria-hidden width={18} height={18} className="flex-none" />
+          <span>道心 {g.streak.count}</span>
+          <span aria-label={checkedToday ? '今日已打卡' : '今日未打卡'}>{checkedToday ? '✓' : '⚠'}</span>
+        </button>
+        <button onClick={() => setSettingsOpen(true)} className="min-h-11 px-3 sm:px-4 py-2 rounded-xl text-sm font-medium bg-gray-50 text-gray-700 border border-gray-300 hover:bg-gray-150 whitespace-nowrap">
+          设置
+        </button>
       </div>
-      <div className="order-3 md:order-none min-w-0 md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">
-        <div className="text-xs text-gray-500 tracking-widest">当前境界</div>
-        <div className="text-base text-info-600 font-semibold">{REALM_NAMES[g.realm]}</div>
-        <div className="w-36 h-2 bg-gray-200 rounded-full overflow-hidden mt-1">
-          <div className="h-full bg-gold rounded-full" style={{ width: `${pct}%` }} />
+      {/* 时日与暂停开关并排：暂停按钮不再独占一行 */}
+      <div className="flex basis-full min-w-0 items-center gap-2 md:basis-auto">
+        <div className="min-w-0">
+          <div className="hidden text-xs text-gray-500 tracking-widest md:block">入宗时日</div>
+          <div className="text-base text-info-600 font-semibold tracking-wide md:mt-1">
+            第 {monthOf(g.day)} 月 · 第 {monthDay} 天
+            <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
+          </div>
+          {/* 计时提示按优先级取第一条命中的：手动暂停 > 机缘挂起 > 定额清点中 > 弹窗期间冻结 > 非灵田场景 > 正常倒计时 */}
+          <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : g.phase === 'quota' ? monthEndText : modalBlocking ? `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒` : scenePause ? `离开灵田 · 计时已暂停 · 剩余 ${secondsLeft} 秒` : monthDay === 30 ? monthEndText : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
         </div>
-        <div className="text-xs text-gray-500 mt-0.5">修为 {g.cultivation}/{g.realm >= 9 ? '—' : next}</div>
+        <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 shrink-0 whitespace-nowrap text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
+      </div>
+      <div className="basis-full min-w-0 md:basis-auto md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">
+        <div className="hidden text-xs text-gray-500 tracking-widest md:block">当前境界</div>
+        {/* 窄屏把境界名 / 进度条 / 修为排成一行，省掉两行标签 */}
+        <div className="flex flex-wrap items-center gap-x-2 md:block">
+          <div className="text-base text-info-600 font-semibold">{REALM_NAMES[g.realm]}</div>
+          <div className="h-2 flex-1 bg-gray-200 rounded-full overflow-hidden md:flex-none md:w-36 md:mt-1">
+            <div className="h-full bg-gold rounded-full" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="text-xs text-gray-500 md:mt-0.5">修为 {g.cultivation}/{g.realm >= 9 ? '—' : next}<span className="ml-1.5" title="修炼加成等级；详情与进阶见藏经阁「功法」页">功法 Lv{g.gongfa}</span></div>
+        </div>
         {/* 雷云压顶状态条（T83）：pending 且未在会话中才显示；quota 相禁开（引擎同拒 INVALID_PHASE），按钮灰显并提示 */}
         {g.tribulation.status === 'pending' && !g.tribulation.session && (
           <button
@@ -59,13 +84,13 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
               if (r.ok) setTribScreen(true)
             }}
             title={g.phase === 'quota' ? '月末清点中，结算后可开劫' : '修为圆满，雷云压顶：9 道劫雷限时拼写，3 盏心灯容错，失败零损耗可重试'}
-            className="fx-trib-glow mt-2 min-h-11 w-full px-3 py-2 rounded-xl text-xs font-semibold tracking-wider bg-gold text-gray-50 hover:bg-warning-400 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="fx-trib-glow mt-2 min-h-11 basis-full w-full px-3 py-2 rounded-xl text-xs font-semibold tracking-wider bg-gold text-gray-50 hover:bg-warning-400 disabled:opacity-60 disabled:cursor-not-allowed md:basis-auto"
           >
             ⚡ 雷云压顶 · 渡劫
           </button>
         )}
       </div>
-      <div className="order-5 md:order-none col-span-2 flex items-center gap-x-4 gap-y-2 flex-wrap text-sm rounded-xl bg-primary-50/70 px-3 py-2">
+      <div className="basis-full flex items-center gap-x-3 gap-y-2 flex-wrap text-sm rounded-xl bg-primary-50/70 px-3 py-2 md:basis-auto">
         <Res col={0} row={0} label="灵石" value={g.resources.stones} />
         <Res col={1} row={0} label="贡献" value={g.resources.contribution} />
         {/* 与 Res 同构（上行图标+数值、下行二字标签），上限并入数值展示保证上限变化时当前值清晰 */}
@@ -78,25 +103,6 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
           <div className="text-xs text-gray-600 mt-0.5">灵气</div>
         </div>
         <Res col={3} row={0} label="心得" value={g.resources.insight} />
-      </div>
-      <div className="order-4 md:order-none ml-auto flex items-center gap-3">
-        <span className="text-xs text-gray-600" title="修炼加成等级；详情与进阶见下方「功法」按钮">功法 Lv{g.gongfa}</span>
-        {/* 道心徽标（real-day.md §4）：🕯 + 连胜数，当日已打卡 ✓ / 未打卡 ⚠，点击开修行日历 */}
-        <button
-          onClick={() => setCalendarOpen(true)}
-          title={checkedToday ? '今日已打卡 · 点击查看修行日历' : '今日未打卡：完成 10 题即算，答错也算 · 点击查看修行日历'}
-          className={`min-h-11 px-3 py-2 rounded-xl text-sm font-medium border flex items-center gap-1.5 ${
-            checkedToday ? 'bg-success-50 border-success-200 text-success-500' : 'bg-warning-50 border-warning-200 text-warning-500'
-          }`}
-        >
-          {/* 道心烛火图标（roadmap-assets.md #11）：替换原 emoji 🕯 兜底 */}
-          <img src={assetUrl('icon-daoxin-candle.webp')} alt="" aria-hidden width={18} height={18} className="flex-none" />
-          <span>道心 {g.streak.count}</span>
-          <span aria-label={checkedToday ? '今日已打卡' : '今日未打卡'}>{checkedToday ? '✓' : '⚠'}</span>
-        </button>
-        <button onClick={() => setSettingsOpen(true)} className="min-h-11 px-4 py-2 rounded-xl text-sm font-medium bg-gray-50 text-gray-700 border border-gray-300 hover:bg-gray-150">
-          设置
-        </button>
       </div>
       {calendarOpen && <CalendarModal onClose={() => setCalendarOpen(false)} />}
     </header>

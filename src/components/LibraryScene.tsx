@@ -8,8 +8,8 @@ import CommissionContent from './CommissionContent'
 import GongfaContent from './GongfaContent'
 
 // 藏经阁场景（T73，scenes.md §2.2）：功课概览卡 + 灵植堂委托 / 功法两页签内嵌现有功能，逻辑零改动。
-// 页签态放 uiStore 而非局部 useState：全局行动栏入口要「切场景 + 定位页签」（scenes.md §2.1），
-// 藏经阁页签在场景未挂载时也需被定位。页签 accessible name 用「X 页」与全局行动栏同名入口（灵植堂/功法）区分
+// 页签态放 uiStore 而非局部 useState：场景外的入口要「切场景 + 定位页签」（scenes.md §2.1，如灵田要事的「查看委托」），
+// 藏经阁页签在场景未挂载时也需被定位。页签 accessible name 用「X 页」与场景页签（「藏经阁场景」）区分
 const TABS: { id: LibraryTab; label: string; desc: string }[] = [
   { id: 'commission', label: '委托', desc: '灵植堂委托：交付灵草换奖励，不消耗行动力；每月最多接取 1 份' },
   { id: 'gongfa', label: '功法', desc: '查看功法加成；攒足心得与贡献可进阶' },

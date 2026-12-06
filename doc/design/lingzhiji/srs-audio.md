@@ -4,12 +4,13 @@ doc_type: design
 module: lingzhiji
 feature: learning-enhance
 status: approved
-last_updated: 2026-11-17
+last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/lingzhiji/quiz.md
   - doc/design/lingzhiji/audio-impl.md
   - doc/design/lingzhiji/save.md
+  - doc/design/lingzhiji/quiz-hint.md
   - doc/design/lingzhiji/roadmap-assets.md
 ---
 
@@ -64,6 +65,7 @@ interface FsrsCardLite {
 新词配额照旧按境界（练气 1-3 层 3 复习 7 新词 → 改为「到期词优先，上限仍按境界配额」）。
 
 **作答评级**（4 选 1 无法区分 Hard/Good）：答对 = Good，答错 = Again；先学阶段展示过的词首见记 Good（学过即记忆起点）。
+例外（2026-12-06，[quiz-hint.md](quiz-hint.md)）：任务堂作答前用过答题提示的题，答对降为 Hard——用提示说明记忆不稳，复习更早重现（实测新词 Hard +2 天 / Good +3 天 / Again +1 天，同一张卡再次复习仍保持 Hard 早于 Good）；渡劫不开放提示，评级不变。
 ts-fsrs `next(card, now, rating)` 纯函数计算下一状态，引擎层零时间依赖（now 注入，与 clock.ts 同模式）。
 
 **迁移（v3→v4，一次性）**：
@@ -119,7 +121,7 @@ interface QuestionType {
 
 - 分配策略：解锁池内按场次加权随机（前 20 场 80% w2c / 20% 其他；之后四题型均衡）；
   先学阶段的新词下一场固定出 w2c（刚学的词先认读再拼写）
-- **spell 与 SRS 评级**：拼写对 = Good；答错 = Again（第一反应才算记忆，次日重现）
+- **spell 与 SRS 评级**：拼写对 = Good；答错 = Again（第一反应才算记忆，次日重现）；用答题提示（显露首字母）后拼对 = Hard（[quiz-hint.md](quiz-hint.md)）
 - 场次统计沿用既有 `libs[lib].sessions`（旧档已完成场次直接生效，无需迁移）
 
 ### 3.5 存档 v4 与校验

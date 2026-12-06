@@ -520,6 +520,7 @@ test.describe('灵植记 · 玩家旅程', () => {
         idx: 0,
         answers: Array(10).fill(null),
         phase: 'testing',
+        hints: Array(10).fill(null),
       }
       localStorage.setItem(key, JSON.stringify(data))
     }, SAVE_KEY)
@@ -529,6 +530,9 @@ test.describe('灵植记 · 玩家旅程', () => {
     const dialog = page.getByRole('dialog', { name: '任务堂' })
     await expect(dialog.getByText('灵种拼写')).toBeVisible()
 
+    // 进题焦点落拼写输入框（T89 补挂输入框 ref；此前注释声称落输入框但 ref 未挂上）
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('拼写英文单词')
+
     // 故意拼错并回车提交：反馈与「下一题」必须停留、进度不前进（修复前同一次回车会点掉「下一题」直接跳题）
     await dialog.getByLabel('拼写英文单词').fill('xxxx')
     await dialog.getByLabel('拼写英文单词').press('Enter')
@@ -537,6 +541,126 @@ test.describe('灵植记 · 玩家旅程', () => {
     await page.waitForTimeout(400)
     await expect(dialog.getByText(/✗ 正确答案/)).toBeVisible()
     await expect(dialog.getByText('1/10', { exact: true })).toBeVisible()
+  })
+
+  test('答题提示：四题型排除/首字母 → 用尽灰显 → 刷新恢复 → 跨现实日重置（DES-LINGZHIJI-QUIZ-HINT-001，T89）', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    // 注入四题型混合测验（spell / c2w / listen 正常游玩数场后才解锁，注入保证确定性）：
+    // 每日 3 次依次用在拼写 → 释义 → 反选，第 4 题（听音）验证用尽态；跨日后在同一题补验听音排除
+    const questions = [
+      { word: 'moon', meaning: 'n. 月亮', from: 'review', opts: [], kind: 'spell' },
+      { word: 'abandon', meaning: 'v. 放弃', from: 'review', opts: ['v. 放弃', 'n. 机场', 'n. 角度', 'n. 动物'], kind: 'w2c' },
+      { word: 'harvest', meaning: 'n. 收成', from: 'review', opts: ['harvest', 'airport', 'angle', 'animal'], kind: 'c2w' },
+      { word: 'river', meaning: 'n. 河流', from: 'review', opts: ['river', 'cloud', 'field', 'seed'], kind: 'listen' },
+      ...['stone', 'cloud', 'field', 'seed', 'root', 'leaf'].map((w) => ({ word: w, meaning: `n. ${w}`, from: 'review', opts: [`n. ${w}`, 'n. 甲', 'n. 乙', 'n. 丙'], kind: 'w2c' })),
+    ]
+    await page.evaluate(({ key, questions }) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.quizDaily.session = { lib: 'cet4', questions, idx: 0, answers: Array(10).fill(null), phase: 'testing', hints: Array(10).fill(null) }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, { key: SAVE_KEY, questions })
+    const openQuiz = async () => {
+      await page.reload()
+      await clickButton(page.getByRole('button', { name: '继续修行' }))
+      await clickButton(page.getByRole('button', { name: /任务堂 · 今日可领奖励/ }))
+    }
+    const dialog = page.getByRole('dialog', { name: '任务堂' })
+    // 被排除选项的无障碍名带「提示已排除」后缀，提示按钮按自身三种文案定位
+    const hintBtn = dialog.getByRole('button', { name: /^(💡 提示|已用提示|今日提示已用完)/ })
+    const excluded = dialog.locator('.grid button:disabled')
+    const hintState = () => page.evaluate((key) => {
+      const q = JSON.parse(localStorage.getItem(key)!).game.quizDaily
+      return { used: q.hintsUsedToday, hints: q.session.hints, idx: q.session.idx }
+    }, SAVE_KEY)
+    await openQuiz()
+
+    // 1) 拼写题用提示：只显露首字母、不代填输入框，焦点留在输入框
+    await expect(hintBtn).toHaveText('💡 提示（剩 3）')
+    await clickButton(hintBtn)
+    await expect(dialog.getByText('首字母：m')).toBeVisible()
+    await expect(dialog.getByLabel('拼写英文单词')).toHaveValue('')
+    await expect(hintBtn).toHaveText('已用提示')
+    await expect(hintBtn).toBeDisabled()
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('拼写英文单词')
+    // 拼写题已用标记存 ''（首字母不入档，由题面现算）
+    const afterSpell = await hintState()
+    expect(afterSpell.used).toBe(1)
+    expect(afterSpell.hints.slice(0, 4)).toEqual(['', null, null, null])
+
+    // 刷新恢复：首字母标记与已用次数原样（测验中途关页再进）
+    await openQuiz()
+    await expect(dialog.getByText('首字母：m')).toBeVisible()
+    await expect(hintBtn).toHaveText('已用提示')
+    expect((await hintState()).used).toBe(1)
+    await dialog.getByLabel('拼写英文单词').fill('moon')
+    await clickButton(dialog.getByRole('button', { name: '确认拼写' }))
+    await expect(dialog.getByText(/✓ 正确/)).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '下一题' }))
+
+    // 2) 释义题用提示：恰好排除一个错误释义（灰显划线不可点），正确项始终可选；焦点交还首个可选项
+    await expect(hintBtn).toHaveText('💡 提示（剩 2）')
+    await clickButton(hintBtn)
+    await expect(excluded).toHaveCount(1)
+    const excludedMeaning = (await excluded.innerText()).trim()
+    expect(['n. 机场', 'n. 角度', 'n. 动物']).toContain(excludedMeaning)
+    expect(await excluded.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain('line-through')
+    await expect(dialog.getByRole('button', { name: 'v. 放弃', exact: true })).toBeEnabled()
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.trim())).toBe((await dialog.locator('.grid button:not([disabled])').first().innerText()).trim())
+    expect((await hintState()).hints[1]).toBe(excludedMeaning)
+
+    // 刷新恢复：排除的是同一项，次数不重置
+    await openQuiz()
+    await expect(excluded).toHaveText(excludedMeaning)
+    expect((await hintState()).used).toBe(2)
+    await clickButton(dialog.getByRole('button', { name: 'v. 放弃', exact: true }))
+    await expect(dialog.getByText(/✓ 正确/)).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '下一题' }))
+
+    // 3) 反选题用提示：排除一个错误单词
+    await expect(hintBtn).toHaveText('💡 提示（剩 1）')
+    await clickButton(hintBtn)
+    const excludedWord = (await excluded.innerText()).trim()
+    expect(['airport', 'angle', 'animal']).toContain(excludedWord)
+    await clickButton(dialog.getByRole('button', { name: 'harvest', exact: true }))
+    await expect(dialog.getByText(/✓ 正确/)).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '下一题' }))
+
+    // 4) 用尽态：不弹窗，按钮灰显「今日提示已用完」，四个选项都可选
+    await expect(dialog.getByText('听音辨词')).toBeVisible()
+    await expect(hintBtn).toHaveText('今日提示已用完')
+    await expect(hintBtn).toBeDisabled()
+    await expect(dialog.locator('.grid button:disabled')).toHaveCount(0)
+    expect(await hintState()).toMatchObject({ used: 3, idx: 3 })
+
+    // 5) 跨现实日（调试面板走真实 syncRealDay）：次数恢复 3，进行中的会话保留；听音题补验排除错误单词
+    await clickButton(dialog.getByRole('button', { name: '关闭任务堂' }))
+    await expect(dialog).toBeHidden()
+    await page.goto('/lingzhiji/?debug=1')
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(page.getByRole('button', { name: '🐞 调试' }))
+    await clickButton(page.getByRole('button', { name: '跳现实日 +1' }))
+    expect((await hintState()).used).toBe(0)
+    await clickButton(page.getByRole('button', { name: /任务堂 · 今日可领奖励/ }))
+    await expect(dialog.getByText('听音辨词')).toBeVisible()
+    await expect(hintBtn).toHaveText('💡 提示（剩 3）')
+    await clickButton(hintBtn)
+    await expect(excluded).toHaveCount(1)
+    expect(['cloud', 'field', 'seed']).toContain((await excluded.innerText()).trim())
+    await clickButton(dialog.getByRole('button', { name: 'river', exact: true }))
+    await clickButton(dialog.getByRole('button', { name: '下一题' }))
+
+    // 6) 次数跨场次共享：答完本场确认后开加练，从剩余次数（剩 2）继续扣
+    for (let i = 0; i < 6; i++) {
+      await clickButton(dialog.locator('.grid button:not([disabled])').first())
+      await clickButton(dialog.getByRole('button', { name: /下一题|查看结果/ }))
+    }
+    await clickButton(dialog.getByRole('button', { name: '确认结果，领取奖励' }))
+    await expect(dialog).toBeHidden()
+    await clickButton(page.getByRole('button', { name: /任务堂 · 今日奖励已领 ✓/ }))
+    await clickButton(dialog.getByRole('button', { name: '加练一场' }))
+    await clickButton(dialog.getByRole('button', { name: '已看完，开始测验' }))
+    await expect(hintBtn).toHaveText('💡 提示（剩 2）')
+    await expect(dialog.locator('.grid button:disabled')).toHaveCount(0)
   })
 
   test('筑基渡劫走查：雷云压顶开劫 → 三错失败零损耗 → 再渡金身筑基（DES-LINGZHIJI-TRIBULATION-001，T83）', async ({ page }) => {
@@ -561,6 +685,8 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(trib).toBeVisible()
     await expect(trib.getByText('第 1/9 道')).toBeVisible()
     await expect(trib.getByRole('timer')).toContainText(/⏳ \d+s/)
+    // 渡劫不开放答题提示（quiz-hint.md）：限时拼写是考验仪式，界面无提示入口
+    await expect(trib.getByRole('button', { name: /提示/ })).toHaveCount(0)
 
     // 首渡连错三题：心灯尽灭 → 反馈清场后转失败屏「雷云未散」（渡劫层同一 dialog 切换内容）
     for (let i = 0; i < 3; i++) {

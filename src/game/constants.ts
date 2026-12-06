@@ -107,6 +107,9 @@ export const HARVEST_PRIME_BONUS = 1
 // 任务堂（PRD §8.2）
 export const QUIZ_PASS = 6
 export const QUIZ_SIZE = 10
+// 任务堂答题提示（DES-LINGZHIJI-QUIZ-HINT-001，随存档 v14）：每现实日 3 次，跨场次与加练共享；
+// 与 DAILY_AP=3 同节奏口径，跨现实日由 clock.syncRealDay 随 quizDaily.done 一并清零
+export const QUIZ_DAILY_HINTS = 3
 export const REWARD_PASS = { qi: 3, contribution: 5, insight: 8 }
 export const REWARD_FULL = { insight: 4 } // 满分额外心得
 export const REWARD_FAIL = { qi: 1, insight: 2 }

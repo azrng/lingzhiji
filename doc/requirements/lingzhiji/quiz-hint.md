@@ -2,7 +2,7 @@
 doc_id: REQ-LINGZHIJI-QUIZ-HINT-001
 doc_type: requirement
 module: lingzhiji
-status: in-review
+status: approved
 last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md

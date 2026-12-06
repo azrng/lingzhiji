@@ -2,7 +2,7 @@
 doc_id: DES-LINGZHIJI-QUIZ-HINT-001
 doc_type: design
 module: lingzhiji
-status: in-review
+status: approved
 last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/quiz-hint.md
@@ -45,6 +45,7 @@ relations:
 - 题卡下方加提示按钮「💡 提示（剩 N）」：仅作答前（`chosen === null`）、本题未用且 `hintsUsedToday < 3` 时可用；点击 `QUIZ_HINT` 后按钮就地灰显为「已用提示」。次数用尽时按钮不可用并显示「今日提示已用完」。按钮不抢焦点：点击后焦点交还作答区（选项首项或拼写输入框）。
 - 选择题被排除项：对应选项按钮灰显、删除线、不可点击（`disabled`）；刷新后按 `session.hints[idx]` 恢复同一排除项。
 - spell 已用提示：输入区上方显示「首字母：X」；不自动填入输入框。
+- 落地细节：按钮用共用 `Btn`（secondary）；禁用态保留名称并写明原因（已用提示 / 今日提示已用完），不靠降低透明度表达；悬停说明「选择题排除一个错误项，拼写题显露首字母」；作答后按钮保留但禁用（不可补用）。排除项的无障碍名称带「（提示已排除）」后缀，作答后仍保留划线以便回看。拼写题进题即聚焦输入框（T89 补挂输入框 ref：T88 时注释声称「焦点落输入框」，但 ref 未挂到输入框上、实际未聚焦）。
 - 渡劫（TribulationScreen）不加提示入口，本次零改动。
 - 每日剩余次数 = `QUIZ_DAILY_HINTS − hintsUsedToday`，跨场次自然共享。
 
@@ -90,4 +91,12 @@ error = 次数用尽「今日提示已用完」（灰显，不弹窗）；no-per
 
 ## 验证与阶段门控
 
-需求与设计均为 in-review，用户确认后置 approved 进入阶段 1 实施；实现后运行 typecheck、vitest、e2e 与实机走查，桌面 / 窄屏双视口截图核对提示按钮与排除展示。
+需求与设计于 2026-12-06 经用户确认置 approved 后进入阶段 1；阶段 1 验证方式为 typecheck、vitest、e2e 与实机走查（桌面 / 窄屏双视口截图核对提示按钮与排除展示），结果见落地记录。
+
+## 落地记录（2026-12-06）
+
+- 改动范围：`constants.ts`（`QUIZ_DAILY_HINTS`）、`types.ts`（`QuizSession.hints`、`quizDaily.hintsUsedToday`、`QUIZ_HINT`、`NO_HINTS`）、`clock.ts`（跨现实日清零）、`quiz.ts`（`useHint`，`answer` 传 hinted）、`srs.ts`（`grade` 可选参 hinted）、`engine.ts`（初始态与动作接线）、`save.ts`（v14 迁移与校验，判对复用 `isCorrectChoice`）、`reasonText.ts`、`QuizModal.tsx`；渡劫 `TribulationScreen` 零改动。
+- 实测 FSRS（ts-fsrs 当前参数、短期记忆关闭）：新词 Hard +2 天 / Good +3 天 / Again +1 天；同一张卡再次复习，Hard 态卡 Hard +4 天 vs Good +7 天、Good 态卡 Hard +9 天 vs Good +14 天；稳定卡（stability 10）Hard +23 天 vs Good +32 天。Hard 在各记忆状态下都早于 Good，验收标准「提示后答对复习更早」成立。
+- 验证：`npm run typecheck` 通过；vitest 321/321（新增 `quiz-hint.test.ts` 17 例，`clock.test.ts` 补跨日清零断言，9 个测试文件的存档版本锁 13 → 14）；e2e 12/12（新增提示路径用例：四题型 → 用尽 → 刷新恢复 → 调试面板跨现实日 → 加练共享；渡劫用例补「无提示入口」断言）；`npm run build` 通过；生产构建 preview 上桌面 1280×800、窄屏 390×844、纯键盘三遍走查无控制台错误，窄屏无横向溢出。
+- 用例有效性自检（变异）：去掉 Hard 降级、错误选项池不排除正确项、`answer` 不传 hinted、用提示后不交还焦点——四处变异均被对应用例或 e2e 抓住。
+- 走查发现（范围外，未处理）：窄屏 390 宽下拼写题「确认拼写」按钮文字折成两行（输入框固定 `w-64` 所致，T89 之前已存在），建议另行修复。

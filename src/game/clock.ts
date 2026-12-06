@@ -59,9 +59,10 @@ export function syncRealDay(state: GameState, nowMs: number): { state: GameState
       })
     }
   }
-  // 跨现实日重置测验奖励锚（time-decouple.md §3.4）：quizDaily.done 语义 = 本现实日已领奖励，
-  // 不再随游戏日推进重置；进行中的会话保留可续答
+  // 跨现实日重置测验奖励锚与提示次数（time-decouple.md §3.4 / quiz-hint.md）：quizDaily.done 语义 =
+  // 本现实日已领奖励，不再随游戏日推进重置；进行中的会话保留可续答；提示次数随同清零（次日恢复 3 次）
   s.quizDaily.done = false
+  s.quizDaily.hintsUsedToday = 0
   s.realDay.today = today
   return { state: s, changed: true }
 }

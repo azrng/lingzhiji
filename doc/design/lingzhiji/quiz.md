@@ -4,12 +4,13 @@ doc_type: design
 module: lingzhiji
 feature: quiz
 status: approved
-last_updated: 2026-11-30
+last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
   - doc/design/lingzhiji/core-loop.md
   - doc/design/lingzhiji/progression.md
+  - doc/design/lingzhiji/quiz-hint.md
   - doc/contracts/lingzhiji.md
 ---
 
@@ -58,6 +59,7 @@ idle ─开始─► learning ─看完本场新词─► testing ─答满 10 �
 - 生成后锁定本场词库与单词；`learning` 相位展示本场**新词**及释义，复习词不提前展示答案
 - 每题词→中文释义 4 选 1；答后立即显示正确释义再进下一题
 - 作答与推进校验：`QUIZ_LEARNED` 仅在 `learning` 相位有效；`QUIZ_ANSWER` 的选项必须是当前题目的 4 个选项之一，否则拒绝 `INVALID_TARGET` 且不记录作答（防止导入的非法存档或重复提交污染统计）
+- 答题提示（2026-12-06，[quiz-hint.md](quiz-hint.md)）：作答前可用 `QUIZ_HINT`——选择题随机排除一个错误选项、spell 显露首字母；每题 1 次、每现实日 3 次（`quizDaily.hintsUsedToday`，跨场次与加练共享，跨现实日恢复）；用过提示的题答对记 Hard。不改抽题、奖励、合格线与题量，渡劫不适用；细则以 quiz-hint.md 为准
 - 释义清理（词库装载时 `cleanMeaning`，v1→v3 演进）：同一词性下完全重复的释义段只展示一次（v1/v2 段级去重与覆盖丢弃）；**v3（T59）** 同词性多段义项部分重叠时合并为一段做义项级去重（探针残留 1503/8459 条），纯拉丁义项视为数据源词性残迹过滤（如 urban 的「adj. a.」）；只重建真合并的组，单段保留原文格式；全残迹脏档回退原文防空释义。不同词性或不同释义均保留；清理同时作用于学习展示与选项生成
 - 干扰项：从当前库 PRNG 抽取 3 个，排除本词、同一非空 `group` 词，以及与正确释义存在完全相同释义片段的词；4 个释义须不同。片段重合只识别明确的字面重复，不能覆盖所有近义表达；凑不齐时提示词库问题，保留已有进度。进行中的存档沿用已生成的题目。`group` 由 `scripts/word-groups.ts` 按释义片段包含关系自动生成（2026-11-15 填充，口径见契约 CON-LINGZHIJI-WLIB-001），运行时规则不变。
 - 中断恢复：从当前 `idx` 继续，已答记录保留；未完成可返回经营，但不能结束当天

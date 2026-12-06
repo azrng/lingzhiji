@@ -41,16 +41,19 @@ function fromCard(card: Card, todayIdx: number): FsrsCardLite {
   }
 }
 
-// 一次记忆事件：correct 映射 Good / Again；首见词从空卡起步（先学后测答对即 Good 起步）
+// 一次记忆事件：correct 映射 Good / Again；hinted（本题用过提示）时答对降为 Hard——
+// 用提示说明记忆不稳，复习应更早重现（DES-LINGZHIJI-QUIZ-HINT-001）；首见词从空卡起步
 export function grade(
   cards: Record<string, FsrsCardLite>,
   word: string,
   todayIdx: number,
   correct: boolean,
+  hinted = false,
 ): FsrsCardLite {
   const lite = cards[word]
   const card = lite ? toCard(lite, todayIdx) : createEmptyCard(dayToDate(todayIdx))
-  const nextCard = engine.next(card, dayToDate(todayIdx), correct ? Rating.Good : Rating.Again).card
+  const rating = !correct ? Rating.Again : hinted ? Rating.Hard : Rating.Good
+  const nextCard = engine.next(card, dayToDate(todayIdx), rating).card
   return fromCard(nextCard, todayIdx)
 }
 

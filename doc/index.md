@@ -40,4 +40,4 @@ last_updated: 2026-12-06
 | lingzhiji | 杂交与委托种植目标（T80） | 设计 | `design/lingzhiji/farming-goals.md` | approved | DES-LINGZHIJI-FARMING-GOALS-001 → REQ-LINGZHIJI-FARMING-GOALS-001 |
 | lingzhiji | M5 场景系统（T71–T73） | 需求 | `requirements/lingzhiji/scenes.md` | approved | REQ-LINGZHIJI-SCENES-001 |
 | lingzhiji | M5 场景系统（T71–T73） | 设计 | `design/lingzhiji/scenes.md` | approved | DES-LINGZHIJI-SCENES-001 → REQ-LINGZHIJI-SCENES-001 |
-| lingzhiji | 任务堂答题提示（T89） | 需求 / 设计 | `requirements/lingzhiji/quiz-hint.md` / `design/lingzhiji/quiz-hint.md` | in-review | REQ-LINGZHIJI-QUIZ-HINT-001 → DES-LINGZHIJI-QUIZ-HINT-001 |
+| lingzhiji | 任务堂答题提示（T89） | 需求 / 设计 | `requirements/lingzhiji/quiz-hint.md` / `design/lingzhiji/quiz-hint.md` | approved | REQ-LINGZHIJI-QUIZ-HINT-001 → DES-LINGZHIJI-QUIZ-HINT-001 |

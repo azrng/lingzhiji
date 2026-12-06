@@ -2,13 +2,13 @@
 // 题型注册表、跨库记录、奖励与学习统计。
 // 全部函数在 engine 克隆的 draft 上就地修改，返回失败原因或 null
 import {
-  FREEZE_CAP, FREEZE_GRANT_EVERY, MILESTONE_REWARD, MILESTONE_TITLES, QUIZ_PASS, QUIZ_SIZE,
+  FREEZE_CAP, FREEZE_GRANT_EVERY, MILESTONE_REWARD, MILESTONE_TITLES, QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE,
   REWARD_FAIL, REWARD_FULL, REWARD_PASS, STREAK_HISTORY_MAX, STREAK_MILESTONES, reviewQuota,
 } from './constants'
 import { addLog } from './log'
 import { buildQuestion, pickKind } from './question-types'
 import { qiCap } from './progression'
-import { shuffled, type Rng } from './rng'
+import { pick, shuffled, type Rng } from './rng'
 import { dueWords, grade, leastStable } from './srs'
 import { entryOf, LIBS, normalize } from './wordbank'
 import type { GameState, LibId, QuizQuestion, ReasonCode } from './types'
@@ -63,6 +63,7 @@ export function beginSession(s: GameState, rng: Rng): ReasonCode | null {
     idx: 0,
     answers: Array(QUIZ_SIZE).fill(null),
     phase: 'learning',
+    hints: Array(QUIZ_SIZE).fill(null), // 逐题提示标记（v14），本题用后由 QUIZ_HINT 写入
   }
   // 见词标记与作答顺序照旧更新（跨库共享，统计口径不变）
   for (const q of s.quizDaily.session.questions) seen[normalize(q.word)] = s.day
@@ -85,8 +86,31 @@ export function isCorrectChoice(q: QuizQuestion, chosen: string | null): boolean
   return normalize(String(chosen ?? '')) === normalize(q.word)
 }
 
+// 使用提示（DES-LINGZHIJI-QUIZ-HINT-001，随存档 v14）：本题未作答且未用过、当日次数未尽才生效。
+// 选择题用 rng 从错误选项中取一记入 hints（刷新后仍排除同一项，走 rngState 保证可复现）；spell 记 ''
+// （显露的首字母由 UI 从题面现算）；只记标记不改题面——作答校验与 FSRS 分流（answer 的 hinted）共用本标记
+export function useHint(s: GameState, rng: Rng): ReasonCode | null {
+  const session = s.quizDaily.session
+  if (!session || session.phase !== 'testing') return 'INVALID_TARGET'
+  if (session.answers[session.idx] !== null) return 'ALREADY_DONE'
+  if (session.hints[session.idx] !== null) return 'ALREADY_DONE'
+  if (s.quizDaily.hintsUsedToday >= QUIZ_DAILY_HINTS) return 'NO_HINTS'
+  const q = session.questions[session.idx]
+  if (q.kind === 'spell') {
+    session.hints[session.idx] = ''
+  } else {
+    // 错误选项池与判对同口径：w2c 排除正确释义，c2w/listen 排除正确单词
+    const wrong = q.opts.filter((opt) => !isCorrectChoice(q, opt))
+    if (!wrong.length) return 'INVALID_TARGET'
+    session.hints[session.idx] = pick(rng, wrong)
+  }
+  s.quizDaily.hintsUsedToday += 1
+  return null
+}
+
 // 作答：以首次作答计分（quiz.md §3.4）；spell 题记录玩家输入（判对口径见 isCorrectChoice）。
-// FSRS 评级在作答时即时入账（ALREADY_DONE 保证同题不重复推进），反馈行可直接展示「下次复习 N 天后」
+// FSRS 评级在作答时即时入账（ALREADY_DONE 保证同题不重复推进），反馈行可直接展示「下次复习 N 天后」；
+// 本题用过提示时答对降级 Hard——用提示说明记忆不稳，复习应更早重现（quiz-hint.md）
 export function answer(s: GameState, choice: string): ReasonCode | null {
   const session = s.quizDaily.session
   if (!session || session.phase !== 'testing') return 'INVALID_TARGET'
@@ -101,7 +125,8 @@ export function answer(s: GameState, choice: string): ReasonCode | null {
     session.answers[session.idx] = choice
   }
   const correct = isCorrectChoice(q, session.answers[session.idx])
-  s.learning.cards[normalize(q.word)] = grade(s.learning.cards, normalize(q.word), s.realDay.today, correct)
+  const usedHint = session.hints[session.idx] !== null
+  s.learning.cards[normalize(q.word)] = grade(s.learning.cards, normalize(q.word), s.realDay.today, correct, usedHint)
   return null
 }
 

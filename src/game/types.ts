@@ -84,6 +84,7 @@ export interface QuizSession {
   idx: number
   answers: (string | null)[]
   phase: QuizPhase
+  hints: (string | null)[] // 逐题提示标记（v14）：null 未用；选择题=被排除的错误选项文本（刷新后仍排除同一项）；spell=''（已用，首字母由 UI 现算不入档）
 }
 
 // FSRS 复习卡（srs-audio.md §3.1，随存档 v4）：只序列化调度所需字段，
@@ -243,7 +244,7 @@ export interface GameState {
   codex: Record<HerbId, CodexEntry> // 灵植图鉴（v9）：解锁/收获计数/变异计数
   alchemy: AlchemyState // 炼丹坊（v10）：全局炉位状态
   tribulation: TribulationState // 筑基渡劫（v12）：天劫状态/会话/尝试记录
-  quizDaily: { done: boolean; session: QuizSession | null }
+  quizDaily: { done: boolean; hintsUsedToday: number; session: QuizSession | null }
   learning: Learning
   realDay: RealDayState
   streak: StreakState
@@ -270,6 +271,7 @@ export type ReasonCode =
   | 'NO_STONES'
   | 'NO_HERB'
   | 'ALREADY_DONE'
+  | 'NO_HINTS' // 今日答题提示已用完（任务堂提示，v14）
   | 'EXCEEDS_MONTH' // 入定跨度越过当月末（月末定额是唯一中断点）
   | 'LIBRARY_INSUFFICIENT'
   | 'NOT_ENOUGH_QUOTA'
@@ -311,6 +313,7 @@ export type GameAction =
   | { type: 'QUIZ_ANSWER'; choice: string }
   | { type: 'QUIZ_NEXT' }
   | { type: 'QUIZ_CONFIRM' }
+  | { type: 'QUIZ_HINT' }
   | { type: 'QUIZ_SET_LIB'; lib: LibId }
   | { type: 'END_DAY' }
   | { type: 'MEDITATE'; days: number } // 入定：逐日批量跑 endDay 管线，月末自动出关（time-decouple.md §3.1）

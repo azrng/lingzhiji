@@ -54,7 +54,7 @@ describe('首轮修行与当前要事', () => {
     const legacy = { ...game } as Partial<typeof game>
     delete legacy.firstJourney
     const migrated = applyMigrations({ version: 12, savedAt: 1, game: legacy } as SaveData)
-    expect(migrated.version).toBe(13)
+    expect(migrated.version).toBe(14)
     expect(migrated.game.resources.stones).toBe(123)
     expect(migrated.game.firstJourney).toEqual({ dismissed: true, harvested: false })
     expect(validate(migrated.game)).toBeNull()

@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: real-day
 status: approved
-last_updated: 2026-11-15
+last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -35,7 +35,7 @@ relations:
 - 现实时间**只在本模块与应用层出现**，引擎其余部分零时间依赖（dispatch 签名不变）：store 在每次 dispatch 前调用 `syncRealDay(state, nowMs)`，同步结果写入状态，引擎内部只读状态中的现实日字段
 - `realDayIndex(nowMs)`：日切凌晨 4 点（照顾夜猫子，Habitica custom day start 模式），返回现实日索引（整数，单调递增）
 - `syncRealDay(state, nowMs): { state, notices }`（纯函数，测试注入固定时间）：
-  - `today > state.realDay.today`：跨入新现实日 → 发晨露、重置当日游戏日计数、执行连胜漏签检查（§3.4），更新 `realDay.today`
+  - `today > state.realDay.today`：跨入新现实日 → 发晨露、重置任务堂每日状态（奖励锚 `quizDaily.done` 与答题提示次数 `quizDaily.hintsUsedToday`，见 time-decouple.md §3.4 / [quiz-hint.md](quiz-hint.md)；当日游戏日计数已随 T49 删除）、执行连胜漏签检查（§3.4），更新 `realDay.today`
   - `today <= state.realDay.today`（含时钟倒流）：**不做任何事**——不发奖、不重置、不报错，所有判定继续基于已存档的 `realDay.today`；倒流后修回正常时间，再次跨日才进入下一现实日。防误改不防作弊，单机作弊只坑自己
 - `notices`：`{ kind: 'morning' | 'freeze-used' | 'streak-lost' | 'milestone', ... }[]`，由 store 转 toast，不入引擎
 

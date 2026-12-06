@@ -48,7 +48,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     codex: Object.fromEntries(HERBS.map((h) => [h.id, { unlocked: false, harvested: 0, mutants: 0 }])) as GameState['codex'], // 图鉴（v9）：开局全未解锁
     alchemy: alchemy.defaultAlchemy(), // 炼丹坊（v10）：开局炉位空闲
     tribulation: tribulation.defaultTribulation(), // 筑基渡劫（v12）：开局未达标
-    quizDaily: { done: false, session: null },
+    quizDaily: { done: false, hintsUsedToday: 0, session: null },
     learning: {
       currentLib: 'cet4',
       seenMap: {},
@@ -522,6 +522,10 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
         break
       case 'QUIZ_CONFIRM':
         err = quiz.confirm(state)
+        break
+      case 'QUIZ_HINT':
+        // 任务堂答题提示（v14）：0 AP，失败零副作用；月末定额交互中被 phase 门控整体拒绝
+        err = quiz.useHint(state, rng)
         break
       case 'QUIZ_SET_LIB':
         err = quiz.setLib(state, action.lib)

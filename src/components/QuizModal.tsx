@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadPrefs, playSfx, setBgmScene, speak } from '../audio'
-import { QUIZ_PASS, QUIZ_SIZE } from '../game/constants'
+import { QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE } from '../game/constants'
 import { reviewQuota } from '../game/constants'
 import { canFormSession, entryOf, LIBS, normalize } from '../game/wordbank'
 import { isCorrectChoice } from '../game/quiz'
@@ -13,6 +13,7 @@ import { Btn, useModalFocus } from './ui'
 
 // 任务堂：全屏弹层，四相位 入口 → 先学（新词）→ 测验 → 结果（quiz.md + srs-audio.md）
 // 题面渲染按题型分流（srs-audio.md §3.4）：w2c 词→释义；c2w 释义→词；listen 听音→词；spell 拼写
+// 作答前可用每日限次提示（quiz-hint.md）：选择题排除一项、拼写露首字母；渡劫界面不开放
 export default function QuizModal() {
   const session = useGameStore((s) => s.game.quizDaily.session)
   const done = useGameStore((s) => s.game.quizDaily.done)
@@ -153,8 +154,14 @@ function Testing() {
   const [goldFlash, setGoldFlash] = useState(false)
   const optionsRef = useRef<HTMLDivElement>(null)
   const nextRef = useRef<HTMLDivElement>(null)
+  const spellInputRef = useRef<HTMLInputElement>(null)
   const phonetic = entryOf(lib, normalize(q.word))?.phonetic ?? ''
   const correct = isCorrectChoice(q, chosen)
+  // 答题提示（quiz-hint.md）：hints[idx] 非空 = 本题已用（选择题存被排除的选项文本，spell 存 ''）；
+  // 剩余次数按现实日计，跨场次与加练共享
+  const hint = session.hints[session.idx] ?? null
+  const hintsUsedToday = useGameStore((s) => s.game.quizDaily.hintsUsedToday)
+  const hintsLeft = QUIZ_DAILY_HINTS - hintsUsedToday
   // 听音辨词进题自动朗读；其余题型答题后朗读（开关独立，srs-audio.md §3.2）
   const prefs = loadPrefs()
   useEffect(() => {
@@ -174,14 +181,24 @@ function Testing() {
   // 会点掉它（答题者看不到对错反馈就跳到了下一题）；回车点「下一题」后立刻聚焦新题第一项，同理会被连带选中
   useEffect(() => {
     setSpellInput('')
-    const target = chosen === null ? optionsRef.current : nextRef.current
     // spell 题无选项，焦点落输入框
     const next = q.kind === 'spell' && chosen === null
-      ? target?.querySelector<HTMLInputElement>('input')
-      : target?.querySelector<HTMLButtonElement>('button:not([disabled])')
+      ? spellInputRef.current
+      : (chosen === null ? optionsRef.current : nextRef.current)?.querySelector<HTMLButtonElement>('button:not([disabled])')
     const timer = window.setTimeout(() => next?.focus(), 0)
     return () => window.clearTimeout(timer)
   }, [session.idx, chosen])
+  // 用提示同样延后交还焦点：按钮点完即灰显，焦点留在禁用按钮上会丢到 body；
+  // 排除项要等本次渲染提交后才带 disabled，所以首个可选项也在延后回调里现查
+  const onHint = () => {
+    act({ type: 'QUIZ_HINT' })
+    window.setTimeout(() => {
+      const next = q.kind === 'spell'
+        ? spellInputRef.current
+        : optionsRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')
+      next?.focus()
+    }, 0)
+  }
   // 题面按题型分流
   const prompt = (() => {
     if (q.kind === 'w2c') {
@@ -222,6 +239,8 @@ function Testing() {
         <div className="font-serif text-2xl text-info-600 break-words">{q.meaning}</div>
         <div className="mt-3 flex items-center justify-center gap-2">
           <button type="button" onClick={() => void speak(q.word)} className="min-h-9 min-w-9 rounded-lg border border-primary-200 hover:bg-primary-100" title="听发音">🔊</button>
+          {/* 提示只显露首字母、不代填输入框（quiz-hint.md）：字母从题面现算，不入档 */}
+          {chosen === null && hint !== null && <span className="text-sm text-gray-600">首字母：<b className="text-info-600">{q.word.charAt(0)}</b></span>}
           {chosen !== null && !correct && <span className="text-sm text-gray-500">正确拼写：<b className="text-info-600">{q.word}</b></span>}
         </div>
       </>
@@ -247,6 +266,7 @@ function Testing() {
         chosen === null ? (
           <div className="flex justify-center gap-3">
             <input
+              ref={spellInputRef}
               aria-label="拼写英文单词"
               value={spellInput}
               onChange={(e) => setSpellInput(e.target.value)}
@@ -265,16 +285,21 @@ function Testing() {
             // w2c 选项是释义；c2w/listen 选项是单词——正确项统一按题型比对
             const isAnswer = q.kind === 'w2c' ? opt === q.meaning : normalize(opt) === normalize(q.word)
             const picked = chosen === opt
+            // 提示排除项（quiz-hint.md）：作答前后都保持灰显划线且不可点，回看时仍认得出被排除的是哪项
+            const excluded = hint === opt
+            const gone = 'bg-gray-100 border-gray-200 text-gray-400'
             let cls = 'bg-gray-50 border-gray-300 hover:border-primary-400'
-            if (chosen !== null) {
+            if (excluded) cls = `${gone} line-through`
+            else if (chosen !== null) {
               if (isAnswer) cls = 'bg-success-50 border-success-500 text-success-500'
               else if (picked) cls = 'bg-error-50 border-error-400 text-error-500'
-              else cls = 'bg-gray-100 border-gray-200 text-gray-400'
+              else cls = gone
             }
             return (
               <button
                 key={opt}
-                disabled={chosen !== null}
+                disabled={chosen !== null || excluded}
+                aria-label={excluded ? `${opt}（提示已排除）` : undefined}
                 onClick={() => act({ type: 'QUIZ_ANSWER', choice: opt })}
                 className={`min-h-16 px-5 py-4 rounded-xl text-sm leading-6 border transition-colors text-left focus-visible:outline-2 focus-visible:outline-primary-600 ${cls}`}
               >
@@ -284,6 +309,17 @@ function Testing() {
           })}
         </div>
       )}
+      {/* 提示按钮（quiz-hint.md）：仅作答前、本题未用、当日有余额可点；用后与用尽都就地灰显不弹窗 */}
+      <div>
+        <Btn
+          variant="secondary"
+          onClick={onHint}
+          disabled={chosen !== null || hint !== null || hintsLeft <= 0}
+          title="提示：选择题排除一个错误项，拼写题显露首字母"
+        >
+          {hint !== null ? '已用提示' : hintsLeft <= 0 ? '今日提示已用完' : `💡 提示（剩 ${hintsLeft}）`}
+        </Btn>
+      </div>
       {chosen !== null && (
         <div ref={nextRef} className="flex flex-wrap gap-4 items-center justify-between">
           <div role="status" className="text-sm">

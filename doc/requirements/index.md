@@ -29,7 +29,7 @@ last_updated: 2026-12-06
 | lingzhiji | 筑基渡劫试炼（T83） | `lingzhiji/tribulation.md` | approved | 修为 520 拦截 + 9 题限时拼写渡劫，零惩罚可重试；2026-11-30 复活并落地 |
 | lingzhiji | 杂交与委托种植目标（T80） | `lingzhiji/farming-goals.md` | approved | 杂交提示、组合委托、筑基后图鉴目标；替代渡劫门槛方向；已随 T80 落地 |
 | lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | 五场景导航（灵田/藏经阁/坊市/大殿/洞府）+ 功能内嵌；引擎零改动 |
-| lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | in-review | 选择题排除一项+拼写露首字母；每现实日 3 次跨场次共享；提示后答对记 Hard；渡劫不适用 |
+| lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | approved | 选择题排除一项+拼写露首字母；每现实日 3 次跨场次共享；提示后答对记 Hard；渡劫不适用 |
 
 ## 跨模块公共约束
 - 背单词为核心学习系统：抽题、判分、奖励口径以 `lingzhiji/v0.1-prd.md` §8 为唯一事实来源。

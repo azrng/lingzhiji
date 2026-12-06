@@ -63,8 +63,8 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     })
   }
 
-  it('SAVE_VERSION 升至 13，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
-    expect(SAVE_VERSION).toBe(13)
+  it('SAVE_VERSION 升至 14，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
+    expect(SAVE_VERSION).toBe(14)
     expect(SAVE_KEY).toBe('lingzhiji.save.v1')
   })
 
@@ -123,6 +123,7 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
         idx: 0,
         answers: Array(10).fill(null),
         phase: 'learning',
+        hints: Array(10).fill(null),
       }
       return importCode(exportCode(g))
     }

@@ -1,6 +1,6 @@
 // 现实日锚单测（real-day.md §6）：日切边界、倒流不动作、跨多日漏签、晨露发放、测验奖励锚重置
 import { describe, expect, it } from 'vitest'
-import { MORNING_GIFT } from '../constants'
+import { MORNING_GIFT, QUIZ_DAILY_HINTS } from '../constants'
 import { indexToDate, realDayIndex, syncRealDay } from '../clock'
 import { createInitialState, dispatch } from '../engine'
 import type { GameState } from '../types'
@@ -80,11 +80,15 @@ describe('syncRealDay：晨露与倒流', () => {
     expect(s.log.some((l) => l.title === '晨露凝而复聚')).toBe(false)
   })
 
-  it('跨日重置测验奖励锚（quizDaily.done）并更新 today', () => {
+  it('跨日重置测验奖励锚（quizDaily.done）与答题提示次数，并更新 today', () => {
     const s = baseState()
     s.quizDaily.done = true
+    s.quizDaily.hintsUsedToday = QUIZ_DAILY_HINTS
+    // 同现实日内 sync：提示次数不重置（用尽就用到次日）
+    expect(syncRealDay(s, at(2026, 11, 10, 20)).state.quizDaily.hintsUsedToday).toBe(QUIZ_DAILY_HINTS)
     const r = syncRealDay(s, at(2026, 11, 12, 8))
     expect(r.state.quizDaily.done).toBe(false)
+    expect(r.state.quizDaily.hintsUsedToday).toBe(0)
     expect(r.state.realDay.today).toBe(realDayIndex(at(2026, 11, 12, 8)))
   })
 })

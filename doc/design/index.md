@@ -40,7 +40,7 @@ relations:
 | lingzhiji | 筑基渡劫试炼（T83） | `lingzhiji/tribulation.md` | approved | REQ-LINGZHIJI-TRIBULATION-001 |
 | lingzhiji | 杂交与委托种植目标（T80） | `lingzhiji/farming-goals.md` | approved | REQ-LINGZHIJI-FARMING-GOALS-001 |
 | lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | REQ-LINGZHIJI-SCENES-001 |
-| lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | in-review | REQ-LINGZHIJI-QUIZ-HINT-001 |
+| lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | approved | REQ-LINGZHIJI-QUIZ-HINT-001 |
 
 契约：存档契约 CON-LINGZHIJI-SAVE-001 已落地为 `src/game/types.ts` + `src/game/save.ts`（代码为事实来源，历史草案 `doc/contracts/lingzhiji/save-data.md` 已标 superseded）；词库 JSON 索引见 `doc/contracts/lingzhiji.md`。
 

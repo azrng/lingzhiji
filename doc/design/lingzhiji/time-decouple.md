@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: time-decouple
 status: approved
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/time-decouple.md
   - doc/design/lingzhiji/core-loop.md
@@ -76,7 +76,7 @@ HERBS.days：15→5、20→7、30→10、35→12、50→17、60→20。Lv2 功�
 
 ### 3.4 测验奖励锚现实日（quiz.ts / clock.ts）
 
-- `quizDaily.done` 语义改为「本现实日已领奖励」：END_DAY 推进不再重置；syncRealDay 跨日时重置
+- `quizDaily.done` 语义改为「本现实日已领奖励」：END_DAY 推进不再重置；syncRealDay 跨日时重置（2026-12-06 起答题提示次数 `quizDaily.hintsUsedToday` 在同一处随同清零，见 [quiz-hint.md](quiz-hint.md)）
 - 同现实日第二场：QUIZ_* 全流程可用（SRS 照常 grade），QUIZ_CONFIRM 发 0 资源并在结果页注明「今日奖励已领（每现实日一次）」
 - END_DAY 门控删除：core-loop §3.3 步骤 1 移除；ActionPanel 结束按钮的 gateOpen 分支、教程第 1 步文案同步
 - 打卡/连胜逻辑不动（已锚现实日）

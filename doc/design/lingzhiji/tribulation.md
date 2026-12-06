@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: tribulation
 status: approved
-last_updated: 2026-11-30
+last_updated: 2026-12-06
 relations:
   - doc/requirements/lingzhiji/tribulation.md
   - doc/design/lingzhiji/progression.md
@@ -72,7 +72,7 @@ gainCultivation 改造（progression.ts:11，唯一拦截点）:
 
 - 作答主流程（`TRIB_ANSWER`/`TRIB_TIMEOUT` 合一内部函数）：
   1. 判分 `isCorrectChoice(session.questions[idx], choice)`（复用 quiz.ts 口径）
-  2. FSRS：`learning.cards[norm(word)] = grade(...)`（答对 Good / 答错或超时 Again，复用 quiz answer 的评级通道；**不发任务堂奖励**）
+  2. FSRS：`learning.cards[norm(word)] = grade(...)`（答对 Good / 答错或超时 Again，复用 quiz answer 的评级通道但不传 hinted——渡劫不开放答题提示，见 [quiz-hint.md](quiz-hint.md)；**不发任务堂奖励**）
   3. 答错/超时 `hearts-1`；`hearts===0` → **失败结算**：session=null、attempts+1、日志「雷云未散」event（tone bad）
   4. `idx+1`；`idx===9` 且 hearts>0 → **成功结算**：session=null、status='done'、realm=9、best=max(best, 击散数)、写 breakthrough 日志（`突破筑基`，text 带「第 N 次渡劫 · 击散 X/9 · 心灯余 Y」）、`best===9` 金身加发随机杂交种子 ×1（HYBRIDS 表随机，gainHerb 之外的 seeds 入账 + 图鉴解锁沿 herb-hybrid §3.3 口径）+ 日志「劫火金身」
 - 引擎接入 9 处清单（types GameAction/ReasonCode → GameState 字段 → constants 数据 → tribulation.ts 模块 → engine createInitialState + switch 4 case → save migration/validate → useUiStore 弹层开关 → App.tsx 挂载 → 演出日志）

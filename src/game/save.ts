@@ -1,13 +1,14 @@
 // 存档（save.md）：localStorage 唯一读写点；版本校验、Base64 导码、损坏恢复。
 // UI 与 store 禁止直用 localStorage。storage 参数默认注入，测试传内存实现。
 import { realDayIndex } from './clock'
-import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { isCorrectChoice } from './quiz'
 import { grade } from './srs'
 import type { GameState, HerbId, ReasonCode } from './types'
 
 // 键名与版本号解耦：保持 v1 键名避免玩家丢档，版本演进只走 SAVE_VERSION + migrations
 export const SAVE_KEY = 'lingzhiji.save.v1'
-export const SAVE_VERSION = 13
+export const SAVE_VERSION = 14
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -217,6 +218,8 @@ export function validate(game: unknown): ReasonCode | null {
     nonNegInt(g.tribulation.best) && g.tribulation.best <= 9 &&
     (g.tribulation.session === null || validTribSession(g.tribulation.session)) &&
     typeof g.quizDaily === 'object' && g.quizDaily !== null && isBool(g.quizDaily.done) &&
+    // 每日提示次数（v14）：0–QUIZ_DAILY_HINTS 整数；跨现实日清零由 clock.syncRealDay 承担
+    isInt(g.quizDaily.hintsUsedToday) && g.quizDaily.hintsUsedToday >= 0 && g.quizDaily.hintsUsedToday <= QUIZ_DAILY_HINTS &&
     typeof g.learning === 'object' && g.learning !== null &&
     (g.learning.currentLib === 'cet4' || g.learning.currentLib === 'cet6') &&
     typeof g.learning.seenMap === 'object' && g.learning.seenMap !== null &&
@@ -265,6 +268,12 @@ export function validate(game: unknown): ReasonCode | null {
       q.answers.every((a, i) => a === null || (isStr(a) &&
         // spell 题记录玩家输入原文（非空），其余题型必须是本场选项之一
         (q.questions[i].kind === 'spell' ? a.length > 0 : q.questions[i].opts.includes(a)))) &&
+      // 逐题提示标记（v14）：null 未用；spell 已用必须为 ''；选择题必须命中该题 opts 且不是正确答案
+      // （判对直接复用 quiz.isCorrectChoice，与作答计分同一口径，避免两处各判一遍后漂移）
+      Array.isArray(q.hints) && q.hints.length === 10 &&
+      q.hints.every((h, i) => h === null || (isStr(h) && (q.questions[i].kind === 'spell'
+        ? h === ''
+        : q.questions[i].opts.includes(h) && !isCorrectChoice(q.questions[i], h)))) &&
       isInt(q.idx) && q.idx >= 0 && q.idx < 10
     if (!okQ) return 'BAD_SHAPE'
   }
@@ -557,6 +566,24 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
   (data) => {
     if (data.version !== 12) return data
     return { ...data, version: 13, game: { ...data.game, firstJourney: { dismissed: true, harvested: false } } }
+  },
+  // v13 → v14（DES-LINGZHIJI-QUIZ-HINT-001，任务堂答题提示）：补每日提示计数（旧档当日从 0 起算，
+  // 不追溯）与进行中测验会话的逐题「未用提示」标记；无会话时 session 保持 null，作答与恢复不受影响
+  (data) => {
+    if (data.version !== 13) return data
+    const session = data.game?.quizDaily?.session
+    return {
+      ...data,
+      version: 14,
+      game: {
+        ...data.game,
+        quizDaily: {
+          ...data.game.quizDaily,
+          hintsUsedToday: 0,
+          session: session ? { ...session, hints: Array(session.questions?.length ?? QUIZ_SIZE).fill(null) } : null,
+        },
+      },
+    }
   },
 ]
 

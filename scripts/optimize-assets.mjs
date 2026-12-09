@@ -36,6 +36,9 @@ const SPEC = [
   { file: 'quiz-paper-texture.png', q: 85 },
   ...['icon-dew', 'icon-talisman', 'icon-daoxin-candle', 'icon-nav-cave', 'icon-nav-hall', 'icon-nav-library', 'icon-nav-market']
     .map(n => ({ file: `${n}.png`, q: 85 })),
+  // 委托卷轴与三档机缘卡面：原稿留存，卡面等分三格后按同一比例缩小。
+  { file: 'icon-commission.png', half: [256, 256], q: 85, in: join(backup, 'icon-commission.png'), out: join(pub, 'icon-commission.webp') },
+  { file: 'encounter-card-sheet.png', half: [1086, 362], q: 85, in: join(backup, 'encounter-card-sheet.png'), out: join(pub, 'encounter-card-sheet.webp') },
   // 场景图（M5 备用未接线，仍随 public 部署）与全局页面底图：jpg 原尺寸转 q80
   ...['scene-cave', 'scene-hall', 'scene-library', 'scene-market'].map(n => ({ file: `${n}.jpg`, q: 80 })),
   { file: 'spirit-garden-background.jpg', q: 80, in: join(root, 'src', 'assets', 'spirit-garden-background.jpg') },

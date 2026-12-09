@@ -168,10 +168,10 @@ relations:
 | 22 | 丹炉与丹药图标 `icon-alchemy-furnace.png` + `icon-elixir-juqi/ningshen/peiyuan/longxue/tianxin.png` | AlchemyModal 全 emoji（炉位 🔥、丹方无图标） | 透明 PNG：丹炉立绘 512×512（单一稳定造型，三态由 UI 光效区分）+ 丹药图标 ×5 各 128×128（聚气/凝神/培元/龙血/天心丹，丹纹与配方意象区分） | 炼丹坊弹层炉位卡与丹方列表 |
 | 23 | 季节灵田背景 ×3 `spirit-garden-spring/summer/autumn.jpg` | `spirit-garden-background` 单张固定（theme.css 全局底图）；物候三季已上线但背景不分季 | 保持现有灵田图构图、视角和元素位置，绘制生发季嫩绿花枝 / 长养季浓绿繁茂 / 收藏季金黄秋色三张；16:9 JPG，与现底图规格一致 | 灵田主界面按季节切换（CSS 一行切换，低风险高感知） |
 | 24 | 事件图标新图集 `event-icons-sheet-extra2.png` | extra 图集 5×1 **已满**（4 事件 + 灵潮 [4,0]）——下一个新事件即需新图集 | 5×1 或 5×2 网格 256×256 透明 PNG（对齐 event-icons-sheet 惯例）；先占位登记，新事件落地时画 | 随机事件/灵潮新条目（EVENTS 表 `sheet` 字段指新文件即可） |
-| 25 | 委托卷轴图标 `icon-commission.png`（可选小件） | 委托日志/弹层 📜🎁🍂 emoji 兜底 | 128×128 透明 PNG ×1（卷轴意象，对齐 icon-* 惯例） | CommissionModal 与委托日志 |
-| 26 | 机缘卡卡面 `encounter-card-sheet.png`（可选） | 奇遇三档机缘日志 emoji 兜底；无卡面 | 三档卡面（普通/特殊/传说）透明 PNG，规格随卡面 UI 设计定 | 奇遇兑现演出增强（现版 toast 已够用，感知增强项） |
+| 25 | 委托卷轴图标 `icon-commission.png` | 已接入委托标题与委托日志（T93） | 透明 PNG 原稿 + 256×256 WebP | 藏经阁委托与日志 |
+| 26 | 机缘卡卡面 `encounter-card-sheet.png` | 已接入三档机缘日志 / 提示与待决机缘弹层（T93） | 三档卡面透明图集，三列一行 | 奇遇提示、日志与抉择 |
 
-**2026-12-09 素材补充**：#25 委托卷轴与 #26 普通 / 特殊 / 传说三档机缘卡面已生成，透明 PNG 原稿在 `design/original-assets/`，WebP 在 `public/assets/`。卡面图集为三列一行、按档位从左到右排列；当前仅交付素材，尚未接入界面。
+**2026-12-09 素材补充**：#25 委托卷轴与 #26 普通 / 特殊 / 传说三档机缘卡面已生成，透明 PNG 原稿在 `design/original-assets/`，WebP 在 `public/assets/`。卡面图集为三列一行、按档位从左到右排列；T93 已接入委托标题与日志、奇遇日志和提示，以及待决机缘弹层；用户于 2026-12-09 确认画面。
 
 ### C 层：路线方向（等立项拍板后再出规格）
 

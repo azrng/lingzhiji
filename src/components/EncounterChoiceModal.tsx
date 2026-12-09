@@ -2,14 +2,12 @@ import { useRef } from 'react'
 import { ENCOUNTER_BY_ID, ENCOUNTER_CHOICES } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { Btn, useModalFocus } from './ui'
+import { Btn, Sprite, useModalFocus } from './ui'
 
 // 入定挂起抉择卡（DES-LINGZHIJI-ECHOICE-001 §3.4，唯一新 UI，z-60 模态）：
 // 出关回灵田（day 相）后自动弹出；两选项收益无标准答案，选择即结算入账；
 // 「暂且搁下」只收卡不清挂起（pendingChoice 留档，下次进游戏 day 相再弹，不腐烂）。
 // quota 相不渲染（App 层保证）——月末定额结算完成后自然满足 day 相条件。
-const TIER_ICON = { special: '🌟', legendary: '☄️' } as const
-
 export default function EncounterChoiceModal() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
@@ -25,7 +23,7 @@ export default function EncounterChoiceModal() {
     <div className="fixed inset-0 z-[60] bg-gray-900/50 flex items-center justify-center p-4">
       <div ref={closeRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={`机缘待决 · ${def.name}`} className="w-full max-w-md rounded-2xl bg-gray-50 p-6 shadow-lg flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <span aria-hidden>{TIER_ICON[def.tier === 'legendary' ? 'legendary' : 'special']}</span>
+          <Sprite sheet="encounter-card-sheet.webp" cols={3} rows={1} col={def.tier === 'legendary' ? 2 : 1} size={56} />
           <h3 className="font-serif text-lg text-info-600 tracking-widest">机缘待决 · {def.name}</h3>
         </div>
         {def.hint && <p className="text-sm text-gray-500 leading-relaxed">「{def.hint}」</p>}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { assetUrl } from '../assetUrl'
 import { HERBS, HERB_BY_ID } from '../game/constants'
 import { convertRate } from '../game/economy'
 import { offerItems, offerText, rewardText, snapshot } from '../game/commissions'
@@ -35,7 +36,7 @@ export default function CommissionContent() {
 
   return (
     <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
-      <h3 className="font-serif text-lg tracking-widest text-gray-800">灵植堂委托 · 第 {snap.month} 月</h3>
+      <h3 className="font-serif text-lg tracking-widest text-gray-800 flex items-center gap-2"><img src={assetUrl('icon-commission.webp')} alt="" aria-hidden className="w-9 h-9 object-contain" />灵植堂委托 · 第 {snap.month} 月</h3>
       <div className="flex flex-col gap-3 mt-3">
         {rewardFlash && (
           <div className="text-sm text-success-500 bg-success-50 border border-success-200 rounded-xl px-4 py-3">

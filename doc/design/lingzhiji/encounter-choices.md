@@ -68,7 +68,7 @@ runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关�
 ### 3.4 UI（EncounterChoiceModal，唯一新 UI）
 
 - 触发：App 层 `phase === 'day' && g.encounter.pendingChoice` 自动弹（modal 一层）；quota 相不弹（定额优先，结算后自然满足）
-- 内容：奇遇名（档位 emoji）+ 伏笔文案（ENCOUNTER_BY_ID[id].hint）+ 两个选项块（label 标题 + text 收益）+「暂且搁下」关闭（pendingChoice 保留）
+- 内容：奇遇名（档位卡面）+ 伏笔文案（ENCOUNTER_BY_ID[id].hint）+ 两个选项块（label 标题 + text 收益）+「暂且搁下」关闭（pendingChoice 保留）
 - 选择：dispatch `ENCOUNTER_CHOOSE { option: 0 | 1 }` → 结算入账 + 日志「机缘了结 · <选项 label>」→ pendingChoice 清空 → 卡关
 
 ### 3.5 存档 v10
@@ -77,9 +77,11 @@ runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关�
 
 ## 4. 界面原型
 
+2026-12-09 T93 视觉调整（用户已确认）：标题左侧使用对应档位的机缘卡面（特殊 / 传说），其余文案、选项与交互保持原样。普通档不进入此弹层，在奇遇日志和提示中显示对应卡面。
+
 ```text
 ┌ 机缘待决（z-60 模态）──────────────┐
-│ 🌟 神秘修士赠种                      │
+│ [特殊档卡面] 神秘修士赠种                      │
 │ 「山道尽头似有人影伫立……」           │
 │ ┌ A · 收下赠种 ─────────────────┐  │
 │ │ 当前境界可种最高档种子 ×2        │  │

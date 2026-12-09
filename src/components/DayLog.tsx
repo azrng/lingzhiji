@@ -30,7 +30,7 @@ export default function DayLog() {
             {l.evPos ? (
               <Sprite sheet={l.evSheet ?? 'event-icons-sheet.webp'} cols={5} rows={l.evSheet ? 1 : 2} col={l.evPos[0]} row={l.evPos[1]} size={18} className="mt-0.5" />
             ) : (
-              <LogIcon icon={l.icon} className="w-[18px] text-center" />
+              <LogIcon icon={l.icon} title={l.title} className="w-[18px] text-center" />
             )}
             <div className="min-w-0">
               <div className="text-gray-700 leading-snug">{l.title}</div>

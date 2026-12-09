@@ -192,7 +192,13 @@ const ICON_IMG: Record<string, string> = {
   '🕯': 'icon-daoxin-candle.webp',
 }
 
-export function LogIcon({ icon, size = 18, className = '' }: { icon?: string | null; size?: number; className?: string }) {
+export function LogIcon({ icon, title, size = 18, className = '' }: { icon?: string | null; title?: string; size?: number; className?: string }) {
+  // 同一个 emoji 也用于其他事件，只有明确的委托和奇遇日志才替换为对应素材。
+  if (title?.includes('委托')) return <img src={assetUrl('icon-commission.webp')} alt="" aria-hidden width={size} height={size} className={`flex-none ${className}`} />
+  if (title && /^(奇遇|机缘待决|机缘了结) ·/.test(title)) {
+    const col = icon === '✨' ? 0 : icon === '🌟' ? 1 : icon === '☄️' ? 2 : -1
+    if (col >= 0) return <Sprite sheet="encounter-card-sheet.webp" cols={3} rows={1} col={col} size={size} className={className} />
+  }
   const file = icon ? ICON_IMG[icon] : undefined
   if (file) return <img src={assetUrl(file)} alt="" aria-hidden width={size} height={size} className={`flex-none ${className}`} />
   return <span className={className}>{icon ?? '·'}</span>

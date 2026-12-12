@@ -40,7 +40,7 @@ export const journeyPreviewService: JourneyPreviewService = {
       { id: 'quota', text: '距月末 9 天，定额还差 5 当量。', action: '查看定额' },
       { id: 'commission', text: '委托还差凝露花 2 株（田中预计 3 株）。', action: '查看委托' },
     ] : preset === 'mutants' ? [
-      { id: 'field', text: '异株已收集 8/20。青灵草再收至多 3 株必出首次变异。', action: '查看灵田' },
+      { id: 'field', text: '异株已收集 8/20。在 1 号肥沃田种下青灵草，这茬必出变异。收获异株后可读《窗前四季》。', action: '查看灵田' },
     ] : preset === 'mature' ? [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '查看灵田' }] : [],
     foundation: preset.startsWith('foundation'),
     hasHybridSeed: preset === 'foundation-seed',
@@ -67,7 +67,7 @@ export const journeyPreviewService: JourneyPreviewService = {
     }
     if (action === 'quota') return { ...state, notice: '本月定额 15 当量，库存 10 当量。宗门已开始护仓，灵雀和散修只能取走多余灵草。' }
     if (action === 'commission') return { ...state, scene: 'library', notice: '模拟委托：还需凝露花 2 株。' }
-    if (action === 'codex') return { ...state, foundation: false, scene: 'cave', notice: '洞府图鉴可查看已发现的灵植、首次变异进度和异株小记。' }
+    if (action === 'codex') return { ...state, foundation: false, scene: 'cave', notice: '洞府图鉴可查看已发现的灵植、异株小记与已解锁的故事。' }
     if (action === 'continue') return { ...state, foundation: false, scene: 'field', notice: '筑基后可继续经营灵田。' }
     if (action === 'field' || action === 'library' || action === 'market' || action === 'cave') return { ...state, scene: action, notice: '' }
     if (action === 'mature') return { ...state, notice: '模拟预览：请在灵田选择成熟作物收获。' }

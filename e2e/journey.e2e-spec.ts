@@ -829,6 +829,67 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(quizDialog).toBeHidden()
   })
 
+  test('白鹿养地后按提示换种，重载和跨季仍可培育首株异变', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      Object.assign(g, { day: 31, rngState: 1, realm: 9, cultivation: 1342, milestoneShown: true, gongfa: 3 })
+      g.tribulation.status = 'done'
+      g.resources.qi = 6
+      g.encounter.beastPath = 'home'
+      g.encounter.pendingChoice = 'youngBeast'
+      g.fields[0].lastCrop = 'ninglu'
+      for (const id of ['qingling', 'ninglu', 'xuelu', 'shuangyue', 'chilong', 'xiaoguang', 'tianxi']) {
+        Object.assign(g.codex[id], { unlocked: true, harvested: 8 })
+      }
+      for (const id of ['tianxi', 'tianxin', 'bisui']) Object.assign(g.codex[id], { unlocked: true, harvested: 8, mutants: 1 })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const resume = async () => {
+      await page.reload()
+      await clickButton(page.getByRole('button', { name: '继续修行' }))
+    }
+    await resume()
+    const deer = page.getByRole('alertdialog', { name: '机缘待决 · 白鹿归来' })
+    await clickButton(deer.getByRole('button', { name: /铺上腐叶土.*1 号空田/ }))
+    await expect(page.getByText(/1 号肥沃田种下青灵草.*可读《窗前四季》/)).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
+    const dialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
+    const qingling = dialog.getByRole('group', { name: '青灵草播种方案' })
+    await expect(qingling.getByText('应季换种 · 必出变异')).toBeVisible()
+    await expect(qingling.getByText('预计 10 株 · 净收 35 灵石')).toBeVisible()
+    await expect(dialog.getByRole('group', { name: '天息草播种方案' }).getByText(/必出变异/)).toHaveCount(0)
+    await expect(dialog.getByText('连作耗地 · 收后常沃')).toBeVisible()
+    await clickButton(qingling.getByRole('button', { name: '播种' }))
+    await resume()
+    await expect(page.getByText('收获必出变异', { exact: true })).toBeVisible()
+    await expect(page.getByText(/生长 0\/4 天 · 预计产量 10 株/)).toBeVisible()
+    // 跨季保留田块，模拟再次遭逢白鹿，以泉水完成这次催熟。
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.day = 61
+      data.game.fields[0].progress = 2
+      data.game.encounter.pendingChoice = 'youngBeast'
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await resume()
+    const brook = page.getByRole('alertdialog', { name: '机缘待决 · 白鹿踏溪' })
+    await clickButton(brook.getByRole('button', { name: /引清泉入田/ }))
+    await expect(page.getByText('预计产量 10 株', { exact: true })).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '收获 · 1 行动力' }))
+    await clickButton(page.getByRole('button', { name: '洞府场景' }))
+    const cave = page.locator('section[aria-label="洞府场景"]')
+    await clickButton(cave.getByRole('button', { name: '图鉴页' }))
+    await expect(cave.getByText('听风青', { exact: true })).toBeVisible()
+    await expect(cave.getByText(/适播 生发季 · 4 天 · 现价 4 灵石/)).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '查看故事 1/5' }))
+    await expect(cave.getByText(/雨笛竹。一曲未尽/)).toBeInViewport()
+    await expect(cave.getByText(/云海里的白鹤/)).toHaveCount(0)
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.inventory.qingling, SAVE_KEY)).toBeGreaterThanOrEqual(10)
+  })
+
   test('手机续档记住小鹿的谢礼，今日功课能突破筑基中期并缩短丹期', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await startNewGame(page, 'skip')

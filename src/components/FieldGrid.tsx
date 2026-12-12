@@ -5,7 +5,7 @@ import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/
 import { commissionGaps } from '../game/commissions'
 import { seedPrice } from '../game/economy'
 import type { HerbId } from '../game/types'
-import { effDays, firstMutationRemaining, harvestStatus, harvestYield, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi } from '../game/farming'
+import { effDays, fieldEstimate, firstMutationRemaining, harvestStatus, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation } from '../game/farming'
 import { qiSources, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
@@ -144,7 +144,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         <div className="w-4/5 h-2 bg-gray-200 rounded-full overflow-hidden">
           <div className="h-full bg-herb rounded-full" style={{ width: `${pct}%` }} />
         </div>
-        <div className="text-xs text-gray-600">生长 {f.progress}/{eff} 天 · 预计产量 {harvestYield(f.curYield!, g.gongfa)} 株</div>
+        <div className="text-xs text-gray-600">生长 {f.progress}/{eff} 天 · 预计产量 {fieldEstimate(f, g.gongfa)} 株</div>
         <div className="text-xs text-primary-700">{herb?.wet ? '喜湿 · 免缺水减产' : g.wateredToday ? '今日已浇灌' : '今日尚未浇灌'}{f.halved && ' · 本茬已减产'}</div>
         {f.dry! > 0 && !f.halved && <div className="text-xs text-warning-500" title="未浇灌日累计：连续缺水第 3 天产量减半一次；浇灌后清零（凝露花喜湿免疫）">⚠ 缺水 {f.dry} 天</div>}
       </div>
@@ -156,7 +156,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         {/* 成熟摇摆：仅待收状态，田格间按 id 错相（motion-pack.md §3.3）；植株用 T40 图集成熟列 + 光晕呼吸 */}
         {growthCrop(3, (((fid * 7) % 35) / 10).toFixed(1), true)}
         <div className="text-sm font-medium text-gray-800">{herb!.name} · 成熟</div>
-        <div className="text-xs text-gray-500">预计产量 {harvestYield(f.curYield!, g.gongfa)} 株</div>
+        <div className="text-xs text-gray-500">预计产量 {fieldEstimate(f, g.gongfa)} 株</div>
         <Btn
           // 先记锚点再 dispatch：粒子/飘字定位到这块田（fx.ts，motion-pack.md §3.2）
           onClick={(e) => {
@@ -222,25 +222,26 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   // 与图鉴一致，尚未发现的杂交种留待收获时揭晓。
+  const field = g.fields.find(f => f.id === fid)!
   const visible = HERBS.filter(h => !h.hybrid || g.codex[h.id].unlocked || g.seeds[h.id] > 0)
   const gaps = commissionGaps(g)
   const parentFor = (id: HerbId) => gaps.find(item => item.parents?.includes(id))
-  // 优先补齐委托和邻田搭配，其次是背包里已有的种子。
+  // 优先补齐委托和本田可以培育的异株，然后再看邻田搭配和现有种子。
   // 只在开弹窗那一刻定序——就地买种后行位置不变，买完直接点同一行的播种
   const [listed] = useState(() => {
     const unlocked = visible.filter((h) => g.realm >= h.realm)
     const rank = (h: (typeof HERBS)[number]) => {
-      if (h.hybrid && !g.seeds[h.id]) return 5
+      if (h.hybrid && !g.seeds[h.id]) return 6
       const needed = parentFor(h.id) || gaps.some(item => item.herb === h.id && item.missing > item.expected)
       const pair = hybridPartner(g.fields, fid, h.id)
       if (needed) return pair ? 0 : 1
-      if (pair) return 2
-      return g.seeds[h.id] ? 3 : 4
+      if (seasonalMutation(g, field, h.id)) return 2
+      if (pair) return 3
+      return g.seeds[h.id] ? 4 : 5
     }
     return unlocked.sort((a, b) => rank(a) - rank(b))
   })
   const locked = visible.filter((h) => g.realm < h.realm).sort((a, b) => a.realm - b.realm)
-  const field = g.fields.find(f => f.id === fid)!
   const renderRow = (h: (typeof HERBS)[number]) => {
     const qi = plantingQi(g, h.id)
     const reason =
@@ -265,7 +266,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     const unlocked = g.realm >= h.realm
     const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : '反季 −1'
     return (
-      <div key={h.id}>
+      <div key={h.id} role="group" aria-label={`${h.name}播种方案`}>
         <div className="flex items-start gap-3 bg-gray-100 rounded-xl px-3 py-3 sm:items-center">
           <HerbSprite herb={h} size={40} />
           <div className="flex-1 min-w-0">
@@ -292,7 +293,13 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
               </div>}
               {unlocked && target && <div className="text-primary-800">委托 · 取{HERB_BY_ID[target.herb].name}种</div>}
               {unlocked && estimate.shade > 0 && <div>高秆相生 +1</div>}
-              {unlocked && remaining !== null && remaining <= estimate.yieldCount && (
+              {unlocked && estimate.fertility !== field.fertility && (
+                <div className={estimate.fertility > field.fertility ? 'text-primary-800' : 'text-warning-500'}>
+                  {estimate.fertility > field.fertility ? '轮作养地' : '连作耗地'} · 收后{['贫瘠', '常沃', '肥沃'][estimate.fertility]}
+                </div>
+              )}
+              {estimate.guaranteed && (!h.hybrid || g.seeds[h.id] > 0) && <div className="font-medium text-gold-ink">应季换种 · 必出变异</div>}
+              {unlocked && !estimate.guaranteed && remaining !== null && remaining <= estimate.yieldCount && (
                 <div className="text-gold-ink">再收 {remaining} 株必出首次变异</div>
               )}
               {unlocked && companion && !partner && <div className="text-gold-ink">与{HERB_BY_ID[companion].name}相邻相融</div>}
@@ -320,6 +327,13 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
         <p className="text-xs text-gray-600">
           {['贫瘠', '常沃', '肥沃'][field.fertility]} · 净收按现价扣除一颗种子成本，未计随机增减。
         </p>
+        {g.realm >= 9 && listed.some(h => !g.codex[h.id].mutants) && (
+          <p className="text-xs leading-5 text-primary-800">
+            {field.fertility === 2
+              ? '已收过但还没出异株的灵草，在肥沃田应季换种，这茬必出变异。'
+              : '上茬收获后，换种青灵草或月见蔓可养地。肥沃后可应季换种培育异株。'}
+          </p>
+        )}
         {listed.map(renderRow)}
         {locked.length > 0 && (
           <details className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">

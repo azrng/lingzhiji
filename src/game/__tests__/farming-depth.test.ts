@@ -1,10 +1,12 @@
 // 种田深化第一批（farming-depth.md）：特质 / 地力轮作 / 邻作 / 物候 / 存档 v3
 import { describe, expect, it } from 'vitest'
-import { EVENTS, HERBS, HERB_BY_ID } from '../constants'
+import { EVENTS, HERBS, HERB_BY_ID, HYBRIDS } from '../constants'
 import { createInitialState, applyEvent, dispatch } from '../engine'
-import { applyDrought, harvestYield, neighborFields, plantEstimate, seasonAdj } from '../farming'
+import { applyDrought, fieldEstimate, harvest, harvestYield, neighborFields, plantEstimate, seasonAdj, seasonalMutation } from '../farming'
 import { createRng } from '../rng'
-import { SAVE_VERSION, applyMigrations, validate, type SaveData } from '../save'
+import { SAVE_VERSION, applyMigrations, exportCode, importCode, validate, type SaveData } from '../save'
+import { commissionGaps } from '../commissions'
+import { journeyGuidance } from '../journey'
 import type { GameState } from '../types'
 
 function started(seed = 7): GameState {
@@ -32,6 +34,98 @@ describe('播种收益预估', () => {
     expect(estimate).toMatchObject({ season: -1, shade: 1, units: 4, yieldCount: 5, net: 139 })
     const { state } = dispatch(s, { type: 'PLANT', herb: 'ziyun', fieldId: 1 })
     expect(harvestYield(state.fields[0].curYield!, state.gongfa)).toBe(estimate.yieldCount)
+  })
+})
+
+describe('筑基后应季换种', () => {
+  function garden() {
+    const g = started()
+    g.day = 59
+    g.realm = 9
+    g.tribulation.status = 'done'
+    g.cultivation = 900
+    g.gongfa = 3
+    Object.assign(g.fields[0], { fertility: 2, lastCrop: 'ninglu' })
+    Object.assign(g.codex.qingling, { harvested: 8, unlocked: true })
+    return g
+  }
+
+  it('播种预估、委托和实收一致，跨季读档仍保底，收获后不重复触发', () => {
+    const g = garden()
+    g.commissions.active = { id: 'seasonal', herb: 'qingling', count: 10, reward: { kind: 'stones', amount: 40 } }
+    const before = structuredClone(g)
+    expect(plantEstimate(g, g.fields[0], 'qingling')).toMatchObject({ units: 7, guaranteed: true, yieldCount: 10, net: 35 })
+    expect(g).toEqual(before)
+    const planted = dispatch(g, { type: 'PLANT', herb: 'qingling', fieldId: 1 }).state
+    expect(planted.fields[0].mutationGuaranteed).toBe(true)
+    expect(planted.rngState).toBe(g.rngState)
+    expect(fieldEstimate(planted.fields[0], planted.gongfa)).toBe(10)
+    expect(commissionGaps(planted)).toMatchObject([{ expected: 10, missing: 10 }])
+    expect(dispatch(planted, { type: 'COMMISSION_DELIVER' }).reason).toBe('NO_HERB')
+    planted.day = 63
+    Object.assign(planted.fields[0], { status: 'mature', progress: 4 })
+    const loaded = importCode(exportCode(planted)).state!
+    expect(loaded.fields[0].mutationGuaranteed).toBe(true)
+    expect(harvest(loaded, 1, { next: () => 0.99, state: () => 0 })).toBeNull()
+    expect(loaded.inventory.qingling).toBe(10)
+    expect(loaded.fields[0].mutationGuaranteed).toBeUndefined()
+    expect(loaded.codex.qingling).toMatchObject({ mutants: 1, harvested: 18 })
+    expect(commissionGaps(loaded)).toEqual([])
+    loaded.day = 181
+    loaded.fields[0].lastCrop = 'ninglu'
+    expect(seasonalMutation(loaded, loaded.fields[0], 'qingling')).toBe(false)
+  })
+
+  it('首次种植、境界不足、反季、连作和非肥沃田不触发，全季草不挑月份', () => {
+    const g = garden()
+    const f = g.fields[0]
+    const can = () => seasonalMutation(g, f, 'qingling')
+    expect(can()).toBe(true)
+    g.realm = 8
+    expect(can()).toBe(false)
+    g.realm = 9
+    f.lastCrop = 'qingling'
+    expect(can()).toBe(false)
+    f.lastCrop = 'ninglu'
+    f.fertility = 1
+    expect(can()).toBe(false)
+    f.fertility = 2
+    g.codex.qingling.harvested = 0
+    expect(can()).toBe(false)
+    g.codex.qingling.harvested = 6
+    g.day = 61
+    expect(can()).toBe(false)
+    Object.assign(g.codex.tianxi, { harvested: 3, unlocked: true })
+    expect(seasonalMutation(g, f, 'tianxi')).toBe(true)
+  })
+
+  it('同种多个田块只授予一次，播种失败不占名额，异常存档不把字符串当成保底', () => {
+    const g = garden()
+    g.fields[1].fertility = 2
+    g.resources.qi = 0
+    expect(dispatch(g, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).reason).toBe('NO_QI')
+    expect(g.fields[0].mutationGuaranteed).toBeUndefined()
+    g.resources.qi = 2
+    const a = dispatch(g, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).state
+    const b = dispatch(a, { type: 'PLANT', fieldId: 2, herb: 'qingling' }).state
+    expect(b.fields[0].mutationGuaranteed).toBe(true)
+    expect(b.fields[1].mutationGuaranteed).toBeUndefined()
+    expect(validate(b)).toBeNull()
+    Object.assign(b.fields[0], { mutationGuaranteed: 'false' })
+    expect(validate(b)).not.toBeNull()
+    g.fields[0].mutationGuaranteed = true
+    expect(validate(g)).not.toBeNull()
+  })
+
+  it('当前要事点名可播的肥沃田，缺种又买不起时不承诺本茬变异', () => {
+    const g = garden()
+    g.day = 31
+    for (const { id } of HYBRIDS) g.codex[id].harvested = 1
+    expect(journeyGuidance(g).tips[0].text).toContain('1 号肥沃田种下青灵草')
+    g.seeds.qingling = 0
+    expect(journeyGuidance(g).tips[0].text).toContain('花 5 灵石买种')
+    g.resources.stones = 0
+    expect(journeyGuidance(g).tips[0].text).not.toContain('这茬必出变异')
   })
 })
 

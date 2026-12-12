@@ -1,11 +1,11 @@
 // 灵植图鉴与稀有变异测试（herb-codex.md，T56）：扩容 15 种、变异逐株判定与保底、图鉴解锁口径、存档 v9
 import { describe, expect, it } from 'vitest'
-import { HERBS, HERB_BY_ID, MUTATION_RATE } from '../constants'
+import { HERBS, HERB_BY_ID, HYBRIDS, MUTATION_RATE, MUTATION_STORIES } from '../constants'
 import { applyAction, createInitialState } from '../engine'
-import { firstMutationRemaining, harvest } from '../farming'
+import { firstMutationRemaining, harvest, mutationStories } from '../farming'
 import { createRng } from '../rng'
 import { seedPrice } from '../economy'
-import { SAVE_VERSION, applyMigrations, validate, type SaveData } from '../save'
+import { SAVE_VERSION, applyMigrations, exportCode, importCode, validate, type SaveData } from '../save'
 import type { GameState } from '../types'
 
 function planted(seed: number): GameState {
@@ -46,6 +46,37 @@ describe('草药扩容（herb-codex.md §3.1）', () => {
     low.resources.qi = 5
     low.seeds.bisui = 1
     expect(applyAction(low, { type: 'PLANT', fieldId: 1, herb: 'bisui' }).reason).toBe('REALM_LOCKED')
+  })
+})
+
+describe('图鉴异株故事', () => {
+  it('每篇由一种杂交草、两种父本和一种普通草组成，20 种各出现一次', () => {
+    expect(MUTATION_STORIES.map(story => story.herbs[0]).sort()).toEqual(HYBRIDS.map(h => h.id).sort())
+    expect(MUTATION_STORIES.flatMap(story => story.herbs).sort()).toEqual(HERBS.map(h => h.id).sort())
+    for (const [i, story] of MUTATION_STORIES.entries()) {
+      expect(story.herbs.slice(1, 3)).toEqual(HYBRIDS.find(h => h.id === story.herbs[0])!.parents)
+      expect(story.text).not.toBe('')
+      expect(mutationStories(createInitialState(i + 1))[i].text).toBeNull()
+    }
+  })
+
+  it('异株数量不能代替种类，最后一株解锁故事，重载和重复收获不重放', () => {
+    const s = planted(1)
+    const story = () => mutationStories(s).find(item => item.hybrid === 'tianxi')!
+    for (const id of ['tianxi', 'tianxin', 'bisui'] as const) {
+      Object.assign(s.codex[id], { unlocked: true, harvested: 16, mutants: 8 })
+    }
+    expect(story()).toMatchObject({ text: null, missing: ['qingling'] })
+    for (let n = 0; n < 2; n++) {
+      Object.assign(s.fields[0], { status: 'mature', herb: 'qingling', curYield: 2, mutationGuaranteed: true })
+      expect(harvest(s, 1, { next: () => 0.99, state: () => 0 })).toBeNull()
+      expect(s.log.filter(l => l.text.includes('《窗前四季》已成篇'))).toHaveLength(1)
+    }
+    expect(story().text).toContain('听风青')
+    s.log = []
+    const restored = importCode(exportCode(s)).state!
+    expect(mutationStories(restored)).toEqual(mutationStories(s))
+    expect(restored.log).toEqual([])
   })
 })
 

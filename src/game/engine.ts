@@ -151,6 +151,12 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       s.seeds[herb.id] += eff.amount
       return ''
     }
+    case 'fertility': {
+      const field = s.fields.find(f => f.id === eff.fieldId && f.status === 'empty')
+      if (!field || field.fertility >= 2) return '没有可养护的空田'
+      field.fertility += 1
+      return ''
+    }
     case 'mutation': {
       const t = s.fields.find(f => f.id === eff.fieldId)
       if (!t) return '田里没有可异变的灵草'

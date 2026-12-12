@@ -1,7 +1,7 @@
 import { commissionGaps, offerPreview, offerText, rewardText } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
-import { firstMutationRemaining, harvestStatus, neighborFields, plantingQi } from './farming'
+import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
 import type { GameState } from './types'
 
 export interface JourneyTip { id: string; text: string; action: string }
@@ -38,21 +38,33 @@ function hybridGoal(g: GameState): string | null {
   return `${progress}试着把${HERB_BY_ID[a].name}与${HERB_BY_ID[b].name}种在编号相连的田里。`
 }
 
-// 五种杂交草都收过后，优先追踪最接近首株变异、且不在田里的品种。
+// 杂交草全部收过后，优先看本季可以培育的品种。同等条件先补齐差一株的故事。
 function mutationGoal(g: GameState): JourneyTip | null {
   if (HYBRIDS.some(h => !g.codex[h.id].harvested)) return null
   const missing = HERBS.filter(h => !g.codex[h.id].mutants)
+  const lastInStory = new Map(mutationStories(g).filter(item => item.missing.length === 1)
+    .map(item => [item.missing[0], `收获异株后可读《${item.title}》。`]))
   const candidates = missing.filter(h => !g.fields.some(f => f.herb === h.id))
-    .sort((a, b) => g.codex[b.id].harvested - g.codex[a.id].harvested)
+    .sort((a, b) => Number(lastInStory.has(b.id)) - Number(lastInStory.has(a.id)) || g.codex[b.id].harvested - g.codex[a.id].harvested)
+  const progress = `异株已收集 ${HERBS.length - missing.length}/${HERBS.length}。`
+  for (const herb of candidates) {
+    if (plantingQi(g, herb.id) > g.resources.qi) continue
+    const buy = !g.seeds[herb.id]
+    if (buy && (herb.hybrid || g.resources.stones < seedPrice(g, herb.id))) continue
+    const field = g.fields.find(f => seasonalMutation(g, f, herb.id))
+    if (field) {
+      const cost = buy ? `花 ${seedPrice(g, herb.id)} 灵石买种，` : ''
+      return { id: 'field', text: `${progress}${cost}在 ${field.id} 号肥沃田种下${herb.name}，这茬必出变异。${lastInStory.get(herb.id) ?? ''}`, action: '查看灵田' }
+    }
+  }
   const next = candidates.find(h => g.seeds[h.id]) ?? candidates[0]
   if (!next) return null
-  const progress = `异株已收集 ${HERBS.length - missing.length}/${HERBS.length}。`
   const hybrid = HYBRIDS.find(h => h.id === next.id)
   if (!g.seeds[next.id] && hybrid) {
     const parents = hybrid.parents.map(id => HERB_BY_ID[id].name).join('与')
-    return { id: 'field', text: missingPairTip(g) ?? `${progress}让${parents}相融，再培育${next.name}的变异株。`, action: '查看灵田' }
+    return { id: 'field', text: missingPairTip(g) ?? `${progress}让${parents}相融，再培育${next.name}的变异株。${lastInStory.get(next.id) ?? ''}`, action: '查看灵田' }
   }
-  const text = `${progress}${next.name}再收至多 ${firstMutationRemaining(g.codex[next.id])} 株必出首次变异。`
+  const text = `${progress}${next.name}再收至多 ${firstMutationRemaining(g.codex[next.id])} 株必出首次变异。${lastInStory.get(next.id) ?? ''}`
   if (g.seeds[next.id]) return { id: 'field', text, action: '查看灵田' }
   return { id: 'market', text: text + `种价 ${seedPrice(g, next.id)} 灵石。`, action: '前往坊市' }
 }

@@ -1,5 +1,5 @@
 // 灵田种植（farming.md + farming-depth.md）：全部函数在 engine 已克隆的 draft 上就地修改，返回失败原因或 null
-import { DAILY_AP, FIELD_CAP, FIRST_MUTATION_AT, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, MUTATIONS, REDEEM_COST, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
+import { DAILY_AP, FIELD_CAP, FIRST_MUTATION_AT, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, MUTATION_STORIES, MUTATIONS, REDEEM_COST, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
 import { monthOf, seedPrice, sellPrice } from './economy'
 import { addLog } from './log'
 import { foundationLevel, gainCultivation, qiCap } from './progression'
@@ -88,16 +88,38 @@ export function harvestYield(units: number, gongfa: number) {
   return Math.ceil(units * (gongfa >= 3 ? 1.15 : 1))
 }
 
+// 只在成功播种时锁定这一茬。季节变化、缺水和虫害都不会抹去已经得到的保底。
+export function seasonalMutation(s: GameState, field: Field, herb: HerbId) {
+  if (s.realm < 9 || field.status !== 'empty' || field.fertility !== 2 || field.lastCrop === herb) return false
+  const entry = s.codex[herb]
+  return entry.harvested > 0 && !entry.mutants && seasonAdj(herb, monthOf(s.day)) >= 0
+    && !s.fields.some(f => f.herb === herb && f.mutationGuaranteed)
+}
+
+// 仅固氮草真正换茬才能养地，深根灵植连作不损地力。预估和收获共用。
+export function nextFertility(field: Field, herb: HerbId) {
+  const def = HERB_BY_ID[herb]
+  if (def.nitrogen && field.lastCrop && field.lastCrop !== herb) return Math.min(2, field.fertility + 1)
+  if (field.lastCrop === herb && !def.nitrogen && !def.deepRoot) return Math.max(0, field.fertility - 1)
+  return field.fertility
+}
+
+// 已锁定的保底至少多收一株，不把随机上品或其它田的未来收成算进来。
+export function fieldEstimate(field: Field, gongfa: number) {
+  return harvestYield(field.curYield ?? 0, gongfa) + (field.mutationGuaranteed ? 1 : 0)
+}
+
 // 播种前后都按本田的地力、当季与邻作快照计算。随机增减和未来行情不计入估值。
 export function plantEstimate(s: GameState, field: Field, herb: HerbId) {
   const def = HERB_BY_ID[herb]
   const season = seasonAdj(herb, monthOf(s.day))
   const shade = shadeAdj(s.fields, field.id, herb)
   const units = Math.max(1, def.yield + fertilityAdj(field.fertility) + season + shade)
-  const yieldCount = harvestYield(units, s.gongfa)
+  const guaranteed = seasonalMutation(s, field, herb)
+  const yieldCount = harvestYield(units, s.gongfa) + (guaranteed ? 1 : 0)
   const price = sellPrice(s, herb)
   const value = yieldCount * price
-  return { units, season, shade, yieldCount, price, value, net: def.hybrid ? null : value - seedPrice(s, herb) }
+  return { units, season, shade, yieldCount, price, value, guaranteed, fertility: nextFertility(field, herb), net: def.hybrid ? null : value - seedPrice(s, herb) }
 }
 
 export function plantingQi(s: GameState, herb: HerbId) {
@@ -119,21 +141,23 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   const qi = plantingQi(s, herb)
   if (s.resources.qi < qi) return 'NO_QI'
   if (s.seeds[herb] < 1) return 'NO_SEED'
+  const { season: sAdj, shade: aAdj, units, guaranteed } = plantEstimate(s, field, herb)
   s.resources.qi -= qi
   s.seeds[herb] -= 1
   field.status = 'growing'
   field.herb = herb
   field.progress = 0
   // 产量三源修正（farming-depth.md §3.2）：地力 + 物候 + 邻作，播种时快照，最低 1
-  const { season: sAdj, shade: aAdj, units } = plantEstimate(s, field, herb)
   field.shadeBoost = aAdj > 0
   field.curYield = units
   field.dry = 0
   field.halved = false
-  delete field.mutationGuaranteed // 异变保底不跨茬继承（encounters.md §5：换茬即灵气散去）
+  if (guaranteed) field.mutationGuaranteed = true
+  else delete field.mutationGuaranteed
   delete field.refundSeed
   // 修正来源附注（教学口径：让玩家看见为什么多一株/少一株）
   const notes: string[] = []
+  if (guaranteed) notes.push('肥沃田应季换种，收获必出变异')
   if (qi < def.qi) notes.push('筑基圆满省 1 灵气')
   if (!def.allSeason) notes.push(sAdj > 0 ? '当令 +1' : '反季 −1')
   if (field.fertility === 2) notes.push('地力肥沃 +1')
@@ -157,6 +181,14 @@ export function water(s: GameState): ReasonCode | null {
   for (const f of s.fields) if (f.status === 'growing') f.dry = 0
   addLog(s, { kind: 'action', icon: '💧', title: '浇灌灵田', text: '全田今日免缺水' })
   return null
+}
+
+// 故事只读已获得的异株，旧档不必重新收集，也不因重复收获而重复解锁。
+export function mutationStories(s: GameState) {
+  return MUTATION_STORIES.map(({ herbs, title, text }) => {
+    const missing = herbs.filter(id => !s.codex[id].mutants)
+    return { hybrid: herbs[0], title, herbs, missing, text: missing.length ? null : text }
+  })
 }
 
 // 旧档已超过门槛时，下次有收成即兑现。事件送草和相融赠种不累计。
@@ -191,8 +223,10 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   entry.mutants += mutants
   if (discovered) {
     const variant = MUTATIONS[def.id]
+    const story = mutationStories(s).find(item => item.text && item.herbs.includes(def.id))
+    const unlocked = story ? ` 《${story.title}》已成篇，可到洞府图鉴阅读。` : ''
     const complete = Object.values(s.codex).every(c => c.mutants > 0)
-    addLog(s, { kind: 'event', icon: '✨', title: `图鉴新录 · ${variant.name}`, text: variant.note + (complete ? ' 异株图鉴已集齐！' : '') })
+    addLog(s, { kind: 'event', icon: '✨', title: `图鉴新录 · ${variant.name}`, text: variant.note + unlocked + (complete ? ' 异株图鉴已集齐！' : '') })
   }
   const hybrid = hybridForField(s.fields, fieldId, true)
   if (hybrid) {
@@ -202,11 +236,7 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
     const roots = hybrid.parents.map((id) => `${HERB_BY_ID[id].name}（${HERB_ROOTS[id]?.root} ${HERB_ROOTS[id]?.meaning}）`).join('与')
     addLog(s, { kind: 'event', icon: '✨', title: `灵植相融 · ${HERB_BY_ID[hybrid.id].name}`, text: `${roots}相融，获得种子 ×${amount}${s.realm < 9 ? '（筑基后可播种）' : ''}` })
   }
-  // 地力与茬口结算（farming-depth.md §3.2）：固氮仅在真轮作进茬时 +1（防单作锁死肥沃档，sim 校准）；
-  // 连作 −1 对非固氮草生效（深根减半为 0）——青灵草单作中性、轮作才有增益；地力 clamp 0-2
-  let fertDelta = def.nitrogen && field.lastCrop !== undefined && field.lastCrop !== field.herb ? 1 : 0
-  if (field.lastCrop === field.herb && !def.nitrogen) fertDelta -= def.deepRoot ? 0 : 1
-  const nextFert = Math.min(2, Math.max(0, field.fertility + fertDelta))
+  const nextFert = nextFertility(field, def.id)
   // 突破会改变定向行情，按收获后能实际卖出的单价估值。
   gainCultivation(s, expGain)
   addLog(s, {

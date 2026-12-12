@@ -135,6 +135,7 @@ export type EventEffect =
   | { kind: 'inventory'; delta: number } // 仓库随机灵草增减
   | { kind: 'infusionDouble' } // 持续：明日灌注翻倍
   | { kind: 'seed'; herb: HerbId | 'topRealm'; amount: number } // 种子入账；topRealm = 境界内最高档（结算期解析）
+  | { kind: 'fertility'; fieldId: number } // 白鹿衔来的腐叶只养空田，不改当茬产量
   | { kind: 'mutation'; fieldId?: number } // 灵田异变按当前田况指定田号，换茬后清除
   | { kind: 'bundle'; effects: EventEffect[] } // 组合效果：顺序结算，无目标的子段中止后续（整体无事）
 
@@ -283,6 +284,30 @@ export const MUTATIONS: Record<HerbId, { name: string; note: string }> = {
   tianxi: { name: '四时息', note: '一呼一吸之间，四片叶子依次走过春夏秋冬。' },
   chilong: { name: '衔火龙', note: '果壳裂开时，一缕小龙模样的暖烟钻进袖口。' },
 }
+// 每篇记在第一种杂交草的图鉴下，后三种为它的两种父本和一位山中邻居。
+export const MUTATION_STORIES: { herbs: [HerbId, HerbId, HerbId, HerbId]; title: string; text: string }[] = [
+  {
+    herbs: ['xiaoguang', 'youming', 'jinling', 'xuanshen'], title: '夜读',
+    text: '长明芯亮到三更，墨衣参在书角写了个「春」字。引路灯一盏盏亮下山去。等回音铃的声音绕山回来，窗前的积雪里，已经探出了一点青。',
+  },
+  {
+    herbs: ['shuangyue', 'yuejian', 'xuexin', 'jiuye'], title: '借月',
+    text: '朔夜，缺月霜只余一线光。逐月蔓把藏冬兰里的雪一捧捧运到池边，捏了个圆月亮。天亮雪化了，镜中莲的第十瓣还托着它。',
+  },
+  {
+    herbs: ['xuelu', 'chisui', 'ninglu', 'ziyun'], title: '鹤信',
+    text: '你蘸着丹砂泪写了封信，托小云海里的白鹤送去。赤脉参跳了七下，鹤便回来了。它衔着一颗倒悬珠，珠里有人对你挥手。',
+  },
+  {
+    herbs: ['tianxi', 'tianxin', 'qingling', 'bisui'], title: '窗前四季',
+    text: '听风青朝窗内低了低头，你便吹响雨笛竹。一曲未尽，四时息已换了四回叶色。只有无波莲心上那滴雨，稳稳映着吹笛的人。',
+  },
+  {
+    herbs: ['chilong', 'longxue', 'zhuguo', 'zijinhu'], title: '银河渡',
+    text: '衔火龙在袖中睡醒，顺着潜鳞藤一路爬高。你拔开藏星葫的塞子，它一下钻进银河。次日掰开双日果，两枚果核都留着小小的爪印。',
+  },
+]
+
 // 吐纳灵光一闪（T61 趣味走查 P1-c）：额外 +1 修为的概率
 export const TUNA_INSPIRED_CHANCE = 0.15
 

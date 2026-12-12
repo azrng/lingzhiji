@@ -87,6 +87,7 @@ endDay:
 | kind | 结构 | 说明 |
 |---|---|---|
 | `seed` | `{ herb, amount }` | 种子入账 `s.seeds[herb] += amount`（commissions 奖励同款语义） |
+| `fertility` | 白鹿为指定空田增加 1 级地力，最多为 2。各季选项见 [入定抉择](encounter-choices.md) 第 3.3 节。 |
 | `mutation` | `{ fieldId }` | 结算时指定生长中或已成熟的田，当前一茬保底变异。 |
 | `bundle` | `{ effects: EventEffect[] }` | `applyEffect` 按顺序结算，易货首段未扣草时停止。 |
 

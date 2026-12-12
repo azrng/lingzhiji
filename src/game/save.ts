@@ -75,6 +75,8 @@ function validField(f: unknown): boolean {
   if (!nonNegInt(x.fertility) || (x.fertility as number) > 2) return false
   if (x.lastCrop !== undefined && !isHerbId(x.lastCrop)) return false
   if (x.shadeBoost !== undefined && !isBool(x.shadeBoost)) return false
+  if (x.mutationGuaranteed !== undefined && !isBool(x.mutationGuaranteed)) return false
+  if (x.mutationGuaranteed && x.status !== 'growing' && x.status !== 'mature') return false
   switch (x.status) {
     case 'empty':
       return true

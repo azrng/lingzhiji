@@ -1,6 +1,8 @@
-import { CHOICE_ENCOUNTER_IDS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, HERB_BY_ID, HYBRIDS, topRealmSeedHerb, type EncounterChoiceOption, type EncounterDef } from './constants'
+import { CHOICE_ENCOUNTER_IDS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, HERB_BY_ID, HYBRIDS, seasonOf, topRealmSeedHerb, type EncounterChoiceOption, type EncounterDef } from './constants'
+import { monthOf } from './economy'
+import { qiCap, realmProgress } from './progression'
 import { firstMutationRemaining, harvestYield } from './farming'
-import type { BeastPath, EncounterId, Field, GameState } from './types'
+import type { BeastPath, EncounterId, Field, GameState, Season } from './types'
 
 type Choices = [EncounterChoiceOption, EncounterChoiceOption]
 
@@ -56,15 +58,57 @@ const BEAST_STORY: Record<BeastPath, { name: string; hint: string }> = {
   home: { name: '白鹿归来', hint: '田边铜铃无风自响。那对白耳朵高出了篱笆，鹿角上挂着一只熟悉的青布袋。' },
 }
 
+// 送别后的来访按当前季节和田况派生，和其它待决机缘一样，重开不掷骰。
+const DEER_VISITS: Record<Season, { name: string; hint: string }> = {
+  sprout: { name: '白鹿归来', hint: '白鹿把青布袋放在田埂上。一半是新种，一半是松软的腐叶土。它用鼻尖把布袋推到你脚边。' },
+  grow: { name: '白鹿踏溪', hint: '白鹿涉水而来，低头拨开堵住水渠的碎石。清泉漫过蹄印，铜铃在水里叮当作响。' },
+  store: { name: '白鹿衔穗', hint: '白鹿衔来一穗金黄的野草。你伸手去接，它却轻轻一甩头。花粉在夕阳里画出一圈圈波纹。' },
+}
+
 export function encounterOf(s: GameState, id: EncounterId): EncounterDef {
   const def = ENCOUNTER_BY_ID[id]
-  return id === 'youngBeast' ? { ...def, ...BEAST_STORY[s.encounter.beastPath] } : def
+  if (id !== 'youngBeast') return def
+  const path = s.encounter.beastPath
+  const story = path === 'home' && s.realm >= 9 ? DEER_VISITS[seasonOf(monthOf(s.day))] : BEAST_STORY[path]
+  return { ...def, ...story }
 }
 
 export function nextBeastPath(path: BeastPath, option: 0 | 1): BeastPath {
   if (path === 'unmet') return option === 0 ? 'cared' : 'paid'
   if (path === 'cared' || path === 'paid') return option === 0 ? 'bamboo' : 'brook'
   return 'home'
+}
+
+function deerVisitChoices(s: GameState): Choices {
+  const season = seasonOf(monthOf(s.day))
+  if (season === 'sprout') {
+    const field = s.fields.filter(f => f.status === 'empty' && f.fertility < 2)
+      .sort((a, b) => a.fertility - b.fertility || a.id - b.id)[0]
+    return [
+      giftSeed(s, '收下山中灵种'),
+      field
+        ? { label: '铺上腐叶土', text: `${field.id} 号空田地力 +1，${field.fertility ? '升为肥沃' : '恢复常沃'}`, effect: { kind: 'fertility', fieldId: field.id } }
+        : { label: '将腐叶土送往坊市', text: '灵石 +18', effect: { kind: 'resource', resource: 'stones', amount: 18 } },
+    ]
+  }
+  if (season === 'grow') {
+    const qi = Math.min(2, qiCap(s.realm) - s.resources.qi)
+    return [
+      s.fields.some(f => f.status === 'growing')
+        ? { label: '引清泉入田', text: '所有生长中灵植进度 +2 天', effect: { kind: 'growth', delta: 2 } }
+        : giftSeed(s, '捞起溪底灵种'),
+      qi > 0
+        ? { label: '临溪吐纳', text: `灵气 +${qi}`, effect: { kind: 'resource', resource: 'qi', amount: qi } }
+        : { label: '为同门疏通水渠', text: '贡献 +9', effect: { kind: 'resource', resource: 'contribution', amount: 9 } },
+    ]
+  }
+  const pollen = mutationChoices(s)[0]
+  return [
+    pollen.effect.kind === 'mutation' ? { ...pollen, label: '为灵植授粉' } : pollen,
+    realmProgress(s).next
+      ? { label: '静观花粉流转', text: '修为 +18', effect: { kind: 'cultivation', amount: 18 } }
+      : { label: '为灵植堂留穗', text: '贡献 +12', effect: { kind: 'resource', resource: 'contribution', amount: 12 } },
+  ]
 }
 
 function beastChoices(s: GameState): Choices {
@@ -91,6 +135,7 @@ function beastChoices(s: GameState): Choices {
         { label: '淘取溪中灵砂', text: '灵石 +24', effect: { kind: 'resource', resource: 'stones', amount: 24 } },
       ]
     case 'home':
+      if (s.realm >= 9) return deerVisitChoices(s)
       return [giftSeed(s, '取一枚山中灵种'), { ...reward, label: '取一捧灵砂' }]
   }
 }

@@ -216,6 +216,71 @@ describe('幼兽重逢', () => {
     }
   })
 
+  describe('筑基后白鹿按季节重逢', () => {
+    function visit(day: number) {
+      const g = createInitialState(156)
+      Object.assign(g, { day, realm: 9, cultivation: 1500 })
+      g.tribulation.status = 'done'
+      g.encounter.beastPath = 'home'
+      g.encounter.pendingChoice = 'youngBeast'
+      return g
+    }
+    const choose = (g: GameState, option: 0 | 1) => applyAction(g, { type: 'ENCOUNTER_CHOOSE', option })
+
+    it('生发季只养最贫瘠的空田，重开按当前田况选田，无法养地时有替代', () => {
+      const g = visit(60)
+      g.fields[1].fertility = 0
+      g.fields[2].fertility = 0
+      const snapshot = structuredClone(g)
+      expect(encounterOptions(g, 'youngBeast')![1].effect).toEqual({ kind: 'fertility', fieldId: 2 })
+      expect(g).toEqual(snapshot)
+      Object.assign(g.fields[1], { status: 'growing', herb: 'ninglu', progress: 1, dry: 0, curYield: 2, halved: false })
+      const loaded = importCode(exportCode(g)).state!
+      expect(encounterOptions(loaded, 'youngBeast')![1].text).toContain('3 号空田')
+      expect(choose(loaded, 1).ok).toBe(true)
+      expect(choose(loaded, 1).ok).toBe(false)
+      expect(loaded.fields.map(f => f.fertility)).toEqual([1, 0, 1])
+      expect(loaded.encounter.cooldowns.youngBeast).toBe(67)
+      expect(loaded.encounter.beastPath).toBe('home')
+      for (const f of g.fields) if (f.status === 'empty') f.fertility = 2
+      expect(encounterOptions(g, 'youngBeast')![1].effect).toEqual({ kind: 'resource', resource: 'stones', amount: 18 })
+    })
+
+    it('长养季催熟不越界，临溪吐纳只给可容纳的灵气，满时改给贡献', () => {
+      const g = visit(61)
+      expect(encounterOf(g, 'youngBeast').name).toBe('白鹿踏溪')
+      expect(encounterOptions(g, 'youngBeast')![0].effect.kind).toBe('seed')
+      g.resources.qi = 8
+      expect(encounterOptions(g, 'youngBeast')![1].text).toBe('灵气 +1')
+      expect(choose(g, 1).ok).toBe(true)
+      expect(g.resources.qi).toBe(9)
+      g.day = 120
+      expect(encounterOptions(g, 'youngBeast')![1].text).toBe('贡献 +9')
+      Object.assign(g.fields[0], { status: 'growing', herb: 'qingling', progress: 4, dry: 0, curYield: 5, halved: false })
+      g.encounter.queued = 'youngBeast'
+      const option = encounterOptions(g, 'youngBeast')![0]
+      expect(applyAction(g, { type: 'END_DAY' }).ok).toBe(true)
+      expect(g.fields[0]).toMatchObject({ status: 'mature', progress: 5 })
+      expect(g.log.find(l => l.title === '奇遇 · 白鹿踏溪')!.text).toContain(option.label)
+    })
+
+    it('收藏季避开已保底的田，修为可跨阶段，圆满后改为贡献，下一轮生发季恢复取种', () => {
+      const g = visit(121)
+      expect(encounterOf(g, 'youngBeast').name).toBe('白鹿衔穗')
+      expect(encounterOptions(g, 'youngBeast')![0].effect.kind).toBe('seed')
+      for (const field of g.fields.slice(0, 2)) Object.assign(field, { status: 'mature', herb: 'qingling', curYield: 5 })
+      g.fields[0].mutationGuaranteed = true
+      expect(encounterOptions(g, 'youngBeast')![0].effect).toEqual({ kind: 'mutation', fieldId: 2 })
+      g.cultivation = 3195
+      expect(choose(g, 1).ok).toBe(true)
+      expect(g.cultivation).toBe(3213)
+      expect(g.log.some(l => l.title === '突破筑基圆满')).toBe(true)
+      expect(encounterOptions(g, 'youngBeast')![1].text).toBe('贡献 +12')
+      g.day = 181
+      expect(encounterOf(g, 'youngBeast').name).toBe('白鹿归来')
+    })
+  })
+
   it('v17 原有的待决、预告和冷却保持，v18 非法分支拒绝读取', () => {
     const game = JSON.parse(JSON.stringify(createInitialState(16)))
     delete game.encounter.beastPath

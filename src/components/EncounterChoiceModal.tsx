@@ -40,6 +40,9 @@ export default function EncounterChoiceModal() {
             </button>
           ))}
         </div>
+        {id === 'youngBeast' && g.encounter.beastPath === 'home' && g.realm >= 9 && (
+          <p className="text-xs text-gray-600">重开时，选项会随季节和田况变化。</p>
+        )}
         <div className="flex justify-end">
           <Btn variant="secondary" className="!min-h-11" onClick={() => setChoiceDismissedId(id)}>暂且搁下</Btn>
         </div>

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { firstMutationRemaining } from '../game/farming'
+import { firstMutationRemaining, hybridSeedCount, plantingQi } from '../game/farming'
 import { FIRST_MUTATION_AT, HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATIONS, MUTATION_RATE, REALM_NAMES } from '../game/constants'
 import { convertRate } from '../game/economy'
 import type { Herb } from '../game/types'
@@ -83,7 +83,7 @@ function CodexRow({ herb }: { herb: Herb }) {
           {trait} · {herb.seasons.length === 0 ? '全季' : '适播 ' + herb.seasons.length + ' 季'} · {herb.days} 天 · 卖 {herb.sell} 灵石
         </div>
         {root && <div className="text-xs leading-5 text-primary-700">词根 {root.root}（{root.meaning}）· {root.examples}</div>}
-        {hybrid && <div className="text-xs leading-5 text-primary-700">相融：{hybrid.parents.map((id) => `${HERB_BY_ID[id].name} ${HERB_ROOTS[id]?.root}（${HERB_ROOTS[id]?.meaning}）`).join(' × ')}{g.realm < 9 ? ' · 筑基后可播种' : ''}</div>}
+        {hybrid && <div className="text-xs leading-5 text-primary-700">相融：{hybrid.parents.map((id) => `${HERB_BY_ID[id].name} ${HERB_ROOTS[id]?.root}（${HERB_ROOTS[id]?.meaning}）`).join(' × ')}{g.realm < 9 ? ' · 筑基后可播种' : ` · 相融得种 ×${hybridSeedCount(g, herb.id)} · 播种 ${plantingQi(g, herb.id)} 灵气`}</div>}
         {remaining === null
           ? <p className="mt-1 text-xs leading-5 text-gold-ink"><b>{variant.name}</b> · {variant.note}</p>
           : <p className="mt-1 text-xs text-gray-600">首株变异 · 最多再收 {remaining} 株</p>}

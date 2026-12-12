@@ -3,7 +3,7 @@ import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
 import { seedPrice } from '../game/economy'
-import { effDays, firstMutationRemaining, harvestStatus, harvestYield, hybridForField, hybridPartner, plantEstimate } from '../game/farming'
+import { effDays, firstMutationRemaining, harvestStatus, harvestYield, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi } from '../game/farming'
 import { qiSources, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
@@ -208,7 +208,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
       <div className="flex flex-1 items-center">{body}</div>
       {hybrid && (
         <p className="mt-2 text-xs text-gold-ink bg-gold-pale rounded-lg py-2 px-2 text-center">
-          {readyHybrid ? `与 ${readyHybrid.partnerId} 号田相融，收获可得${g.codex[readyHybrid.id].unlocked ? HERB_BY_ID[readyHybrid.id].name + '种子' : '新杂交种'}` : `与 ${hybrid.partnerId} 号田相邻，等两株成熟再收`}
+          {readyHybrid ? `与 ${readyHybrid.partnerId} 号田相融，收获可得${g.codex[readyHybrid.id].unlocked ? HERB_BY_ID[readyHybrid.id].name + '种子' : '新杂交种'} ×${hybridSeedCount(g, readyHybrid.id)}` : `与 ${hybrid.partnerId} 号田相邻，等两株成熟再收`}
         </p>
       )}
     </div>
@@ -230,11 +230,12 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const locked = visible.filter((h) => g.realm < h.realm).sort((a, b) => a.realm - b.realm)
   const field = g.fields.find(f => f.id === fid)!
   const renderRow = (h: (typeof HERBS)[number]) => {
+    const qi = plantingQi(g, h.id)
     const reason =
       g.realm < h.realm
         ? `需${REALM_NAMES[h.realm]}`
-        : g.resources.qi < h.qi
-          ? `灵气不足（${g.resources.qi}/${h.qi}），${qiSources(g)}`
+        : g.resources.qi < qi
+          ? `灵气不足（${g.resources.qi}/${qi}），${qiSources(g)}`
           : g.seeds[h.id] < 1
             ? h.hybrid ? '种子库存不足 · 通过相邻灵植相融获得' : '种子库存不足 · 可在下方购买'
             : null
@@ -267,7 +268,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
               </div>
             )}
             <div className="mt-1 text-xs leading-5 text-gray-600">
-              灵气 {h.qi} · {effDays(h.id, g.gongfa)} 天 · 单价 {estimate.price} 灵石
+              灵气 {qi}{qi < h.qi && '（已减 1）'} · {effDays(h.id, g.gongfa)} 天 · 单价 {estimate.price} 灵石
               {unlocked && <div className="font-medium text-primary-800">
                 预计 {estimate.yieldCount} 株 · {estimate.net === null ? `市值 ${estimate.value}` : `净收 ${estimate.net}`} 灵石
               </div>}

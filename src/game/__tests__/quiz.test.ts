@@ -69,10 +69,34 @@ it('功法加成、满分和未合格都只展示实际到账，明确灵气溢�
   g.gongfa = 4
   g.resources.qi = 8
   const full = lessonReward(g, 10)
-  expect(full).toEqual({ qi: 1, overflow: 3, contribution: 5, insight: 12 })
+  expect(full).toEqual({ qi: 1, overflow: 3, contribution: 5, insight: 12, cultivation: 0 })
   expect(rewardText(full)).toContain('灵气 +1（上限溢出 3）')
   g.resources.qi = 9
-  expect(lessonReward(g, 3)).toEqual({ qi: 0, overflow: 1, contribution: 0, insight: 2 })
+  expect(lessonReward(g, 3)).toEqual({ qi: 0, overflow: 1, contribution: 0, insight: 2, cultivation: 0 })
+})
+
+it('筑基后首次功课正确词计修为，未合格也按实发放，加练和专项不重复领', () => {
+  let g = createInitialState(7)
+  g.realm = 9
+  g.cultivation = 891
+  const finish = (mode: 'daily' | 'review') => {
+    g = dispatch(g, { type: 'QUIZ_BEGIN' }).state
+    g = dispatch(g, { type: 'QUIZ_LEARNED' }).state
+    const session = g.quizDaily.session!
+    if (mode === 'review') session.mode = 'review'
+    session.phase = 'result'
+    session.answers = session.questions.map((q, i) => i < 3 ? q.kind === 'w2c' ? q.meaning : q.word : '其他答案')
+    g = dispatch(g, { type: 'QUIZ_CONFIRM' }).state
+  }
+  finish('review')
+  expect(g.cultivation).toBe(891)
+  expect(g.quizDaily.done).toBe(false)
+  expect(rewardText(lessonReward(g, 3))).toContain('修为 +9')
+  finish('daily')
+  expect(g.cultivation).toBe(900)
+  expect(g.log.some(l => l.title === '突破筑基中期')).toBe(true)
+  finish('daily')
+  expect(g.cultivation).toBe(900)
 })
 
 describe('抽题与补足链', () => {

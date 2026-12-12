@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyAction, createInitialState, runMeditationBatch } from '../engine'
-import { applyMigrations, SAVE_VERSION, validate, type SaveData } from '../save'
-import { encounterOptions } from '../encounterOptions'
+import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate, type SaveData } from '../save'
+import { encounterOf, encounterOptions } from '../encounterOptions'
 import { createRng } from '../rng'
 import type { EncounterId, GameState } from '../types'
 
@@ -162,6 +162,72 @@ describe('抉择结算：ENCOUNTER_CHOOSE（encounter-choices.md §3.2/§3.3）'
     const progressBefore = s.fields[0].progress!
     expect(applyAction(s, { type: 'ENCOUNTER_CHOOSE', option: 0 }).ok).toBe(true)
     expect(s.fields[0].progress).toBe(progressBefore + 3)
+  })
+})
+
+describe('幼兽重逢', () => {
+  it.each([
+    { first: 0, memory: '青布', road: 1, path: 'brook', farewell: '溪畔送别' },
+    { first: 1, memory: '灵石', road: 0, path: 'bamboo', farewell: '竹林送别' },
+  ] as const)('选择与重载保留上次的$memory，通往$farewell', ({ first, memory, road, path, farewell }) => {
+    let s = meditating(14, 'youngBeast')
+    runMeditationBatch(s, createRng(s.rngState), 1)
+    const choose = (option: 0 | 1) => applyAction(s, { type: 'ENCOUNTER_CHOOSE', option })
+    expect(s.encounter.beastPath).toBe('unmet')
+    expect(choose(first).ok).toBe(true)
+    expect(choose(first).ok).toBe(false)
+    s.day += 7
+    s.encounter.pendingChoice = 'youngBeast'
+    s = importCode(exportCode(s)).state!
+    expect(encounterOf(s, 'youngBeast').hint).toContain(memory)
+    expect(choose(road).ok).toBe(true)
+    s.day += 7
+    s.encounter.pendingChoice = 'youngBeast'
+    s = importCode(exportCode(s)).state!
+    expect(s.encounter.beastPath).toBe(path)
+    expect(encounterOf(s, 'youngBeast').name).toBe(farewell)
+    expect(encounterOptions(s, 'youngBeast')![0].effect.kind).toBe('seed')
+    Object.assign(s.fields[0], { status: 'growing', herb: 'qingling', progress: 0, dry: 0, curYield: 5, halved: false })
+    const preview = encounterOptions(s, 'youngBeast')![0]
+    expect(preview.effect.kind).toBe(path === 'bamboo' ? 'mutation' : 'growth')
+    expect(choose(0).ok).toBe(true)
+    expect(s.log[0].text).toContain(farewell)
+    expect(s.log[0].text).toContain(preview.text)
+    expect(!!s.fields[0].mutationGuaranteed).toBe(path === 'bamboo')
+    expect(s.fields[0].progress).toBe(path === 'brook' ? 3 : 0)
+    expect(s.encounter.beastPath).toBe('home')
+    expect(encounterOf(s, 'youngBeast').name).toBe('白鹿归来')
+    expect(encounterOptions(s, 'youngBeast')![0].effect.kind).toBe('seed')
+  })
+
+  it('手动过日按第一项推进，归来后不再反复送别', () => {
+    const s = createInitialState(15)
+    const titles = ['救助幼兽', '铜铃引路', '竹林送别', '白鹿归来', '白鹿归来']
+    for (const [i, title] of titles.entries()) {
+      s.day = 1 + i * 7
+      s.encounter.queued = 'youngBeast'
+      const option = encounterOptions(s, 'youngBeast')![0]
+      expect(applyAction(s, { type: 'END_DAY' }).ok).toBe(true)
+      expect(s.encounter.cooldowns.youngBeast).toBe(8 + i * 7)
+      expect(s.log.find(l => l.title.startsWith('奇遇 · '))).toMatchObject({
+        title: '奇遇 · ' + title,
+        text: expect.stringContaining(option.label),
+      })
+    }
+  })
+
+  it('v17 原有的待决、预告和冷却保持，v18 非法分支拒绝读取', () => {
+    const game = JSON.parse(JSON.stringify(createInitialState(16)))
+    delete game.encounter.beastPath
+    game.encounter.pendingChoice = 'youngBeast'
+    game.encounter.queued = 'sparrowGuide'
+    game.encounter.cooldowns.buriedCache = 5
+    const migrated = applyMigrations({ version: 17, savedAt: 1, game })
+    expect(migrated.game.encounter).toEqual({ ...game.encounter, beastPath: 'unmet' })
+    expect(validate(migrated.game)).toBeNull()
+    expect(validate(game)).toBe('BAD_SHAPE')
+    game.encounter.beastPath = 'unknown'
+    expect(validate(game)).toBe('BAD_SHAPE')
   })
 })
 

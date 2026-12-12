@@ -1,12 +1,12 @@
 // 引擎（core-loop.md）：初始状态、动作分发与日结算五步管线。
 // dispatch 克隆状态后交各模块就地修改，永不抛异常，失败返回 reason（architecture.md §5）。
-import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, LOG_MAX, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
+import { ENCOUNTERS, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, LOG_MAX, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
 import { realDayIndex } from './clock'
 import * as alchemy from './alchemy'
 import * as commissions from './commissions'
 import { convertRate, dayInMonth, monthOf } from './economy'
 import * as economy from './economy'
-import { encounterOptions } from './encounterOptions'
+import { encounterOf, encounterOptions, nextBeastPath } from './encounterOptions'
 import * as farming from './farming'
 import { addLog } from './log'
 import { clampResources, gainCultivation } from './progression'
@@ -45,7 +45,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     seeds: { ...INITIAL.seeds },
     inventory: Object.fromEntries(HERBS.map((h) => [h.id, 0])) as GameState['inventory'],
     commissions: commissions.defaultCommissions(), // 灵植堂委托（v6）：首月不出，第 2 月初生成选项
-    encounter: { queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null }, // 奇遇（v7+v10）：开局无入队/冷却/限次记录、无挂起机缘
+    encounter: { queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null, beastPath: 'unmet' },
     market: { current: null, next: null }, // 市场事件（v8）：首月无事件，第 1 月 15 日预掷第 2 月事件
     codex: Object.fromEntries(HERBS.map((h) => [h.id, { unlocked: false, harvested: 0, mutants: 0 }])) as GameState['codex'], // 图鉴（v9）：开局全未解锁
     alchemy: alchemy.defaultAlchemy(), // 炼丹坊（v10）：开局炉位空闲
@@ -173,14 +173,22 @@ export function applyEvent(s: GameState, ev: EventDef, rng: Rng): string {
 
 const ENCOUNTER_ICON: Record<EncounterTier, string> = { common: '✨', special: '🌟', legendary: '☄️' }
 
-// 奇遇兑现：效果走与事件共用的解释器；特殊/传说档兑现时置冷却（game 日），传说档留痕全存档限一次
-export function applyEncounter(s: GameState, def: EncounterDef, rng: Rng): string {
-  // 手动过日仍自动结算。灵田相关奇遇与抉择卡的第一项共用目标和空田补偿。
-  const option = def.id === 'fieldMutation' || def.id === 'ancientSpring' ? encounterOptions(s, def.id)?.[0] : undefined
-  const note = applyEffect(s, option?.effect ?? def.effect, rng)
+// 挂起、预告和重开卡片都不推进故事，只有实际兑现才推进一次。
+function finishEncounter(s: GameState, def: EncounterDef, option: 0 | 1) {
   if (def.tier !== 'common') s.encounter.cooldowns[def.id] = s.day + ENCOUNTER_COOLDOWN
   if (def.tier === 'legendary' && !s.encounter.seenOnce.includes(def.id)) s.encounter.seenOnce.push(def.id)
-  const text = note || option?.text || def.desc
+  if (def.id === 'youngBeast') s.encounter.beastPath = nextBeastPath(s.encounter.beastPath, option)
+}
+
+// 奇遇兑现：效果走与事件共用的解释器；特殊/传说档兑现时置冷却（game 日），传说档留痕全存档限一次
+export function applyEncounter(s: GameState, encounter: EncounterDef, rng: Rng): string {
+  const def = encounter.id === 'youngBeast' ? encounterOf(s, encounter.id) : encounter
+  // 过日自动结算时，幼兽和灵田相关奇遇与抉择卡第一项共用目标和收益。
+  const option = def.id === 'youngBeast' || def.id === 'fieldMutation' || def.id === 'ancientSpring' ? encounterOptions(s, def.id)?.[0] : undefined
+  const note = applyEffect(s, option?.effect ?? def.effect, rng)
+  finishEncounter(s, def, 0)
+  const result = note || option?.text || def.desc
+  const text = def.id === 'youngBeast' ? `${def.hint} ${option?.label}，${result}` : result
   addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `奇遇 · ${def.name}`, text })
   return text
 }
@@ -192,12 +200,12 @@ export function chooseEncounter(s: GameState, option: 0 | 1, rng: Rng): ReasonCo
   const pair = encounterOptions(s, id)
   const opt = pair?.[option]
   if (!opt) return 'INVALID_TARGET'
-  const def = ENCOUNTER_BY_ID[id]
+  const def = encounterOf(s, id)
   s.encounter.pendingChoice = null
   const note = applyEffect(s, opt.effect, rng)
-  if (def.tier !== 'common') s.encounter.cooldowns[def.id] = s.day + ENCOUNTER_COOLDOWN
-  if (def.tier === 'legendary' && !s.encounter.seenOnce.includes(def.id)) s.encounter.seenOnce.push(def.id)
-  addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `机缘了结 · ${opt.label}`, text: note ? `${opt.text}（${note}）` : opt.text })
+  finishEncounter(s, def, option)
+  const reward = note ? `${opt.text}（${note}）` : opt.text
+  addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `机缘了结 · ${opt.label}`, text: id === 'youngBeast' ? `${def.name} · ${reward}` : reward })
   return null
 }
 
@@ -209,7 +217,7 @@ export function rollEncounter(s: GameState, rng: Rng): EncounterDef | null {
   const tier = roll < common ? 'common' : roll < common + special ? 'special' : roll < common + special + legendary ? 'legendary' : null
   if (!tier) return null
   const pool = ENCOUNTERS.filter((e) => e.tier === tier && e.id !== s.encounter.pendingChoice && !s.encounter.seenOnce.includes(e.id) && (s.encounter.cooldowns[e.id] ?? 0) <= s.day)
-  return pool.length ? pick(rng, pool) : null
+  return pool.length ? encounterOf(s, pick(rng, pool).id) : null
 }
 
 // 月初灵潮日志（PRD §11.1）：第 1/31/61… 天开始时提示本月灵潮，附当季农谚（farming-depth.md §3.4）
@@ -255,7 +263,7 @@ function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false, 
   //     已入队者在月末（第 4 步提前返回）前照常兑现。冷却与限次在结算时置位——
   //     挂起路径在选择时置位（chooseEncounter），兑现即领路径在此处置位（applyEncounter）
   if (s.encounter.queued) {
-    const def = ENCOUNTER_BY_ID[s.encounter.queued]
+    const def = encounterOf(s, s.encounter.queued)
     s.encounter.queued = null
     if (fromMeditation && def.tier !== 'common' && !s.encounter.pendingChoice) {
       // 挂起为待决机缘：不结算不置冷却，出关后二选一；第二个特殊档因占位照常走自动结算

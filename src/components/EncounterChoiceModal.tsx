@@ -1,6 +1,5 @@
 import { useRef } from 'react'
-import { ENCOUNTER_BY_ID } from '../game/constants'
-import { encounterOptions } from '../game/encounterOptions'
+import { encounterOf, encounterOptions } from '../game/encounterOptions'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { Btn, Sprite, useModalFocus } from './ui'
@@ -15,7 +14,7 @@ export default function EncounterChoiceModal() {
   const setChoiceDismissedId = useUiStore((s) => s.setChoiceDismissedId)
 
   const id = g.encounter.pendingChoice!
-  const def = ENCOUNTER_BY_ID[id]
+  const def = encounterOf(g, id)
   const options = encounterOptions(g, id)
   const closeRef = useRef<HTMLDivElement>(null)
   useModalFocus(closeRef, () => setChoiceDismissedId(id))

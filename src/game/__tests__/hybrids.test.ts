@@ -3,7 +3,7 @@
 // 坊市/赠种排除杂交草、杂交草全链路（种/收/卖/定额）、组合委托生成与原子交付
 import { describe, expect, it } from 'vitest'
 import { applyAction, applyEvent, createInitialState } from '../engine'
-import { effDays, hybridForField } from '../farming'
+import { effDays, hybridForField, hybridSeedCount, plantingQi } from '../farming'
 import { EVENTS, HERB_BY_ID, HERBS, HYBRIDS, topRealmSeedHerb } from '../constants'
 import { createRng } from '../rng'
 import type { Field, GameState, HerbId } from '../types'
@@ -156,6 +156,38 @@ describe('杂交草全链路（herb-hybrid.md §6：种/收/卖/定额）', () =
     expect(s.inventory.tianxi).toBe(0)
     expect(s.resources.contribution).toBe(10)
     expect(s.month.ledger[0]).toMatchObject({ month: 1, paid: true })
+  })
+})
+
+describe('筑基育种加成', () => {
+  it.each([1799, 1800, 3200])('收获前的修为 %i 决定重复相融种子数量，不重算本次突破', cultivation => {
+    const s = createInitialState(1)
+    s.realm = 9
+    s.cultivation = cultivation
+    s.fields = [plot(1, 'tianxin'), plot(2, 'qingling')]
+    expect(hybridSeedCount(s, 'tianxi')).toBe(2)
+    s.codex.tianxi.unlocked = true
+    const expected = cultivation < 1800 ? 1 : 2
+    expect(hybridSeedCount(s, 'tianxi')).toBe(expected)
+    expect(applyAction(s, { type: 'HARVEST', fieldId: 1 }).ok).toBe(true)
+    expect(s.seeds.tianxi).toBe(expected)
+    expect(hybridSeedCount(s, 'tianxi')).toBe(2)
+  })
+
+  it('圆满后杂交草少耗一点灵气，普通草不变，预览与扣费一致', () => {
+    const s = createInitialState(1)
+    s.realm = 9
+    s.cultivation = 3199
+    s.resources.qi = 1
+    s.seeds.tianxi = 1
+    const action = { type: 'PLANT', fieldId: 1, herb: 'tianxi' } as const
+    expect(applyAction(s, action).reason).toBe('NO_QI')
+    expect(s.seeds.tianxi).toBe(1)
+    s.cultivation++
+    expect(plantingQi(s, 'tianxi')).toBe(1)
+    expect(plantingQi(s, 'tianxin')).toBe(3)
+    expect(applyAction(s, action).ok).toBe(true)
+    expect(s.resources.qi).toBe(0)
   })
 })
 

@@ -5,11 +5,11 @@ import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, H
 import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
 import { grade } from './srs'
-import type { EncounterId, GameState, HerbId, ReasonCode } from './types'
+import { BEAST_PATHS, type EncounterId, type GameState, type HerbId, type ReasonCode } from './types'
 import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 17
+export const SAVE_VERSION = 18
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -203,6 +203,7 @@ export function validate(game: unknown): ReasonCode | null {
     // 入队 id 白名单、冷却键值合法、传说限次记录无重复；挂起只存 id 且必须是选项表内的特殊/传说档
     typeof g.encounter === 'object' && g.encounter !== null &&
     (g.encounter.queued === null || (isStr(g.encounter.queued) && (ENCOUNTER_IDS as string[]).includes(g.encounter.queued))) &&
+    BEAST_PATHS.includes(g.encounter.beastPath) &&
     typeof g.encounter.cooldowns === 'object' && g.encounter.cooldowns !== null &&
     Object.entries(g.encounter.cooldowns).every(([k, v]) => (ENCOUNTER_IDS as string[]).includes(k) && nonNegInt(v)) &&
     Array.isArray(g.encounter.seenOnce) &&
@@ -495,7 +496,7 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
     return {
       ...data,
       version: 7,
-      game: { ...data.game, encounter: { queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null } },
+      game: { ...data.game, encounter: { queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null, beastPath: 'unmet' } },
     }
   },
   // v7 → v8（market-events.md §3.2，T57 市场事件）：补空市场状态（当月无事件，下个 15 日正常预掷）；
@@ -682,6 +683,13 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
   (data) => data.version === 16
     ? { ...data, version: 17, game: { ...data.game, meditationDays: 0 } }
     : data,
+  // 冷却只能证明遇见过，不能反推当时选择，旧档统一从故事开头接续。
+  (data) => {
+    if (data.version !== 17) return data
+    const game = data.game
+    if (!game?.encounter) return { ...data, version: 18 }
+    return { ...data, version: 18, game: { ...game, encounter: { ...game.encounter, beastPath: 'unmet' } } }
+  },
 ]
 
 export function applyMigrations(data: SaveData): SaveData {

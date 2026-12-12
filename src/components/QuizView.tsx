@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { assetUrl } from '../assetUrl'
-import { spellingPrompt } from '../game/wordbank'
+import { entryOf, LIBS, normalize, spellingPrompt } from '../game/wordbank'
 import type { QuizQuestion, QuizSession } from '../game/types'
 import { Btn, useModalFocus } from './ui'
 
@@ -54,7 +54,7 @@ function ListenPrompt({ question, answered, onSpeak }: {
       <div className="text-xs text-primary-700 tracking-widest mb-3" aria-live="polite">
         {fallback ? '听音辨词 · 发音不可用，请根据释义选词' : '听音辨词 · 聆听灵音选词'}
       </div>
-      {fallback && <div className="mb-3 font-serif text-3xl text-info-600 break-words">{question.meaning}</div>}
+      {(fallback || answered) && <div className="mb-3 font-serif text-2xl text-info-600 break-words">{question.meaning}</div>}
       <button type="button" onClick={() => void play()}
         className="min-h-16 min-w-16 rounded-full border-2 border-primary-300 text-3xl hover:bg-primary-100"
         title="再听一次">🔊</button>
@@ -62,10 +62,30 @@ function ListenPrompt({ question, answered, onSpeak }: {
   )
 }
 
+// 只在提交后对照本场词库。多个词共用同一释义时不猜测干扰项对应的原词。
+function answerNote(lib: QuizSession['lib'], q: QuizQuestion, chosen: string, correct: boolean) {
+  if (correct) return null
+  if (q.kind === 'spell') {
+    const input = normalize(chosen)
+    const target = normalize(q.word)
+    let pos = 0
+    while (pos < input.length && input[pos] === target[pos]) pos++
+    if (pos === input.length) return `你的拼写 ${chosen} · 末尾还缺 ${q.word.slice(pos)}`
+    if (pos === target.length) return `你的拼写 ${chosen} · 末尾多了 ${chosen.slice(pos)}`
+    return <>你的拼写 {chosen.slice(0, pos)}<b className="text-error-500 underline underline-offset-2">{chosen[pos]}</b>{chosen.slice(pos + 1)} · 第 {pos + 1} 个字符应为 {q.word[pos]}</>
+  }
+  if (q.kind === 'w2c') {
+    const matches = LIBS[lib].filter(entry => entry.meaning === chosen)
+    return matches.length === 1 ? `你选的释义对应 ${matches[0].word} · ${chosen}` : null
+  }
+  const entry = entryOf(lib, normalize(chosen))
+  return entry ? `你选了 ${entry.word} · ${entry.meaning}` : null
+}
+
 export function QuizTesting({
   session, phonetic, reviewDays, hintsLeft, autoRead, isCorrect, onAnswer, onHint, onNext, onSpeak,
 }: {
-  session: Pick<QuizSession, 'questions' | 'idx' | 'answers' | 'hints'>
+  session: Pick<QuizSession, 'lib' | 'questions' | 'idx' | 'answers' | 'hints'>
   phonetic: string
   reviewDays?: number
   hintsLeft: number
@@ -86,6 +106,7 @@ export function QuizTesting({
   const nextRef = useRef<HTMLDivElement>(null)
   const spellInputRef = useRef<HTMLInputElement>(null)
   const correct = isCorrect(q, chosen)
+  const note = chosen === null ? null : answerNote(session.lib, q, chosen, correct)
   const reviewHint = reviewDays === undefined ? null : (
     <span className="ml-2 text-xs text-gray-600">📚 下次复习：{reviewDays === 0 ? '今日' : `${reviewDays} 天后`}</span>
   )
@@ -152,7 +173,6 @@ export function QuizTesting({
           <button type="button" onClick={() => onSpeak(q.word)} className="min-h-9 min-w-9 rounded-lg border border-primary-200 hover:bg-primary-100" title="听发音">🔊</button>
           {/* 提示只显露首字母、不代填输入框（quiz-hint.md）：字母从题面现算，不入档 */}
           {chosen === null && hint !== null && <span className="text-sm text-gray-600">首字母：<b className="text-info-600">{q.word.charAt(0)}</b></span>}
-          {chosen !== null && !correct && <span className="text-sm text-gray-500">正确拼写：<b className="text-info-600">{q.word}</b></span>}
         </div>
       </>
     )
@@ -188,9 +208,7 @@ export function QuizTesting({
             />
             <Btn className="shrink-0" disabled={!spellInput.trim()} onClick={() => onAnswer(spellInput)}>确认拼写</Btn>
           </div>
-        ) : (
-          <div className="text-center font-serif text-2xl tracking-widest text-gray-600 select-none">{q.word}</div>
-        )
+        ) : null
       ) : (
         <div ref={optionsRef} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {q.opts.map((opt) => {
@@ -221,31 +239,32 @@ export function QuizTesting({
           })}
         </div>
       )}
-      {/* 提示按钮（quiz-hint.md）：仅作答前、本题未用、当日有余额可点；用后与用尽都就地灰显不弹窗 */}
-      <div>
-        <Btn
-          variant="secondary"
-          onClick={applyHint}
-          disabled={chosen !== null || hint !== null || hintsLeft <= 0}
-          title="提示：选择题排除一个错误项，拼写题显露首字母"
-        >
-          {hint !== null ? '已用提示' : hintsLeft <= 0 ? '今日提示已用完' : `💡 提示（剩 ${hintsLeft}）`}
-        </Btn>
-      </div>
-      {chosen !== null && (
+      {chosen === null ? (
+        <div>
+          <Btn
+            variant="secondary"
+            onClick={applyHint}
+            disabled={hint !== null || hintsLeft <= 0}
+            title="提示：选择题排除一个错误项，拼写题显露首字母"
+          >
+            {hint !== null ? '已用提示' : hintsLeft <= 0 ? '今日提示已用完' : `💡 提示（剩 ${hintsLeft}）`}
+          </Btn>
+        </div>
+      ) : (
         <div ref={nextRef} className="flex flex-wrap gap-4 items-center justify-between">
-          <div role="status" className="text-sm">
+          <div role="status" className="min-w-0 flex-1 basis-60 text-sm break-words leading-6">
             {correct ? (
               <span className="text-success-500">
-                ✓ 正确
+                ✓ 正确{q.kind === 'spell' && <b className="ml-2 text-lg">{q.word}</b>}
                 {reviewHint}
               </span>
             ) : (
               <span className="text-error-500">
-                ✗ 正确答案：<b>{q.kind === 'w2c' ? q.meaning : q.word}</b>
+                ✗ 正确答案：<b className={q.kind === 'spell' ? 'text-lg text-primary-800' : undefined}>{q.kind === 'w2c' ? q.meaning : q.word}</b>
                 {reviewHint}
               </span>
             )}
+            {note && <p className="mt-2 text-gray-700 leading-6">{note}</p>}
           </div>
           <Btn onClick={() => onNext()}>{session.idx === questionCount - 1 ? '查看结果' : '下一题'}</Btn>
         </div>

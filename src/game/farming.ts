@@ -2,7 +2,7 @@
 import { DAILY_AP, FIELD_CAP, FIRST_MUTATION_AT, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, MUTATIONS, REDEEM_COST, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
 import { monthOf, seedPrice, sellPrice } from './economy'
 import { addLog } from './log'
-import { gainCultivation, qiCap } from './progression'
+import { foundationLevel, gainCultivation, qiCap } from './progression'
 import type { Rng } from './rng'
 import type { CodexEntry, Field, GameState, HerbId, ReasonCode } from './types'
 
@@ -100,15 +100,26 @@ export function plantEstimate(s: GameState, field: Field, herb: HerbId) {
   return { units, season, shade, yieldCount, price, value, net: def.hybrid ? null : value - seedPrice(s, herb) }
 }
 
+export function plantingQi(s: GameState, herb: HerbId) {
+  const def = HERB_BY_ID[herb]
+  return def.hybrid && foundationLevel(s) >= 3 ? Math.max(1, def.qi - 1) : def.qi
+}
+
+// 先结算本次相融，再入账修为，确保田格预览与收获所得一致。
+export function hybridSeedCount(s: GameState, id: HerbId) {
+  return !s.codex[id].unlocked || foundationLevel(s) >= 2 ? 2 : 1
+}
+
 // 播种：校验顺序固定（空田→境界→灵气→种子），任一失败零消耗（PRD §16.6）
 export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode | null {
   const field = s.fields.find((f) => f.id === fieldId)
   if (!field || field.status !== 'empty') return 'NOT_EMPTY'
   const def = HERB_BY_ID[herb]
   if (s.realm < def.realm) return 'REALM_LOCKED'
-  if (s.resources.qi < def.qi) return 'NO_QI'
+  const qi = plantingQi(s, herb)
+  if (s.resources.qi < qi) return 'NO_QI'
   if (s.seeds[herb] < 1) return 'NO_SEED'
-  s.resources.qi -= def.qi
+  s.resources.qi -= qi
   s.seeds[herb] -= 1
   field.status = 'growing'
   field.herb = herb
@@ -123,6 +134,7 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   delete field.refundSeed
   // 修正来源附注（教学口径：让玩家看见为什么多一株/少一株）
   const notes: string[] = []
+  if (qi < def.qi) notes.push('筑基圆满省 1 灵气')
   if (!def.allSeason) notes.push(sAdj > 0 ? '当令 +1' : '反季 −1')
   if (field.fertility === 2) notes.push('地力肥沃 +1')
   if (field.fertility === 0) notes.push('地力贫瘠 −1')
@@ -184,8 +196,7 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   }
   const hybrid = hybridForField(s.fields, fieldId, true)
   if (hybrid) {
-    const first = !s.codex[hybrid.id].unlocked
-    const amount = first ? 2 : 1
+    const amount = hybridSeedCount(s, hybrid.id)
     s.seeds[hybrid.id] += amount
     s.codex[hybrid.id].unlocked = true
     const roots = hybrid.parents.map((id) => `${HERB_BY_ID[id].name}（${HERB_ROOTS[id]?.root} ${HERB_ROOTS[id]?.meaning}）`).join('与')

@@ -6,12 +6,44 @@ import type { GameState } from './types'
 // 派生上限不入档，只由 realm 计算（architecture.md §5）
 export const qiCap = (realm: number) => QI_CAP[realm]
 
+// 筑基内的阶段只读累计修为，旧档直接生效，跨段也不改大境界编号或重放渡劫。
+const FOUNDATION = [
+  { name: '筑基初期', exp: REALM_EXP[9], perk: '每日功课答对单词可得修为' },
+  { name: '筑基中期', exp: 900, perk: '开炉少炼 1 天' },
+  { name: '筑基后期', exp: 1800, perk: '每次相融得 2 枚种子' },
+  { name: '筑基圆满', exp: 3200, perk: '杂交草播种少耗 1 灵气' },
+]
+
+export function foundationLevel(g: GameState) {
+  if (g.realm < 9) return -1
+  let level = 0
+  while (level + 1 < FOUNDATION.length && g.cultivation >= FOUNDATION[level + 1].exp) level++
+  return level
+}
+
+export function realmProgress(g: GameState) {
+  const level = foundationLevel(g)
+  const stage = FOUNDATION[level]
+  const nextStage = stage ? FOUNDATION[level + 1] : undefined
+  const start = stage?.exp ?? REALM_EXP[g.realm]
+  const next = stage ? nextStage?.exp : REALM_EXP[g.realm + 1]
+  const pct = next ? Math.max(0, Math.min(100, Math.floor(100 * (g.cultivation - start) / (next - start)))) : 100
+  const hint = nextStage ? `${nextStage.name} · ${nextStage.perk}` : stage?.perk
+  return { name: stage?.name ?? REALM_NAMES[g.realm], next, pct, hint }
+}
+
 // 修为入账：累计只增不减；跨越阈值自动突破（连跳合并为一条日志）。
 // 筑基门拦截（DES-LINGZHIJI-TRIBULATION-001 §3.1，随存档 v12）：修为 520 且天劫未渡时
 // 停在练气九层、置雷云压顶（pending）——筑基只能经渡劫会话达成，realm=9 由渡劫结算直置
 export function gainCultivation(s: GameState, amount: number): void {
   if (amount <= 0) return
+  const before = foundationLevel(s)
   s.cultivation += amount
+  const level = foundationLevel(s)
+  if (level > before) {
+    const perks = FOUNDATION.slice(before + 1, level + 1).map(stage => stage.perk)
+    addLog(s, { kind: 'breakthrough', icon: '✨', title: `突破${FOUNDATION[level].name}`, text: perks.join('，') })
+  }
   const from = s.realm
   while (s.realm < 8 && s.cultivation >= REALM_EXP[s.realm + 1]) s.realm++
   if (s.realm !== from) {

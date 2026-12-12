@@ -208,7 +208,7 @@ export const ENCOUNTERS: EncounterDef[] = [
   { id: 'wandererTrade', name: '散修易货', tier: 'common', desc: '以随机灵草一株易得另一株', effect: { kind: 'bundle', effects: [{ kind: 'inventory', delta: -1 }, { kind: 'inventory', delta: 1 }] } },
   { id: 'hermitSeeds', name: '神秘修士赠种', tier: 'special', desc: '赠当前境界可种最高档种子 ×2', hint: '山道尽头似有人影伫立，袖间隐有种子清香', effect: { kind: 'seed', herb: 'topRealm', amount: 2 } },
   { id: 'fieldMutation', name: '灵田异变', tier: 'special', desc: '当茬保底变异，无合适灵植时获得种子', hint: '夜里田垄灵光隐隐，似有异变将生', effect: { kind: 'mutation' } },
-  { id: 'youngBeast', name: '救助幼兽', tier: 'special', desc: '修为 +5、心得 +5', hint: '后山传来微弱哀鸣，似有生灵受伤', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 5 }, { kind: 'resource', resource: 'insight', amount: 5 }] } },
+  { id: 'youngBeast', name: '救助幼兽', tier: 'special', desc: '修为 +5、心得 +5', hint: '后山传来微弱哀鸣。一只白耳小鹿被荆棘缠住，颈间的铜铃沾满了泥。', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 5 }, { kind: 'resource', resource: 'insight', amount: 5 }] } },
   { id: 'buriedCache', name: '掘得遗藏', tier: 'special', desc: '灵石 +30', hint: '整理田埯时挖到一角残破图卷', effect: { kind: 'resource', resource: 'stones', amount: 30 } },
   { id: 'masterCave', name: '祖师遗府', tier: 'legendary', desc: '修为 +25、心得 +15', hint: '梦中似有钟声自云雾深处传来', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 25 }, { kind: 'resource', resource: 'insight', amount: 15 }] } },
   { id: 'ancientSpring', name: '上古灵泉', tier: 'legendary', desc: '全田生长 +3 天', hint: '井底灵光大涨，泉眼隐隐轰鸣', effect: { kind: 'growth', delta: 3 } },

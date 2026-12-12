@@ -1,4 +1,4 @@
-import { REVIEW_LIMIT } from '../game/constants'
+import { QUIZ_PASS, REVIEW_LIMIT } from '../game/constants'
 import { useState } from 'react'
 import type { LibId, LibStat, QuizSession } from '../game/types'
 import { Btn } from './ui'
@@ -111,7 +111,7 @@ export function LibraryLessonCard({ rewarded, lib, due, passReward, onOpen }: {
           <span className="text-xs text-gray-500 ml-2">（仍可加练，只更新复习计划）</span>
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          {!rewarded && <>合格奖励 {passReward}<br /></>}{libraries[lib]}今日到期 <b className="text-primary-600">{due}</b> 词 · 新词充足时，每场最多复习 {REVIEW_LIMIT} 词
+          {!rewarded && <>答对 {QUIZ_PASS} 词可得 {passReward}<br /></>}{libraries[lib]}今日到期 <b className="text-primary-600">{due}</b> 词 · 新词充足时，每场最多复习 {REVIEW_LIMIT} 词
         </p>
       </div>
       <Btn className="!min-h-11 !px-4" variant={rewarded ? 'secondary' : 'primary'}

@@ -1,6 +1,6 @@
-import { CHOICE_ENCOUNTER_IDS, ENCOUNTER_CHOICES, HERB_BY_ID, HYBRIDS, topRealmSeedHerb, type EncounterChoiceOption } from './constants'
+import { CHOICE_ENCOUNTER_IDS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, HERB_BY_ID, HYBRIDS, topRealmSeedHerb, type EncounterChoiceOption, type EncounterDef } from './constants'
 import { firstMutationRemaining, harvestYield } from './farming'
-import type { EncounterId, Field, GameState } from './types'
+import type { BeastPath, EncounterId, Field, GameState } from './types'
 
 type Choices = [EncounterChoiceOption, EncounterChoiceOption]
 
@@ -46,6 +46,55 @@ function mutationChoices(s: GameState): Choices {
   ]
 }
 
+// 同一只幼兽多次重逢。预告、卡片和日结都取本段故事，不靠日志猜测之前的选择。
+const BEAST_STORY: Record<BeastPath, { name: string; hint: string }> = {
+  unmet: { name: ENCOUNTER_BY_ID.youngBeast.name, hint: ENCOUNTER_BY_ID.youngBeast.hint! },
+  cared: { name: '铜铃引路', hint: '白耳小鹿又来了。你替它包扎的青布还系在腿上。它走几步就回头，等你在岔路口挑一条路。' },
+  paid: { name: '铜铃引路', hint: '窗外响起熟悉的铜铃声。上回留下灵石的小鹿又叼来一张树皮地图，图上画着竹林和溪流。' },
+  bamboo: { name: '竹林送别', hint: '竹林尽头，一群白鹿正等着它。小鹿把铜铃挂在竹枝上，铃下落了一层金色花粉。' },
+  brook: { name: '溪畔送别', hint: '溪对岸传来鹿鸣。小鹿蹚过浅滩，又折回来把铜铃放在你手心。泉水随铃声涌上石阶。' },
+  home: { name: '白鹿归来', hint: '田边铜铃无风自响。那对白耳朵高出了篱笆，鹿角上挂着一只熟悉的青布袋。' },
+}
+
+export function encounterOf(s: GameState, id: EncounterId): EncounterDef {
+  const def = ENCOUNTER_BY_ID[id]
+  return id === 'youngBeast' ? { ...def, ...BEAST_STORY[s.encounter.beastPath] } : def
+}
+
+export function nextBeastPath(path: BeastPath, option: 0 | 1): BeastPath {
+  if (path === 'unmet') return option === 0 ? 'cared' : 'paid'
+  if (path === 'cared' || path === 'paid') return option === 0 ? 'bamboo' : 'brook'
+  return 'home'
+}
+
+function beastChoices(s: GameState): Choices {
+  const [care, reward] = ENCOUNTER_CHOICES.youngBeast
+  switch (s.encounter.beastPath) {
+    case 'unmet':
+      return [s.realm >= 9 ? giftSeed(s, '包扎后随幼兽寻种') : care, { ...reward, label: '解开荆棘，收下谢礼' }]
+    case 'cared':
+    case 'paid':
+      return [
+        giftSeed(s, '进竹林寻种'),
+        { label: '沿溪修复山道', text: '贡献 +9', effect: { kind: 'resource', resource: 'contribution', amount: 9 } },
+      ]
+    case 'bamboo': {
+      const pollen = mutationChoices(s)[0]
+      return [
+        pollen.effect.kind === 'mutation' ? { ...pollen, label: '带花粉回田' } : pollen,
+        { label: '交给灵植堂', text: '贡献 +12', effect: { kind: 'resource', resource: 'contribution', amount: 12 } },
+      ]
+    }
+    case 'brook':
+      return [
+        s.fields.some(f => f.status === 'growing') ? ENCOUNTER_CHOICES.ancientSpring[0] : giftSeed(s, '捞起溪底灵种'),
+        { label: '淘取溪中灵砂', text: '灵石 +24', effect: { kind: 'resource', resource: 'stones', amount: 24 } },
+      ]
+    case 'home':
+      return [giftSeed(s, '取一枚山中灵种'), { ...reward, label: '取一捧灵砂' }]
+  }
+}
+
 // 界面预览与最终入账共用，搁下后田况改变则重新按现况展示。
 export function encounterOptions(s: GameState, id: EncounterId): Choices | undefined {
   const key = CHOICE_ENCOUNTER_IDS.find(k => k === id)
@@ -62,7 +111,7 @@ export function encounterOptions(s: GameState, id: EncounterId): Choices | undef
     case 'masterCave':
       return [s.realm >= 9 ? giftSeed(s, '寻访旧药圃') : a, b]
     case 'youngBeast':
-      return [s.realm >= 9 ? giftSeed(s, '跟随幼兽寻种') : a, b]
+      return beastChoices(s)
     case 'hermitSeeds':
       return [{ ...a, text: `${topRealmSeedHerb(s.realm).name}种子 ×2` }, b]
     default:

@@ -733,6 +733,48 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(quizDialog).toBeHidden()
   })
 
+  test('手机续档记住小鹿的谢礼，今日功课能突破筑基中期并缩短丹期', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await startNewGame(page, 'skip')
+    const visit = async (day: number) => {
+      await page.evaluate(({ key, day }) => {
+        const data = JSON.parse(localStorage.getItem(key)!)
+        const game = data.game
+        if (day === 1) {
+          game.realm = 9
+          game.tribulation.status = 'done'
+          game.cultivation = 870
+          game.milestoneShown = true
+        }
+        game.day = day
+        game.encounter.pendingChoice = 'youngBeast'
+        localStorage.setItem(key, JSON.stringify(data))
+      }, { key: SAVE_KEY, day })
+      await page.reload()
+      await clickButton(page.getByRole('button', { name: '继续修行' }))
+    }
+    await visit(1)
+    const first = page.getByRole('alertdialog', { name: '机缘待决 · 救助幼兽' })
+    await clickButton(first.getByRole('button', { name: /B · 解开荆棘/ }))
+    await expect(first).toBeHidden()
+    await visit(8)
+    const next = page.getByRole('alertdialog', { name: '机缘待决 · 铜铃引路' })
+    await expect(next.getByText(/上回留下灵石/)).toBeVisible()
+    await clickButton(next.getByRole('button', { name: /A · 进竹林寻种/ }))
+    await expect(page.getByText('筑基初期', { exact: true })).toBeVisible()
+    await finishDailyQuiz(page, 'fullScore')
+    const flash = page.getByRole('status', { name: '突破筑基中期' })
+    await expect(flash.getByText('开炉少炼 1 天')).toBeVisible()
+    await expect(flash.getByText(/解锁灵植/)).toHaveCount(0)
+    await flash.click()
+    await expect(page.getByRole('banner').getByText('筑基中期', { exact: true })).toBeVisible()
+    await expect(page.getByText(/修为 900\/1800/)).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '洞府场景' }))
+    const cave = page.locator('section[aria-label="洞府场景"]')
+    await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
+    await expect(cave.getByText(/2 天（已减 1 天） → 修为 \+10/)).toBeVisible()
+  })
+
   test('筑基后完成五种杂交可按异株提示去坊市补种，未清定额优先', async ({ page }) => {
     await startNewGame(page, 'skip')
     await page.evaluate(key => {
@@ -881,11 +923,51 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 故意拼错并回车提交：反馈与「下一题」必须停留、进度不前进（修复前同一次回车会点掉「下一题」直接跳题）
     await dialog.getByLabel('拼写英文单词').fill('xxxx')
     await dialog.getByLabel('拼写英文单词').press('Enter')
+    await expect(dialog.getByRole('status')).toContainText('你的拼写 xxxx · 第 1 个字符应为 h')
+    await expect(dialog.getByText('harvest', { exact: true })).toHaveCount(1)
     await expect(dialog.getByText(/✗ 正确答案/)).toBeVisible()
     await expect(dialog.getByText('1/10', { exact: true })).toBeVisible()
     await page.waitForTimeout(400)
     await expect(dialog.getByText(/✗ 正确答案/)).toBeVisible()
     await expect(dialog.getByText('1/10', { exact: true })).toBeVisible()
+  })
+
+  test('答后对照只使用当前词库的明确释义，拼写标明末尾缺漏和多余字符', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const opts = ['n. 月球，月亮；卫星', 'n. 机场，航空港，航空站', 'n. 飞机', 'n. 种(子)，籽，萌芽']
+      const questions = [
+        { word: 'moon', meaning: opts[0], opts, kind: 'w2c' },
+        { word: 'seed', meaning: opts[3], opts, kind: 'w2c' },
+        { word: 'harvest', meaning: 'n. 收成', opts: ['airport', 'angle', 'animal', 'harvest'], kind: 'c2w' },
+        ...['animal', 'angle', 'cloud', 'field', 'tree', 'root', 'leaf'].map(word => ({ word, meaning: '复习', opts: [], kind: 'spell' })),
+      ].map(q => ({ ...q, from: 'review' }))
+      data.game.quizDaily.session = { mode: 'lesson', lib: 'cet4', questions, idx: 0, answers: Array(10).fill(null), phase: 'testing', hints: Array(10).fill(null) }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(page.getByRole('button', { name: /任务堂 · 今日可领奖励/ }))
+    const dialog = page.getByRole('dialog', { name: '任务堂' })
+    const feedback = dialog.getByRole('status')
+    const choose = (name: string) => clickButton(dialog.getByRole('button', { name, exact: true }))
+    await expect(feedback).toHaveCount(0)
+    await choose('n. 机场，航空港，航空站')
+    await expect(feedback).toContainText('你选的释义对应 airport')
+    await choose('下一题')
+    await choose('n. 飞机')
+    await expect(feedback).toContainText('正确答案')
+    await expect(feedback).not.toContainText('你选的释义对应')
+    await choose('下一题')
+    await choose('airport')
+    await expect(feedback).toContainText('你选了 airport · n. 机场')
+    for (const [answer, detail] of [['anim', '末尾还缺 al'], ['angles', '末尾多了 s']]) {
+      await choose('下一题')
+      await dialog.getByLabel('拼写英文单词').fill(answer)
+      await choose('确认拼写')
+      await expect(feedback).toContainText(detail)
+    }
   })
 
   test('答题提示：四题型排除/首字母 → 用尽灰显 → 刷新恢复 → 跨现实日重置（DES-LINGZHIJI-QUIZ-HINT-001，T89）', async ({ page }) => {

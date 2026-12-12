@@ -1,7 +1,7 @@
 import { offerPreview } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
-import { firstMutationRemaining, harvestStatus, neighborFields } from './farming'
+import { firstMutationRemaining, harvestStatus, neighborFields, plantingQi } from './farming'
 import type { GameState } from './types'
 
 export interface JourneyTip { id: string; text: string; action: string }
@@ -108,7 +108,7 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
         const affordable = HERBS.some((herb) => !herb.hybrid && herb.realm <= g.realm && g.resources.stones >= seedPrice(g, herb.id))
         firstJourney = { step: 1, total: 4, title: '先准备一枚灵种', description: emergency ? '当前符合应急领种条件，可领取青灵草种子。' : affordable ? '目前没有可种的种子，可前往坊市购买。' : '目前没有可种的种子；查看仓库和坊市，安排资源后再播种。', action: emergency ? '查看应急领种' : '前往坊市' }
         firstAction = emergency ? 'global' : 'market'
-      } else if (!usable.some((herb) => herb.qi <= g.resources.qi)) {
+      } else if (!usable.some((herb) => plantingQi(g, herb.id) <= g.resources.qi)) {
         const qiDescription = !g.quizDaily.done ? '任务堂答错也有灵气，也可累计加速三天聚灵。'
           : g.encounter.pendingChoice ? '今日任务奖励已领，请先处理待决机缘，再安排时间获取灵气。'
           : monthDay >= 29 ? '今日任务奖励已领，月末临近；请先准备结算，再安排时间获取灵气。'

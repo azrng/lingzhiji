@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { loadPrefs, playSfx, setBgmScene, speak } from '../audio'
 import { QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE, REVIEW_LIMIT } from '../game/constants'
 import { canFormSession, entryOf, LIBS, normalize } from '../game/wordbank'
-import { dueWordsForLib, isCorrectChoice, lessonReward, rewardText } from '../game/quiz'
+import { dueWordsForLib, isCorrectChoice, LESSON_CULTIVATION, lessonReward, rewardText } from '../game/quiz'
 import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
@@ -78,6 +78,7 @@ function Entry({ done, today }: { done: boolean; today: number }) {
           ))}
         </div>
         <div className="text-sm text-gray-700 mt-5">每场 {QUIZ_SIZE} 词，{due ? `优先复习 ${Math.min(due, REVIEW_LIMIT)} 个到期词，新词不足时用复习词补足` : '优先学习新词'}。</div>
+        {g.realm >= 9 && !done && <div className="mt-2 text-sm text-primary-800">筑基修行 · 每答对一词得 {LESSON_CULTIVATION} 修为，今日首次完成功课时领取。</div>}
         {/* 复习概览（srs-audio.md 口径）：错词池已退役（v4 由 FSRS 卡调度），此处展示到期数 */}
         <div className="text-sm text-gray-700 mt-3">
           当前词库今日到期 <b className="text-primary-600">{due}</b> 词 · 全部词库到期 {dueCount(g.learning.cards, today)} 词 · 累计学过 {Object.keys(g.learning.cards).length} 词

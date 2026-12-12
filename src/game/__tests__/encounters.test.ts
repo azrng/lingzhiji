@@ -214,7 +214,7 @@ describe('存档 v7（encounters.md §3.5）', () => {
     const migrated = applyMigrations(v6)
     expect(migrated.version).toBe(SAVE_VERSION)
     // v10 迁移在同批补 pendingChoice: null（encounter-choices.md §3.5 共享窗口）
-    expect(migrated.game.encounter).toEqual({ queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null })
+    expect(migrated.game.encounter).toEqual({ beastPath: 'unmet', queued: null, cooldowns: {}, seenOnce: [], pendingChoice: null })
     expect(validate(migrated.game)).toBeNull()
   })
 

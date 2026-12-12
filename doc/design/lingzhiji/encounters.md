@@ -75,7 +75,7 @@ endDay:
 | wandererTrade | 散修易货 | 普通 | bundle [inventory −1, inventory +1]，护仓期只从定额外取草 | — |
 | hermitSeeds | 神秘修士赠种 | 特殊 | seed（境界内最高档）×2 | 山道尽头似有人影伫立，袖间隐有种子清香 |
 | fieldMutation | 灵田异变 | 特殊 | 当茬保底变异，无合适田则赠种，目标见 encounter-choices §3.3 | 夜里田垄灵光隐隐，似有异变将生 |
-| youngBeast | 救助幼兽 | 特殊 | bundle [cultivation +5, insight +5] | 后山传来微弱哀鸣，似有生灵受伤 |
+| youngBeast | 救助幼兽、铜铃引路、送别、白鹿归来 | 特殊 | 自动结算按[当前章节第一项](encounter-choices.md) | 由 `encounter.beastPath` 决定本次伏笔和事件名 |
 | buriedCache | 掘得遗藏 | 特殊 | stones +30 | 整理田埯时挖到一角残破图卷 |
 | masterCave | 祖师遗府 | 传说 | bundle [cultivation +25, insight +15] | 梦中似有钟声自云雾深处传来 |
 | ancientSpring | 上古灵泉 | 传说 | 生长中田进度 +3，无生长中田则赠种 | 井底灵光大涨，泉眼隐隐轰鸣 |

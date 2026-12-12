@@ -7,7 +7,7 @@ import {
 } from './constants'
 import { addLog } from './log'
 import { buildQuestion, pickKind } from './question-types'
-import { qiCap } from './progression'
+import { gainCultivation, qiCap } from './progression'
 import { pick, shuffled, type Rng } from './rng'
 import { dueWords, grade, leastStable } from './srs'
 import { entryOf, LIBS, normalize, sameSpelling } from './wordbank'
@@ -167,6 +167,9 @@ export function next(s: GameState): ReasonCode | null {
   return null
 }
 
+// 筑基后的修为与每日资源一起领取，专项复习和加练不另发。
+export const LESSON_CULTIVATION = 3
+
 // 预览和领奖按同一份规则计算，功法加成先算，实际入账受灵气上限约束。
 export function lessonReward(s: GameState, score: number) {
   const pass = score >= QUIZ_PASS
@@ -174,12 +177,13 @@ export function lessonReward(s: GameState, score: number) {
   const qi = Math.min(offered, Math.max(0, qiCap(s.realm) - s.resources.qi))
   const contribution = pass ? REWARD_PASS.contribution : 0
   const insight = pass ? REWARD_PASS.insight + (score === QUIZ_SIZE ? REWARD_FULL.insight : 0) : REWARD_FAIL.insight
-  return { qi, overflow: offered - qi, contribution, insight }
+  const cultivation = s.realm >= 9 ? score * LESSON_CULTIVATION : 0
+  return { qi, overflow: offered - qi, contribution, insight, cultivation }
 }
 
 export function rewardText(reward: ReturnType<typeof lessonReward>) {
-  const { qi, overflow, contribution, insight } = reward
-  return `灵气 +${qi}${overflow ? `（上限溢出 ${overflow}）` : ''}${contribution ? ` · 贡献 +${contribution}` : ''} · 心得 +${insight}`
+  const { qi, overflow, contribution, insight, cultivation } = reward
+  return `灵气 +${qi}${overflow ? `（上限溢出 ${overflow}）` : ''}${contribution ? ` · 贡献 +${contribution}` : ''} · 心得 +${insight}${cultivation ? ` · 修为 +${cultivation}` : ''}`
 }
 
 // 确认即清空会话。资源奖励锚现实日（time-decouple.md §3.4）：本现实日首场照常发奖，
@@ -232,6 +236,7 @@ export function confirm(s: GameState): ReasonCode | null {
     s.resources.qi += reward.qi
     s.resources.contribution += reward.contribution
     s.resources.insight += reward.insight
+    gainCultivation(s, reward.cultivation)
     addLog(s, {
       kind: 'settle',
       icon: pass ? '✅' : '📘',

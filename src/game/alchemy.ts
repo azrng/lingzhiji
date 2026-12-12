@@ -3,12 +3,17 @@
 // 炉位不随日终结算推进（endDay 无炉位管线）：入定批量推进 s.day 天然使 doneDay 相对提前。
 import { ELIXIR_BY_ID, HERB_BY_ID } from './constants'
 import { addLog } from './log'
-import { gainCultivation } from './progression'
+import { foundationLevel, gainCultivation } from './progression'
 import type { AlchemyState, ElixirId, GameState, HerbId, ReasonCode } from './types'
 
 // 空炉位状态：新档开局与 v9→v10 迁移共用
 export function defaultAlchemy(): AlchemyState {
   return { brewing: null }
+}
+
+// 仅在开炉时确定丹期。晋升前已经开的炉仍按原日期成丹。
+export function brewDays(s: GameState, id: ElixirId) {
+  return Math.max(1, ELIXIR_BY_ID[id].days - (foundationLevel(s) >= 1 ? 1 : 0))
 }
 
 // 开炼条件判定（引擎校验与弹层禁用态同源）：境界→炉位→材料→灵石→灵气，返回首个不满足项
@@ -41,8 +46,9 @@ export function brew(s: GameState, id: ElixirId): ReasonCode | null {
   }
   s.resources.stones -= def.stones
   s.resources.qi -= def.qi
-  s.alchemy.brewing = { recipe: id, doneDay: s.day + def.days }
-  addLog(s, { kind: 'action', icon: '⚗️', title: `开炼 · ${def.name}`, text: `${materialsText(def)}，${def.stones} 灵石，${def.days} 天后丹成` })
+  const days = brewDays(s, id)
+  s.alchemy.brewing = { recipe: id, doneDay: s.day + days }
+  addLog(s, { kind: 'action', icon: '⚗️', title: `开炼 · ${def.name}`, text: `${materialsText(def)}，${def.stones} 灵石，${days} 天后丹成` })
   return null
 }
 

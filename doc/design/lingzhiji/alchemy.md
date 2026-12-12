@@ -39,8 +39,9 @@ relations:
 | tianxin | 天心丹 | 9 | 天心莲×2 紫金葫芦×1 | 200 | 3 | 7 | 修为 +320 |
 
 - 数值原则：丹药修为效率略高于「卖草买残卷」路径（价值倍增来源）；**sim 500 局校准定稿**——初版聚气丹 +15 使筑基提速 16%（>10% 硬上限），下调至 +10 后提速恰 10.0%（40→36 游戏日）、定额达成率 96.0%（≥95% 目标线，与基线 97.0% 差 1 点属波动）
+- 表内天数为基础丹期。筑基中期起，新开炉减少 1 天，最低 1 天。丹方预览和实际开炉共用 `brewDays`，已在炉中的丹仍按原完成日领取。
 - 材料跨草组合刻意制造「种什么」的规划决策（如龙血丹需要 r5+r6+r6 三草接力）
-- 天心丹定位（T67 校准，2026-11-23）：开炼门 realm 8→9，收正为「筑基后长线内容」——练气九层（修为 ≥410）单颗 +320 三倍覆盖筑基缺口 110、服即通关（T66 走查遗留③）；且练气九层内修为 410~520 浮动，任何正数丹效都无法稳健避开终局跨越，只能以门控收正。**二期境界扩展前须按新阈值重定 +320 数值**；龙血丹（境界 6）在练气九层后期可小幅跨越筑基（溢出 ≤40），实测凑料时机稀疏，接受不改
+- 天心丹定位（T67 校准，2026-11-23）：开炼门 realm 8→9，收正为「筑基后长线内容」——练气九层（修为 ≥410）单颗 +320 三倍覆盖筑基缺口 110、服即通关（T66 走查遗留③）；且练气九层内修为 410~520 浮动，任何正数丹效都无法稳健避开终局跨越，只能以门控收正。筑基四阶段保留 +320，初期到中期需 380 修为，刚渡劫时一颗仍需配合经营或功课；龙血丹（境界 6）在练气九层后期可小幅跨越筑基（溢出 ≤40），实测凑料时机稀疏，接受不改
 
 ```ts
 interface ElixirDef { id; name; realm; herbs: Partial<Record<HerbId, number>>; stones; qi; days; effect: { kind: 'cultivation' | 'insight'; amount } }
@@ -52,7 +53,7 @@ interface ElixirDef { id; name; realm; herbs: Partial<Record<HerbId, number>>; s
 // types.ts（存档 v10）
 s.alchemy = { brewing: { recipe: ElixirId; doneDay: number } | null }
 // actions
-ALCHEMY_BREW { recipe: ElixirId }   // 校验序：境界→炉位空→材料→灵石→灵气；一次性扣除；doneDay = s.day + def.days
+ALCHEMY_BREW { recipe: ElixirId }   // 校验序：境界→炉位空→材料→灵石→灵气；一次性扣除；doneDay = s.day + brewDays(s, recipe)
 ALCHEMY_COLLECT                      // s.day >= doneDay → 效果生效 + 日志「丹成 · <名>」；炉位清空
 ```
 

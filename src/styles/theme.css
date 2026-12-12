@@ -190,7 +190,7 @@ button:not(:disabled):active { animation: fx-press 0.1s ease-out forwards; }
 /* 突破演出（T61 P1-a，T63）：全屏金光呼吸一瞬 + 境界名浮现；2.8s 后由组件定时关闭 */
 @keyframes fx-breakthrough-back {
   0% { opacity: 0; }
-  18% { opacity: 1; }
+  18%, 82% { opacity: 1; }
   100% { opacity: 0; }
 }
 @keyframes fx-breakthrough-text {

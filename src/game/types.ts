@@ -156,7 +156,12 @@ export type EncounterId =
   | 'masterCave' // 祖师遗府（传说）
   | 'ancientSpring' // 上古灵泉（传说）
 
+// 幼兽的相遇经历只在奇遇兑现时推进。待决或暂时搁下时保留原分支。
+export const BEAST_PATHS = ['unmet', 'cared', 'paid', 'bamboo', 'brook', 'home'] as const
+export type BeastPath = typeof BEAST_PATHS[number]
+
 export interface EncounterState {
+  beastPath: BeastPath
   queued: EncounterId | null // 明日待兑现（预掷入队是「预告必兑现」的留痕；含普通档）
   cooldowns: Partial<Record<EncounterId, number>> // 特殊/传说档可再次触发日（兑现时置 day+冷却）
   seenOnce: EncounterId[] // 传说档已触发记录（全存档限一次）

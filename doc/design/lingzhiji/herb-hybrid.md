@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: herb-hybrid
 status: approved
-last_updated: 2026-11-29
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/herb-hybrid.md
   - doc/design/lingzhiji/farming.md
@@ -73,7 +73,7 @@ export const HERB_ROOTS: Record<HerbId, { root: string; gloss: string; examples:
 | chilong | 赤龙果 | 龙血藤×朱果（龙×赤） | 9 | 300 | 5 | 24 | 2 | 330 | 26 | 收藏 | 无（售价特化） |
 
 - *种子价为图鉴展示参考值：杂交种**不进坊市**（见 §3.4 排除），无购买语义
-- 数值自洽（2026-11-29 细评口径，功法 Lv5、各自当令亩产折成每田每天）：宵光花 47.1 对幽冥花 45.0、霜月草 32.7 对雪芯兰 18.0、血露花 30.6 对赤髓参 22.7、天息草 54.0 对天心莲 49.4、赤龙果 57.4 对龙血藤 52.5；血露花修为密度最高（筑基后修为只作展示，无破坏）；赤龙果单株最贵（330）。初版卖价 130 / 35 / 170 时宵光花、天息草、赤龙果三株低于较贵父母，故上调。与顶阶普通草的关系：按单茬每田每天，赤龙果 57.4、天息草 54.0 已高于筑基可种的紫金葫芦（56.0）、龙血藤（52.5）；但每枚种子都要父母占 2 田相融，按整个循环（含父母自身收成）折算为宵光花 35.3、霜月草 20.2、血露花 18.7、天息草 31.3、赤龙果 46.2，仍全部低于紫金葫芦单作——杂交是图鉴收集与委托货源，不替代顶阶普通草单作
+- 数值自洽（2026-11-29 细评口径，功法 Lv5、各自当令亩产折成每田每天）：宵光花 47.1 对幽冥花 45.0、霜月草 32.7 对雪芯兰 18.0、血露花 30.6 对赤髓参 22.7、天息草 54.0 对天心莲 49.4、赤龙果 57.4 对龙血藤 52.5；血露花修为密度最高（筑基后仍可积累修为晋升）；赤龙果单株最贵（330）。初版卖价 130 / 35 / 170 时宵光花、天息草、赤龙果三株低于较贵父母，故上调。与顶阶普通草的关系：按单茬每田每天，赤龙果 57.4、天息草 54.0 已高于筑基可种的紫金葫芦（56.0）、龙血藤（52.5）；按筑基初期重复相融每枚种子都要父母占 2 田测算，按整个循环（含父母自身收成）折算为宵光花 35.3、霜月草 20.2、血露花 18.7、天息草 31.3、赤龙果 46.2，仍全部低于紫金葫芦单作——杂交是图鉴收集与委托货源，不替代顶阶普通草单作
 - 「宵光」新特质：生长中不受「阵法波动」事件 progress 回退影响——engine `applyEvent` 阵法波动分支加一行判定（唯一新特质机制点）
 - 词根拆解数据随配方：宵光花 = noct-（夜）+ lumin-（光）→「夜间发光之花」
 
@@ -91,14 +91,13 @@ HARVEST（farming.ts 收获分支，gainHerb 之后、清茬之前插入）:
     // 遍历 neighborFields(fields, fieldId)（复用 farming.ts:16 邻作口径）：
     // 邻株 status === 'mature' 且 {本株, 邻株} 无序对命中 HYBRIDS 配方 → 返回配方
   if hybrid:
-    first = !s.codex[hybrid.id].unlocked
-    s.seeds[hybrid.id] += first ? 2 : 1
+    amount = hybridSeedCount(s, hybrid.id)
+    s.seeds[hybrid.id] += amount
     s.codex[hybrid.id].unlocked = true            // 种子入账解锁（gainHerb 口径的平行入口）
-    addLog(kind:'event', icon:'✨', title: first ? `灵植相融 · ${名称}` : '灵植相融',
-      text: 首次含词根拆解「{父母A}（{rootA} {义A}）与 {父母B}（{rootB} {义B}）灵气交融，
-            凝结{name}种子 ×{2|1}」；后续简写「{name}种子 +1」)
+    addLog(kind:'event', icon:'✨', title: `灵植相融 · ${名称}`, text: 父本词根和种子实际获得量)
 ```
 
+- 首次相融得 2 枚种子，重复相融得 1 枚，筑基后期起重复相融也得 2 枚。按本次收获入账修为前的阶段计算。筑基圆满后播种杂交草少耗 1 灵气，至少 1 点。灵田和已解锁的图鉴显示当前数量与消耗。
 - **不掷 rng**（确定性，区别于变异的概率结算）；不消耗邻株、不占额外 AP
 - 双触发天然防护：收获 A 触发后 A 清茬，同日收 B 时邻位已空 → 不再触发
 - 田格预兆（UI 层）：两田相邻、都在 growing/mature、构成配方 → 两田挂「相融」徽章（复用相生徽章槽位 `FieldGrid` `top-4 left-4` 行，样式同 `fx-glow-gold`）
@@ -111,7 +110,7 @@ HARVEST（farming.ts 收获分支，gainHerb 之后、清茬之前插入）:
 | `types.ts` | `HerbId` 联合 +5；`Herb` 接口加 `hybrid?: true`；`CodexEntry` 结构不变（codex 键域自然扩到 20） |
 | `constants.ts` | HERBS +5（带 `hybrid: true`）；HERB_ROOTS/HYBRIDS 新表；INITIAL.seeds 补 5 键（0） |
 | `economy.ts` | BUY_SEED 的坊市种子列表**显式排除 `hybrid` 草**（列表若按 HERBS 驱动会自动混入——必须过滤）；卖出/定额/委托照常全量（成株正常流通） |
-| `farming.ts` | harvest 插入相融结算（§3.3）；plant 零改动（realm 校验自然生效） |
+| `farming.ts` | harvest 插入相融结算（§3.3）；plant 按 plantingQi 扣除灵气 |
 | `engine.ts` | createInitialState 补 codex 5 键、seeds 5 键；applyEvent 阵法波动分支加宵光判定 |
 | `save.ts` | SAVE_VERSION 11 + migration v10→v11（seeds/inventory/codex 补 5 键默认值，v8→v9 同款模板）+ validate 扩（codex 20 键双向、seeds/inventory 键域） |
 | `sim` | 零适配：sim 策略不种杂交配方组合则不触发相融（条件性结算）；sim 策略若覆盖筑基后期可加相融策略对照（可选，不强制） |

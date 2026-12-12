@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canBrew, defaultAlchemy, materialsText } from '../alchemy'
+import { gainCultivation, realmProgress } from '../progression'
+import { brew, brewDays, canBrew, defaultAlchemy, materialsText } from '../alchemy'
 import { ELIXIRS } from '../constants'
 import { applyAction, createInitialState, runMeditationBatch } from '../engine'
 import { applyMigrations, SAVE_VERSION, validate, type SaveData } from '../save'
@@ -116,7 +117,37 @@ describe('炼丹坊：天心丹筑基后长线定位（T67 校准，T66 走查�
     expect(canBrew(s, 'tianxin')).toBeNull()
   })
 
-  it('筑基开炼领取：修为 +320 继续累计仅展示，境界保持筑基，炉位释放', () => {
+  it('中期起开炉缩短一天，突破不改已开炉的成丹日期', () => {
+    const s = brewable(1, 'tianxin')
+    s.cultivation = 899
+    expect(realmProgress(s)).toMatchObject({ name: '筑基初期', next: 900, pct: 99 })
+    expect(brew(s, 'tianxin')).toBeNull()
+    gainCultivation(s, 1)
+    expect(s.alchemy.brewing?.doneDay).toBe(s.day + 7)
+    expect(realmProgress(s)).toMatchObject({ name: '筑基中期', next: 1800, pct: 0 })
+    expect(brewDays(s, 'tianxin')).toBe(6)
+    const next = brewable(2, 'tianxin')
+    next.cultivation = 900
+    expect(brew(next, 'tianxin')).toBeNull()
+    expect(next.alchemy.brewing?.doneDay).toBe(next.day + 6)
+    expect(next.log[0].text).toContain('6 天后')
+    gainCultivation(s, 2300)
+    expect(realmProgress(s)).toMatchObject({ name: '筑基圆满', next: undefined, pct: 100 })
+    expect(s.log[0].text).toContain('相融')
+    expect(s.log[0].text).toContain('灵气')
+    expect(s.realm).toBe(9)
+  })
+
+  it('修为再高也要渡过天劫才有筑基加成', () => {
+    const s = brewable()
+    s.realm = 8
+    gainCultivation(s, 4000)
+    expect(s.tribulation.status).toBe('pending')
+    expect(realmProgress(s).name).toBe('练气九层')
+    expect(brewDays(s, 'juqi')).toBe(3)
+  })
+
+  it('筑基开炼领取：修为 +320 继续累计，境界保持筑基，炉位释放', () => {
     const s = brewable(3, 'tianxin')
     s.cultivation = 520 // 筑基档合理起点
     expect(applyAction(s, { type: 'ALCHEMY_BREW', recipe: 'tianxin' }).ok).toBe(true)
@@ -124,7 +155,7 @@ describe('炼丹坊：天心丹筑基后长线定位（T67 校准，T66 走查�
     expect(s.alchemy.brewing).toEqual({ recipe: 'tianxin', doneDay: 1 + 7 })
     s.day += ELIXIRS.find((e) => e.id === 'tianxin')!.days
     expect(applyAction(s, { type: 'ALCHEMY_COLLECT' }).ok).toBe(true)
-    expect(s.cultivation).toBe(840) // 520+320：本版筑基为终点，修为累计只作展示
+    expect(s.cultivation).toBe(840) // 尚未达到筑基中期
     expect(s.realm).toBe(9)
     expect(s.alchemy.brewing).toBeNull()
   })

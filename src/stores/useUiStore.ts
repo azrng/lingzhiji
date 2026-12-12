@@ -14,8 +14,8 @@ export type Toast = {
   tone?: 'good' | 'bad' | 'gold'
 }
 
-// 突破演出（T63）：境界名（从突破日志标题提取），组件读 game.realm 计算解锁预告
-export type BreakthroughFlash = { realmName: string }
+// 大境界解锁按当前境界计算，筑基阶段和道心奖励沿用入账说明。
+export type BreakthroughFlash = { title: string; text: string }
 
 // M5 场景（scenes.md §2.1）：瞬态 UI 状态不入档，载入默认灵田
 export type SceneId = 'field' | 'library' | 'market' | 'hall' | 'cave'
@@ -89,12 +89,10 @@ export const useUiStore = create<UiStore>((set) => ({
     fxForEntries(entries) // 动效在 toast 过滤之前：收获/播种等 action 类不产 toast 但有粒子/飘字（motion-pack.md §3.2）
     playSfxForEntries(entries) // 音效同口径喂全量差量：播种/收获/上品/买卖是 action 类，不产 toast 但映射表要求配音（audio-impl.md §3.4）
     const candidates = entries.filter((e) => e.kind === 'event' || e.kind === 'settle' || e.kind === 'breakthrough')
-    // 突破演出（T63）：日志差量里有突破条目 → 全屏金光（境界名从标题提取，如「突破练气二层」→「练气二层」）
-    const bt = entries.find((e) => e.kind === 'breakthrough')
-    if (bt) {
-      const realmName = bt.title.replace(/^突破/, '').trim()
-      if (realmName) set({ flash: { realmName } })
-    }
+    // 道心里程碑和渡劫金身也有金色日志；同时发生时优先展示境界突破。
+    const milestones = candidates.filter(e => e.kind === 'breakthrough')
+    const bt = milestones.find(e => e.title.startsWith('突破')) ?? milestones[0]
+    if (bt) set({ flash: { title: bt.title, text: bt.text } })
     const fresh = candidates.map((e) => ({
       id: seq++,
       evPos: e.evPos,

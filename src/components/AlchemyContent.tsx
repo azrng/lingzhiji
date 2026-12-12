@@ -1,4 +1,4 @@
-import { canBrew } from '../game/alchemy'
+import { brewDays, canBrew } from '../game/alchemy'
 import { assetUrl } from '../assetUrl'
 import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, QUOTA_TARGET, REALM_NAMES } from '../game/constants'
 import { quotaConverted, quotaProtected } from '../game/economy'
@@ -60,6 +60,7 @@ export default function AlchemyContent() {
       <div className="flex flex-col gap-2">
         {ELIXIRS.map((def) => {
           const locked = g.realm < def.realm
+          const days = brewDays(g, def.id)
           const blocker = canBrew(g, def.id)
           const ok = blocker === null
           const reason = blocker === 'ALREADY_DONE' ? (done ? '请先领取成丹' : '丹炉使用中') : blocker && REASON_TEXT[blocker]
@@ -76,7 +77,7 @@ export default function AlchemyContent() {
                   {REALM_NAMES[def.realm]}起
                 </span>
                 <span className="ml-auto text-xs text-gray-500 tabular-nums">
-                  {def.days} 天 → {def.effect.kind === 'cultivation' ? `修为 +${def.effect.amount}` : `心得 +${def.effect.amount}`}
+                  {days} 天{days < def.days && '（已减 1 天）'} → {def.effect.kind === 'cultivation' ? `修为 +${def.effect.amount}` : `心得 +${def.effect.amount}`}
                 </span>
               </div>
               <div className="flex items-center gap-2 flex-wrap text-xs text-gray-600">

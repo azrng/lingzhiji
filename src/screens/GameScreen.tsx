@@ -25,8 +25,8 @@ import SaveConflictDialog from '../components/SaveConflictDialog'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { currentRealDay } from '../game/clock'
-import { QUOTA_TARGET, seasonOf } from '../game/constants'
-import { monthOf, quotaReserve } from '../game/economy'
+import { QUOTA_FAIL_CONTRIBUTION, QUOTA_FAIL_STONES, QUOTA_TARGET, REDEEM_COST, seasonOf } from '../game/constants'
+import { monthOf, quotaStock } from '../game/economy'
 
 export { useGameStore }
 
@@ -164,7 +164,7 @@ export default function GameScreen() {
     </SceneFrame>
   ) : effectiveScene === 'hall' ? (
     <SceneFrame id="hall" label="宗门大殿" sub="执事在此核对每月定额">
-      {phase === 'quota' ? <QuotaPanel key={loadRevision} /> : <HallSummary />}
+      {phase === 'quota' ? <QuotaPanel key={loadRevision} today={today} /> : <HallSummary />}
     </SceneFrame>
   ) : effectiveScene === 'library' ? (
     <LibraryScene today={today} />
@@ -215,12 +215,19 @@ export default function GameScreen() {
 // 大殿平时态（scenes.md §2.2）：定额储备摘要与月末流程说明；结算面板只在 quota 相渲染
 function HallSummary() {
   const g = useGameStore((s) => s.game)
-  const { total, usable, note } = quotaReserve(g)
+  const { total, freeValue, material, note } = quotaStock(g)
+  const onlyField = g.fields.filter(f => f.status !== 'confiscated').length === 1
   return (
     <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-4 text-sm text-gray-700 space-y-2">
-      <p>宗门定额储备：<b className={usable >= QUOTA_TARGET ? 'text-success-500' : 'text-gold-ink'}>{total}</b> / {QUOTA_TARGET} 株当量{usable >= QUOTA_TARGET ? ' · 足额 ✓' : ''}</p>
+      <p>宗门定额储备：<b className={freeValue >= QUOTA_TARGET ? 'text-success-500' : 'text-gold-ink'}>{total}</b> / {QUOTA_TARGET} 当量{freeValue >= QUOTA_TARGET ? ' · 足额 ✓' : total >= QUOTA_TARGET ? ` · 缴足需动用${material}` : ''}</p>
       {note && <p className="text-gold-ink">{note}</p>}
-      <p className="text-xs text-gray-500">第 30 天结算前记得先收获。缴足得 10 贡献，首月欠缴免罚。次月起欠缴扣 20 贡献、10 灵石，连续两月欠缴收回 1 块灵田（可花 100 贡献赎回）。</p>
+      <p>第 30 天结算前记得先收获。缴足得 10 贡献，连续欠缴清零。</p>
+      <p>{monthOf(g.day) === 1 ? '首月欠缴免罚。' : ''}次月起欠缴最多扣 {QUOTA_FAIL_CONTRIBUTION} 贡献、{QUOTA_FAIL_STONES} 灵石。</p>
+      {g.month.unpaidStreak > 0 ? (
+        <p className="rounded-lg bg-gold-pale px-3 py-2 text-gold-ink">
+          上月已欠缴。{onlyField ? '仅剩一块灵田，本月再欠也不会收回。' : '本月再欠将收回一块田，优先收空田。没有空田时会清除当茬作物，退还一粒种子。'}
+        </p>
+      ) : <p>连续两月欠缴会收回一块田，最后一块保留。赎回需 {REDEEM_COST} 贡献。</p>}
     </div>
   )
 }

@@ -61,8 +61,8 @@ export function ConfirmOverlay({
         <h3 className="font-serif text-lg text-info-600 tracking-widest">{title}</h3>
         <div id={bodyId} className="mt-3 overflow-y-auto overscroll-contain text-sm leading-relaxed text-gray-700 [@media(max-height:420px)]:mt-1 [@media(max-height:420px)]:leading-5">{body}</div>
         <div className="mt-5 flex justify-end gap-3 [@media(max-height:420px)]:mt-2">
-          <Btn variant="secondary" onClick={onCancel}>{cancelText}</Btn>
-          <Btn variant={tone} onClick={onConfirm}>{confirmText}</Btn>
+          <Btn className="min-h-11" variant="secondary" onClick={onCancel}>{cancelText}</Btn>
+          <Btn className="min-h-11" variant={tone} onClick={onConfirm}>{confirmText}</Btn>
         </div>
       </div>
     </div>,

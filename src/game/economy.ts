@@ -5,8 +5,7 @@ import {
   SEED_DISCOUNT_REALM, seasonOf, topRealmHerb, type CharmKind,
 } from './constants'
 import { addLog } from './log'
-import { clampResources } from './progression'
-import { pick, type Rng } from './rng'
+import { createRng, pick, type Rng } from './rng'
 import type { GameState, Herb, HerbId, ReasonCode } from './types'
 
 export const monthOf = (day: number) => Math.ceil(day / MONTH_DAYS)
@@ -39,14 +38,30 @@ export function availableStock(s: GameState, active = s.commissions.active) {
   return free
 }
 
-// 花会可以跨月，单列不动用已备花材的储备。实际清点仍允许玩家分配全部库存。
-export function quotaReserve(s: GameState) {
+// 清点与交易展示所有已备材料。被动护仓只额外保护花材，普通委托和来信仍按全仓判断。
+export function quotaStock(s: GameState) {
   const total = quotaConverted(s.inventory)
-  const usable = s.commissions.active?.reward.kind === 'dew' ? quotaConverted(availableStock(s)) : total
-  const note = usable < total
-    ? `留出已备花材后，定额储备 ${usable}/${QUOTA_TARGET} 当量${usable < QUOTA_TARGET ? `，还差 ${QUOTA_TARGET - usable} 当量` : ''}。`
+  const free = availableStock(s)
+  const freeValue = quotaConverted(free)
+  const material = s.commissions.active?.reward.kind === 'dew' ? '花材' : '委托材料'
+  const note = freeValue < total
+    ? `留出已备${material}后，定额储备 ${freeValue}/${QUOTA_TARGET} 当量${freeValue < QUOTA_TARGET ? `，还差 ${QUOTA_TARGET - freeValue} 当量` : ''}。`
     : ''
-  return { total, usable, note }
+  return { total, free, freeValue, material, note }
+}
+
+export function quotaReserve(s: GameState) {
+  if (s.commissions.active?.reward.kind === 'dew') {
+    const { total, freeValue, note } = quotaStock(s)
+    return { total, usable: freeValue, note }
+  }
+  const total = quotaConverted(s.inventory)
+  return { total, usable: total, note: '' }
+}
+
+// 选到预留材料时，只扣本次可自由使用的部分，避免重复扣掉同一株。
+export function quotaAfterUse(free: GameState['inventory'], plan: Partial<Record<HerbId, number>>) {
+  return HERBS.reduce((sum, h) => sum + Math.max(0, free[h.id] - (plan[h.id] ?? 0)) * convertRate(h), 0)
 }
 
 // 只报这次操作会挪用的株数，委托原本就短缺的部分不重复计算。
@@ -162,15 +177,28 @@ export function emergencySeed(s: GameState): ReasonCode | null {
   return null
 }
 
-// 收回灵田（连续两月欠缴触发）：优先空田；无空田随机收回并退还种子；仅剩 1 块不收
-export function confiscateField(s: GameState, rng: Rng): boolean {
-  const candidates = s.fields.filter((f) => f.status !== 'confiscated')
-  if (candidates.length <= 1) {
-    s.month.unpaidStreak = 0
-    return false
-  }
-  const target = candidates.find((f) => f.status === 'empty') ?? pick(rng, candidates)
-  const refund = target.status === 'growing' || target.status === 'mature' ? target.herb : undefined
+// 清点时用当前随机数的副本预告田号，真正结算才推进随机序列。
+export function quotaPenalty(s: GameState, rng: Rng = createRng(s.rngState)) {
+  const exempt = monthOf(s.day) === 1
+  const contribution = exempt ? 0 : Math.min(s.resources.contribution, QUOTA_FAIL_CONTRIBUTION)
+  const stones = exempt ? 0 : Math.min(s.resources.stones, QUOTA_FAIL_STONES)
+  const debit = [
+    contribution && `贡献 −${contribution}`,
+    stones && `灵石 −${stones}`,
+  ].filter(Boolean).join('、') || (exempt ? '首月适应期免罚' : '贡献和灵石均为 0，本次不扣')
+  const repeated = !exempt && s.month.unpaidStreak >= 1
+  const candidates = repeated ? s.fields.filter(f => f.status !== 'confiscated') : []
+  const field = candidates.length > 1 ? candidates.find(f => f.status === 'empty') ?? pick(rng, candidates) : undefined
+  const refund = field?.herb && field.status !== 'empty' ? field.herb : undefined
+  const land = field
+    ? `收回 ${field.id} 号${refund ? `田，退还${HERB_BY_ID[refund].name}种子 1 粒，当茬收成不保留` : '空田'}`
+    : repeated ? '仅剩一块灵田，免收回' : ''
+  return { contribution, stones, debit, repeated, field, refund, land }
+}
+
+function confiscateField(s: GameState, penalty: ReturnType<typeof quotaPenalty>) {
+  const { field: target, refund, land } = penalty
+  if (!target) return
   if (refund) s.seeds[refund] += 1
   // 地力与茬口随田保留（farming-depth.md §5），赎回后延续
   s.fields[s.fields.indexOf(target)] = {
@@ -180,8 +208,7 @@ export function confiscateField(s: GameState, rng: Rng): boolean {
     lastCrop: target.lastCrop,
     refundSeed: refund,
   }
-  addLog(s, { kind: 'settle', icon: '🔒', title: '灵田被收回', text: `${target.id} 号田收归宗门${refund ? '，作物已折为种子退还' : ''}` })
-  return true
+  addLog(s, { kind: 'settle', icon: '🔒', title: '灵田被收回', text: `${land}，可花 ${REDEEM_COST} 贡献赎回` })
 }
 
 // 先最少超额，再最少占用委托，最后保留行情好的草。每个可达当量只需保留最优方案。
@@ -220,11 +247,11 @@ export function autofillQuotaPlan(s: GameState, target: number = QUOTA_TARGET): 
 export function quotaPrefills(s: GameState) {
   const standard = autofillQuotaPlan(s)
   const reserved = commissionUse(s, standard)
-  const free = availableStock(s)
-  const keep = reserved && quotaConverted(free) >= QUOTA_TARGET
-    ? autofillQuotaPlan({ ...s, inventory: free, commissions: { ...s.commissions, active: null } })
+  const stock = quotaStock(s)
+  const keep = reserved && stock.freeValue >= QUOTA_TARGET
+    ? autofillQuotaPlan({ ...s, inventory: stock.free, commissions: { ...s.commissions, active: null } })
     : null
-  return { standard, reserved, keep, free }
+  return { standard, reserved, keep, ...stock }
 }
 
 // 月末定额结算（economy.md §3.3）：pay=true 时按 plan 缴纳（需足额），否则按欠缴规则处罚
@@ -262,18 +289,14 @@ export function resolveQuota(
     s.month.ledger.push({ month, paid: false, detail: '欠缴（首月适应期免罚）' })
     addLog(s, { kind: 'settle', icon: '🧾', title: `第 ${month} 月欠缴`, text: '首月适应期，不予追究' })
   } else {
-    s.resources.contribution -= QUOTA_FAIL_CONTRIBUTION
-    s.resources.stones -= QUOTA_FAIL_STONES
-    clampResources(s)
-    s.month.unpaidStreak += 1
-    s.month.ledger.push({ month, paid: false, detail: `欠缴（贡献 −${QUOTA_FAIL_CONTRIBUTION}、灵石 −${QUOTA_FAIL_STONES}）` })
-    addLog(s, { kind: 'settle', icon: '⚠️', title: `第 ${month} 月欠缴`, text: `贡献 −${QUOTA_FAIL_CONTRIBUTION}、灵石 −${QUOTA_FAIL_STONES}` })
-    if (s.month.unpaidStreak >= 2) {
-      if (confiscateField(s, rng)) {
-        addLog(s, { kind: 'settle', icon: '🔒', title: '连续欠缴', text: `可花 ${REDEEM_COST} 贡献赎回` })
-      }
-      s.month.unpaidStreak = 0
-    }
+    const penalty = quotaPenalty(s, rng)
+    s.resources.contribution -= penalty.contribution
+    s.resources.stones -= penalty.stones
+    s.month.unpaidStreak = penalty.repeated ? 0 : 1
+    const detail = [penalty.debit, penalty.land].filter(Boolean).join('，')
+    s.month.ledger.push({ month, paid: false, detail: `欠缴（${detail}）` })
+    addLog(s, { kind: 'settle', icon: '⚠️', title: `第 ${month} 月欠缴`, text: penalty.debit })
+    confiscateField(s, penalty)
   }
   return null
 }

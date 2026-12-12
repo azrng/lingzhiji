@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { availableStock, commissionUse, convertRate, saleSurplus, quotaConverted, quotaProtected, scrollUnneeded, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
+import { useEffect, useRef, useState } from 'react'
+import { commissionUse, convertRate, saleSurplus, quotaAfterUse, quotaStock, quotaProtected, scrollUnneeded, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
 import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, MUTATION_STORIES, QUOTA_TARGET, REALM_NAMES, SCROLL_INSIGHT, SCROLL_PRICE, SEED_DISCOUNT_REALM, seasonOf, topRealmHerb } from '../game/constants'
 import { wateringAdvice } from '../game/fieldCare'
 import { fairDetails, letterFunding } from '../game/storyLetters'
@@ -42,9 +42,11 @@ export default function MarketContent() {
   const [tab, setTab] = useState<'buy' | 'sell'>('buy')
   const [confirmSell, setConfirmSell] = useState<{ herb: HerbId; count: number } | null>(null)
   const [sellQty, setSellQty] = useState<Partial<Record<HerbId, number>>>({})
-  const inventoryValue = quotaConverted(g.inventory)
-  const free = availableStock(g)
-  const freeValue = quotaConverted(free)
+  const { total: inventoryValue, free, freeValue } = quotaStock(g)
+  const saleItems = HERBS.filter(h => g.inventory[h.id] > 0)
+  const sellTab = useRef<HTMLButtonElement>(null)
+  const saleList = useRef<HTMLDivElement>(null)
+  const soldOutIndex = useRef<number | null>(null)
   const fair = g.commissions.active && fairDetails(g, g.commissions.active)
   const mail = letterFunding(g)
   const sale = fair?.sale ?? mail?.sale
@@ -52,11 +54,25 @@ export default function MarketContent() {
   const fundingNeed = fair ? Math.max(0, -fair.balance) : mail ? mail.feeGap || mail.scrollGap : 0
   const fundingGoal = mail?.goal ?? '花会筹款'
   const reserveLabel = fair ? '留花后' : g.commissions.active ? '留料后' : ''
-  // 售出预留的材料时，可自由使用的数量只减到零，不能把被占用的那一株再减一次。
-  const quotaAfter = (herb: HerbId, count: number) => {
-    const rate = convertRate(HERB_BY_ID[herb])
-    return freeValue - rate * Math.min(count, free[herb])
+  // 售罄后原按钮随整行卸载。继续浏览下一种灵草，售完最后一行时回到前一行或出售页签。
+  useEffect(() => {
+    const index = soldOutIndex.current
+    if (index === null) return
+    soldOutIndex.current = null
+    const rows = saleList.current?.querySelectorAll<HTMLElement>('[data-sale-row]')
+    const target = rows?.[index] ?? rows?.[index - 1] ?? sellTab.current
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [g.inventory])
+
+  function submitSale(herb: HerbId, count: number) {
+    const result = act({ type: 'SELL_HERB', herb, count })
+    setConfirmSell(null)
+    if (!result.ok) return
+    if (count === g.inventory[herb]) soldOutIndex.current = saleItems.findIndex(h => h.id === herb)
+    setSellQty(s => ({ ...s, [herb]: 1 }))
   }
+
   // 本月行情条（market-events.md §3.5，T57）：定向草动态解析出具体名称
   const marketEv = g.market.current ? MARKET_EVENT_BY_ID[g.market.current] : null
   const marketTargets = marketEv
@@ -95,6 +111,7 @@ export default function MarketContent() {
         {(['buy', 'sell'] as const).map((t) => (
           <button
             key={t}
+            ref={t === 'sell' ? sellTab : undefined}
             aria-pressed={tab === t}
             onClick={() => setTab(t)}
             className={`min-h-11 px-5 py-2 rounded-lg text-sm border ${tab === t ? 'bg-primary-500 text-gray-50 border-primary-500' : 'bg-gray-50 text-gray-600 border-gray-300'}`}
@@ -165,11 +182,11 @@ export default function MarketContent() {
       )}
 
       {tab === 'sell' && (
-        <div className="flex flex-col gap-2.5">
-          {HERBS.filter((h) => g.inventory[h.id] > 0).length === 0 && (
+        <div ref={saleList} className="flex flex-col gap-2.5">
+          {saleItems.length === 0 && (
             <div className="rounded-xl bg-gray-50/95 text-sm text-gray-700 text-center py-8">暂无灵草可出售 · 去灵田收获吧</div>
           )}
-          {HERBS.filter((h) => g.inventory[h.id] > 0).map((h) => {
+          {saleItems.map((h) => {
             const m = eventMultOf(g, h.id)
             const unit = sellPrice(g, h.id)
             const stock = g.inventory[h.id]
@@ -177,7 +194,8 @@ export default function MarketContent() {
             const setQ = (n: number) => setSellQty((s) => ({ ...s, [h.id]: Math.max(1, Math.min(stock, n)) }))
             // 留余量时先剔除整份委托已备的材料，再按剩余库存检查定额。
             const rate = convertRate(h)
-            const after = quotaAfter(h.id, q)
+            const after = quotaAfterUse(free, { [h.id]: q })
+            const reservedAfterSale = inventoryValue - rate * q > after
             const suggested = sale?.id === h.id ? sale.count : 0
             const surplus = saleSurplus(free, h.id)
             const remaining = fundingNeed - unit * q
@@ -189,11 +207,10 @@ export default function MarketContent() {
                 setConfirmSell({ herb: h.id, count: q })
                 return
               }
-              act({ type: 'SELL_HERB', herb: h.id, count: q })
-              setSellQty((s) => ({ ...s, [h.id]: 1 }))
+              submitSale(h.id, q)
             }
             return (
-              <div key={h.id} role="group" aria-label={`出售${h.name}`} className="flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-2.5">
+              <div key={h.id} role="group" data-sale-row tabIndex={-1} aria-label={`出售${h.name}`} className="flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-primary-700">
                 <HerbSprite herb={h} size={38} />
                 <div className="flex-1 min-w-40">
                   <div className="text-sm font-medium text-gray-800">{h.name} ×{stock}</div>
@@ -220,14 +237,18 @@ export default function MarketContent() {
                   <button aria-label={`增加${h.name}出售数量`} className="!min-h-11 w-11 rounded-lg border border-gray-300 bg-gray-50 text-gray-600 disabled:opacity-40" disabled={q >= stock} onClick={() => setQ(q + 1)}>＋</button>
                   <button aria-label={`${h.name}数量设为最大`} className="!min-h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 text-xs text-gray-600" onClick={() => setQ(stock)}>最大</button>
                 </div>
-                <Btn variant="secondary" className="ml-auto !py-1.5" onClick={sell}>出售 ×{q}</Btn>
+                <Btn variant="secondary" className="ml-auto min-h-11 !py-1.5" onClick={sell}>出售 ×{q}</Btn>
                 <p aria-live="polite" className={`basis-full text-sm ${after < QUOTA_TARGET ? 'text-warning-500' : 'text-primary-800'}`}>
                   可得 {unit * q} 灵石 · {reserveLabel || '售后'}定额 {after}/{QUOTA_TARGET}{after < QUOTA_TARGET && ` · 还差 ${QUOTA_TARGET - after}`}
                   {fundingNeed > 0 && !used && <span className="block text-xs">
                     {fundingGoal} · 售后{remaining > 0 ? `还差 ${remaining} 灵石` : '费用已足'}
                   </span>}
                   {used && <span className="block text-warning-500">将用掉委托材料 {used}</span>}
-                  {after === QUOTA_TARGET && <span className="block text-xs text-warning-500">{quotaProtected(g.day) ? '刚好达标，宗门护仓至月末。' : '刚好达标，留意灵雀偷食，可多留一两株。'}</span>}
+                  {after === QUOTA_TARGET && <span className="block text-xs leading-5 text-gold-ink">
+                    {!quotaProtected(g.day) ? '刚好达标，留意灵雀偷食，可多留一两株。'
+                      : reservedAfterSale && !fair ? '留料后刚好达标。护仓只看全仓当量，委托材料仍可能被取走。'
+                      : '刚好达标，宗门护仓至月末。'}
+                  </span>}
                 </p>
               </div>
             )
@@ -238,7 +259,7 @@ export default function MarketContent() {
 
       {confirmSell && (() => {
         const h = HERB_BY_ID[confirmSell.herb]
-        const after = quotaAfter(h.id, confirmSell.count)
+        const after = quotaAfterUse(free, { [h.id]: confirmSell.count })
         const used = commissionUse(g, { [h.id]: confirmSell.count })
         return (
           <ConfirmOverlay
@@ -253,7 +274,7 @@ export default function MarketContent() {
             ].filter(Boolean).join('')}
             confirmText="仍要出售"
             tone="danger"
-            onConfirm={() => { act({ type: 'SELL_HERB', herb: confirmSell.herb, count: confirmSell.count }); setSellQty((s) => ({ ...s, [confirmSell.herb]: 1 })); setConfirmSell(null) }}
+            onConfirm={() => submitSale(confirmSell.herb, confirmSell.count)}
             onCancel={() => setConfirmSell(null)}
           />
         )

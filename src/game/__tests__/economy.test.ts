@@ -1,6 +1,6 @@
 // 经济单测：折算取整方向、欠缴与收田、应急领种谓词（PRD §9/§10/§16.6）
 import { describe, expect, it } from 'vitest'
-import { autofillQuotaPlan, availableStock, commissionUse, convertRate, quotaAtRisk, quotaPrefills, saleSurplus, seedPrice } from '../economy'
+import { autofillQuotaPlan, availableStock, commissionUse, convertRate, quotaAfterUse, quotaAtRisk, quotaPenalty, quotaPrefills, quotaReserve, quotaStock, saleSurplus, seedPrice } from '../economy'
 import { letterFunding, letterOffer, spendingPreview } from '../storyLetters'
 import { applyAction, dispatch, createInitialState } from '../engine'
 
@@ -112,6 +112,80 @@ describe('取整方向（economy.md）', () => {
     const r = dispatch(s, { type: 'SELL_HERB', herb: 'qingling', count: 1 })
     expect(r.ok).toBe(false)
     expect(r.reason).toBe('NO_HERB')
+  })
+})
+
+describe('留料清点和欠缴实扣', () => {
+  it('普通委托按全仓护仓，清点时单列留料余量，选中预留材料不会再扣一次', () => {
+    const g = createInitialState(9)
+    g.day = 51
+    g.commissions.active = { id: 'one', herb: 'qingling', count: 5, reward: { kind: 'stones', amount: 40 } }
+    g.inventory.qingling = 21
+    const { free, freeValue, total } = quotaStock(g)
+    expect([freeValue, total, quotaReserve(g).usable]).toEqual([16, 21, 21])
+    expect(quotaAfterUse(free, { qingling: 1 })).toBe(15)
+    applyAction(g, { type: 'SELL_HERB', herb: 'qingling', count: 1 })
+    applyAction(g, { type: 'END_DAY' })
+    expect(g.inventory.qingling).toBe(19)
+    expect(quotaStock(g).freeValue).toBe(14)
+    g.inventory.ninglu = 2
+    const stock = quotaStock(g)
+    expect(quotaAfterUse(stock.free, { qingling: 15 })).toBe(4)
+    expect(commissionUse(g, { qingling: 15 })).toBe('青灵草 1 株')
+    expect(quotaAfterUse(stock.free, { qingling: 19, ninglu: 1 })).toBe(2)
+  })
+
+  it.each([
+    [30, 0, 3, 4, 0, 0, 0],
+    [60, 0, 0, 0, 0, 0, 1],
+    [60, 0, 3, 4, 3, 4, 1],
+    [90, 1, 25, 6, 20, 6, 0],
+    [90, 1, 3, 50, 3, 10, 0],
+  ])('第 %i 日，已欠 %i 次，持有 %i 贡献、%i 灵石', (day, streak, contribution, stones, lost, spent, next) => {
+    const g = createInitialState(17)
+    g.day = day
+    g.phase = 'quota'
+    g.month.unpaidStreak = streak
+    Object.assign(g.resources, { contribution, stones })
+    g.inventory.qingling = 20
+    const preview = quotaPenalty(g)
+    expect(preview).toMatchObject({ contribution: lost, stones: spent })
+    const { state } = dispatch(g, { type: 'QUOTA_RESOLVE', pay: false, plan: { qingling: 15 } })
+    expect(state.resources).toMatchObject({ contribution: contribution - lost, stones: stones - spent })
+    expect(state.month.unpaidStreak).toBe(next)
+    expect(state.inventory.qingling).toBe(20)
+    expect(state.month.ledger[0].detail).toContain(preview.debit)
+    if (day > 30) expect(state.log.find(row => row.title.includes('月欠缴'))?.text).toBe(preview.debit)
+    if (streak) {
+      expect(preview.land).toBe('收回 1 号空田')
+      expect(state.fields[0].status).toBe('confiscated')
+    }
+  })
+
+  it('无空田时预览不改随机数，实扣只退所示田的一粒种子，最后一块田不收', () => {
+    const g = createInitialState(1)
+    g.day = 90
+    g.phase = 'quota'
+    g.month.unpaidStreak = 1
+    for (const f of g.fields) Object.assign(f, {
+      status: 'growing', herb: f.id === 2 ? 'ninglu' : 'qingling', progress: 2, curYield: 4, dry: 0, halved: false,
+    })
+    const before = structuredClone(g)
+    const preview = quotaPenalty(g)
+    expect(preview.field?.id).toBe(2)
+    expect(preview.refund).toBe('ninglu')
+    expect(quotaPenalty(g)).toEqual(preview)
+    expect(g).toEqual(before)
+    const { state } = dispatch(g, { type: 'QUOTA_RESOLVE', pay: false, plan: {} })
+    expect(state.fields[1]).toMatchObject({ status: 'confiscated', refundSeed: 'ninglu' })
+    expect(state.month.ledger[0].detail).toContain(preview.land)
+    expect(state.seeds).toEqual({ ...g.seeds, ninglu: g.seeds.ninglu + 1 })
+    g.fields[1].status = g.fields[2].status = 'confiscated'
+    expect(quotaPenalty(g).land).toContain('仅剩一块')
+    const last = dispatch(g, { type: 'QUOTA_RESOLVE', pay: false, plan: {} }).state
+    expect(last.fields).toEqual(g.fields)
+    expect(last.seeds).toEqual(g.seeds)
+    expect(last.month.unpaidStreak).toBe(0)
   })
 })
 

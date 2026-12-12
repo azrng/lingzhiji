@@ -511,6 +511,9 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
       case 'QUIZ_BEGIN':
         err = quiz.beginSession(state, rng)
         break
+      case 'QUIZ_REVIEW_BEGIN':
+        err = quiz.beginReviewSession(state, rng, action.lib)
+        break
       case 'QUIZ_LEARNED':
         err = quiz.learned(state)
         break

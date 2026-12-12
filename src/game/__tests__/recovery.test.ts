@@ -63,8 +63,8 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     })
   }
 
-  it('SAVE_VERSION 升至 14，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
-    expect(SAVE_VERSION).toBe(14)
+  it('SAVE_VERSION 升至 15，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
+    expect(SAVE_VERSION).toBe(15)
     expect(SAVE_KEY).toBe('lingzhiji.save.v1')
   })
 
@@ -115,6 +115,7 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     const withSession = (kind: 'c2w' | 'listen' | 'w2c', opts: string[]) => {
       const g = structuredClone(createInitialState(5))
       g.quizDaily.session = {
+        mode: 'lesson',
         lib: 'cet4',
         questions: [
           { word: 'colony', meaning: 'n. 殖民地', from: 'review', opts, kind },

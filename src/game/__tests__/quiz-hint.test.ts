@@ -27,7 +27,7 @@ function inSession(questions: QuizQuestion[] = QUESTIONS, hintsUsedToday = 0): G
   const s = createInitialState(5)
   s.realDay.today = TODAY
   s.quizDaily.hintsUsedToday = hintsUsedToday
-  s.quizDaily.session = { lib: 'cet4', questions, idx: 0, answers: Array(10).fill(null), phase: 'testing', hints: Array(10).fill(null) }
+  s.quizDaily.session = { mode: 'lesson', lib: 'cet4', questions, idx: 0, answers: Array(10).fill(null), phase: 'testing', hints: Array(10).fill(null) }
   return s
 }
 const hint = (s: GameState) => dispatch(s, { type: 'QUIZ_HINT' })

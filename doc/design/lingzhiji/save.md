@@ -4,11 +4,12 @@ doc_type: design
 module: lingzhiji
 feature: save
 status: approved
-last_updated: 2026-12-06
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
   - doc/design/lingzhiji/real-day.md
+  - doc/design/lingzhiji/study-review.md
   - doc/contracts/lingzhiji/save-data.md
 ---
 
@@ -55,6 +56,7 @@ relations:
 - **v11 → v12（2026-11-30 筑基渡劫，已落地，DES-LINGZHIJI-TRIBULATION-001）**：补 `tribulation = { status, session, attempts, best }`——旧档 `realm ≥ 9` 视为已渡（`done`，不回退不补劫），否则 `none`（下次修为入账到 520 自然转 `pending`）；`session` 恒 null、`attempts`/`best` 归零：旧档无渡劫历史，成绩单按全零不显示渡劫行、不造假数据。导入校验覆盖：`status` 三枚举、`attempts` 非负整数、`best` 0-9、会话结构 `validTribSession`（9 道拼写题 `from='review'`/`kind='spell'`/`opts` 空、`answers` 元素为 null/''/非空串、下标 0-8、心灯 1-3——0 心即失败会话随之清空，持久态不存 0 心）。渡劫进行中刷新按会话中间态入档恢复（tribulation.md §3.1）
 - **v12 → v13（玩家流程衔接）**：补首轮引导状态，旧档默认关闭引导，其他资源、学习和经营数据保留；字段与校验以 `src/game/types.ts`、`src/game/save.ts` 为准。
 - **v13 → v14（2026-12-06 任务堂答题提示，已落地，DES-LINGZHIJI-QUIZ-HINT-001）**：补 `quizDaily.hintsUsedToday = 0`（本现实日已用提示次数，跨现实日由 `clock.syncRealDay` 随 `quizDaily.done` 一并清零；旧档当日从 0 起算不追溯）；进行中的测验会话补 `hints`（逐题提示标记，长度 10、全 `null` = 未用），无会话时 `session` 保持 null，其他数据原样。导入校验覆盖：`hintsUsedToday` 为 0–3 整数；`hints` 长度 10、元素为 `null` 或字符串——选择题元素必须是该题选项且不是正确答案（判对复用 `quiz.isCorrectChoice`，与作答计分同口径），spell 元素必须为 `''`（见 quiz-hint.md「存档」）
+- **v14 → v15（2026-12-12，DES-LINGZHIJI-STUDY-REVIEW-001）** 为现有会话补 `mode: 'lesson'`，保留题面、作答、提示与阶段。新专项 `mode: 'review'` 的题量为 1–10，仅含复习词，可处于作答或结果阶段。提示和作答数组与实际题量等长。无会话时 `session` 保持 `null`，存档键沿用 `lingzhiji.save.v1`。
 - 后续结构变更继续在 `migrations: ((old) => new)[]` 顺序迁移链追加；迁移只在新版本代码中新增，旧档读入即升格后入库——该链是 M2+ 内容扩展的标准通道
 - 二期境界扩展等按 PRD §5.2 要求保留已有修为、种植、资源与学习记录，不得清空进度
 

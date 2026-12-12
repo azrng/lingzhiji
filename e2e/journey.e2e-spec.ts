@@ -704,6 +704,7 @@ test.describe('灵植记 · 玩家旅程', () => {
       const data = JSON.parse(localStorage.getItem(key)!)
       const words = ['harvest', 'moon', 'stone', 'river', 'cloud', 'field', 'seed', 'root', 'leaf', 'dawn']
       data.game.quizDaily.session = {
+        mode: 'lesson',
         lib: 'cet4',
         questions: words.map((w) => ({ word: w, meaning: `n. ${w}`, from: 'review', opts: [], kind: 'spell' })),
         idx: 0,
@@ -745,7 +746,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     ]
     await page.evaluate(({ key, questions }) => {
       const data = JSON.parse(localStorage.getItem(key)!)
-      data.game.quizDaily.session = { lib: 'cet4', questions, idx: 0, answers: Array(10).fill(null), phase: 'testing', hints: Array(10).fill(null) }
+      data.game.quizDaily.session = { mode: 'lesson', lib: 'cet4', questions, idx: 0, answers: Array(10).fill(null), phase: 'testing', hints: Array(10).fill(null) }
       localStorage.setItem(key, JSON.stringify(data))
     }, { key: SAVE_KEY, questions })
     const openQuiz = async () => {

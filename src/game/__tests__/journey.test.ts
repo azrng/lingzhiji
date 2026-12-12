@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState, dispatch } from '../engine'
 import { journeyGuidance } from '../journey'
-import { applyMigrations, exportCode, importCode, validate, type SaveData } from '../save'
+import { applyMigrations, SAVE_VERSION, exportCode, importCode, validate, type SaveData } from '../save'
 
 describe('首轮修行与当前要事', () => {
   it('按真实状态引导，并只在成功收获后进入收成说明；刷新导码保留进度', () => {
@@ -54,7 +54,7 @@ describe('首轮修行与当前要事', () => {
     const legacy = { ...game } as Partial<typeof game>
     delete legacy.firstJourney
     const migrated = applyMigrations({ version: 12, savedAt: 1, game: legacy } as SaveData)
-    expect(migrated.version).toBe(14)
+    expect(migrated.version).toBe(SAVE_VERSION)
     expect(migrated.game.resources.stones).toBe(123)
     expect(migrated.game.firstJourney).toEqual({ dismissed: true, harvested: false })
     expect(validate(migrated.game)).toBeNull()

@@ -75,3 +75,40 @@ test('加载期间另一标签页写入进度时，需重新确认覆盖', async
     download.release()
   }
 })
+
+test('手机续档的加载与错误反馈留在首屏，词库在点击之后才请求', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const original = JSON.stringify({ game: { characterId: 'senior-brother' } })
+  await page.addInitScript(({ key, data }) => localStorage.setItem(key, data), { key: SAVE_KEY, data: original })
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (GAME_MODULE.test(request.url()) || WORD_DATA.test(request.url())) requests.push(request.url())
+  })
+  const download = pauseDownload()
+  await page.route(WORD_DATA, async (route) => {
+    await download.ready
+    await route.abort()
+  })
+
+  try {
+    await page.goto('/lingzhiji/')
+    const resume = page.getByRole('button', { name: '继续修行', exact: true })
+    await expect(resume).toBeInViewport({ ratio: 1 })
+    expect(requests).toEqual([])
+    await page.keyboard.press('Tab')
+    await expect(resume).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(resume).toBeDisabled()
+    const feedback = resume.locator('..')
+    await expect(feedback.getByRole('status')).toHaveText('正在进入灵田…')
+    await expect(feedback.getByRole('status')).toBeInViewport({ ratio: 1 })
+    download.release()
+    await expect(feedback.getByRole('alert')).toContainText('游戏资源加载失败')
+    await expect(feedback.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    await expect(resume).toBeEnabled()
+    await expect(resume).toBeFocused()
+    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(original)
+  } finally {
+    download.release()
+  }
+})

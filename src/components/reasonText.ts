@@ -23,6 +23,8 @@ export const REASON_TEXT: Record<string, string> = {
   NO_HINTS: '今日提示已用完，明日再来',
   EXCEEDS_MONTH: '入定跨度超出本月剩余天数',
   LIBRARY_INSUFFICIENT: '当前词库无法组成 10 个不同单词',
+  NO_DUE_WORDS: '这个词库暂无到期词',
+  REVIEW_UNAVAILABLE: '暂时无法为该词库生成复习题，复习计划已保留',
   NOT_ENOUGH_QUOTA: '折算合计不足 15 株',
   NOT_ELIGIBLE: '当前不满足条件',
   INVALID_TARGET: '当前状态无法执行该操作',

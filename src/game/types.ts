@@ -79,6 +79,7 @@ export interface QuizQuestion {
 export type QuizPhase = 'learning' | 'testing' | 'result'
 
 export interface QuizSession {
+  mode: 'lesson' | 'review'
   lib: LibId
   questions: QuizQuestion[]
   idx: number
@@ -274,6 +275,8 @@ export type ReasonCode =
   | 'NO_HINTS' // 今日答题提示已用完（任务堂提示，v14）
   | 'EXCEEDS_MONTH' // 入定跨度越过当月末（月末定额是唯一中断点）
   | 'LIBRARY_INSUFFICIENT'
+  | 'NO_DUE_WORDS'
+  | 'REVIEW_UNAVAILABLE'
   | 'NOT_ENOUGH_QUOTA'
   | 'NOT_ELIGIBLE'
   | 'INVALID_TARGET'
@@ -309,6 +312,7 @@ export type GameAction =
   | { type: 'EMERGENCY_SEED' }
   | { type: 'GONGFA_UP' }
   | { type: 'QUIZ_BEGIN' }
+  | { type: 'QUIZ_REVIEW_BEGIN'; lib: LibId }
   | { type: 'QUIZ_LEARNED' }
   | { type: 'QUIZ_ANSWER'; choice: string }
   | { type: 'QUIZ_NEXT' }

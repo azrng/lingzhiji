@@ -11,7 +11,11 @@ import { qiCap } from './progression'
 import { pick, shuffled, type Rng } from './rng'
 import { dueWords, grade, leastStable } from './srs'
 import { entryOf, LIBS, normalize } from './wordbank'
-import type { GameState, LibId, QuizQuestion, ReasonCode } from './types'
+import type { GameState, Learning, LibId, QuizQuestion, QuizSession, ReasonCode } from './types'
+
+export function dueWordsForLib(cards: Learning['cards'], today: number, lib: LibId): string[] {
+  return dueWords(cards, today).filter((word) => entryOf(lib, word) !== undefined)
+}
 
 // 抽题（quiz.md §3.2 + srs-audio.md §3.1）：
 // 复习配额按境界；候选顺序 = 到期词（due 升序）→ 新词（未见随机）→ 已学未到期词（稳定性升序兜底补足）
@@ -24,13 +28,10 @@ export function beginSession(s: GameState, rng: Rng): ReasonCode | null {
 
   const quota = reviewQuota(s.realm)
   const cards = s.learning.cards
-  const seen = s.learning.seenMap
   const libWords = new Set(bank.map((w) => normalize(w.word)))
 
   // 复习候选：到期词按到期最早优先（v4 起调度由 cards 承担，旧错词池队列已迁移退役）
-  const chosen = dueWords(cards, s.realDay.today)
-    .filter((w) => libWords.has(w))
-    .slice(0, quota)
+  const chosen = dueWordsForLib(cards, s.realDay.today, lib).slice(0, quota)
   // 新词：当前库未学（无卡）随机
   let news = shuffled(
     rng,
@@ -46,28 +47,48 @@ export function beginSession(s: GameState, rng: Rng): ReasonCode | null {
   const all = [...chosen, ...news]
   if (all.length < QUIZ_SIZE || new Set(all).size < QUIZ_SIZE) return 'LIBRARY_INSUFFICIENT'
 
-  const stat = s.learning.libs[lib]
+  const questions = makeQuestions(s, rng, lib, all, (word) => chosen.includes(word) || Object.hasOwn(cards, word))
+  if (!questions) return 'LIBRARY_INSUFFICIENT'
+  openSession(s, 'lesson', lib, shuffled(rng, questions))
+  return null
+}
+
+export function beginReviewSession(s: GameState, rng: Rng, lib: LibId): ReasonCode | null {
+  if (s.quizDaily.session) return 'ALREADY_DONE'
+  if (lib !== 'cet4' && lib !== 'cet6') return 'INVALID_TARGET'
+  const words = dueWordsForLib(s.learning.cards, s.realDay.today, lib).slice(0, QUIZ_SIZE)
+  if (words.length === 0) return 'NO_DUE_WORDS'
+  const questions = makeQuestions(s, rng, lib, words, () => true)
+  if (!questions) return 'REVIEW_UNAVAILABLE'
+  openSession(s, 'review', lib, questions)
+  return null
+}
+
+function makeQuestions(s: GameState, rng: Rng, lib: LibId, words: string[], isReview: (word: string) => boolean) {
   const questions: QuizQuestion[] = []
-  for (const norm of all) {
+  for (const norm of words) {
     const entry = entryOf(lib, norm)
-    if (!entry) return 'LIBRARY_INSUFFICIENT'
-    const from = chosen.includes(norm) || Object.hasOwn(cards, norm) ? 'review' : 'new'
-    const kind = pickKind(rng, stat.sessions, from)
+    if (!entry) return null
+    const from = isReview(norm) ? 'review' : 'new'
+    const kind = pickKind(rng, s.learning.libs[lib].sessions, from)
     const q = buildQuestion(rng, entry, lib, kind, from)
-    if (!q) return 'LIBRARY_INSUFFICIENT'
+    if (!q) return null
     questions.push(q)
   }
+  return questions
+}
+
+function openSession(s: GameState, mode: QuizSession['mode'], lib: LibId, questions: QuizQuestion[]) {
   s.quizDaily.session = {
+    mode,
     lib,
-    questions: shuffled(rng, questions),
+    questions,
     idx: 0,
-    answers: Array(QUIZ_SIZE).fill(null),
-    phase: 'learning',
-    hints: Array(QUIZ_SIZE).fill(null), // 逐题提示标记（v14），本题用后由 QUIZ_HINT 写入
+    answers: Array(questions.length).fill(null),
+    phase: mode === 'review' ? 'testing' : 'learning',
+    hints: Array(questions.length).fill(null),
   }
-  // 见词标记与作答顺序照旧更新（跨库共享，统计口径不变）
-  for (const q of s.quizDaily.session.questions) seen[normalize(q.word)] = s.day
-  return null
+  for (const q of questions) s.learning.seenMap[normalize(q.word)] = s.day
 }
 
 // 先学后测：看完新词进入测验
@@ -135,7 +156,7 @@ export function next(s: GameState): ReasonCode | null {
   const session = s.quizDaily.session
   if (!session || session.phase !== 'testing') return 'INVALID_TARGET'
   if (session.answers[session.idx] === null) return 'ALREADY_DONE'
-  if (session.idx === QUIZ_SIZE - 1) {
+  if (session.idx === session.questions.length - 1) {
     session.phase = 'result'
   } else {
     session.idx += 1
@@ -168,6 +189,16 @@ export function confirm(s: GameState): ReasonCode | null {
     }
     if (correct) score += 1
   })
+  s.quizDaily.session = null
+  if (session.mode === 'review') {
+    addLog(s, {
+      kind: 'settle',
+      icon: '📚',
+      title: `到期词复习 ${score}/${session.questions.length}`,
+      text: '学习记录与复习计划已更新',
+    })
+    return null
+  }
   stat.sessions += 1
   const pass = score >= QUIZ_PASS
 
@@ -199,7 +230,6 @@ export function confirm(s: GameState): ReasonCode | null {
     addLog(s, { kind: 'settle', icon: '📘', title: `任务堂 ${score}/${QUIZ_SIZE}`, text: `灵气 +${REWARD_FAIL.qi}、心得 +${REWARD_FAIL.insight}；错词已排入复习计划` })
   }
   s.quizDaily.done = true
-  s.quizDaily.session = null
   // 打卡（real-day.md §3.4）：确认结果即算，不看正确率；同现实日多次完成测验只记一次
   checkinStreak(s)
   return null

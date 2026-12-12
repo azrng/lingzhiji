@@ -3,7 +3,7 @@ doc_id: REQ-INDEX
 doc_type: requirement-index
 module: root
 status: approved
-last_updated: 2026-12-06
+last_updated: 2026-12-12
 ---
 
 # 需求索引
@@ -30,6 +30,7 @@ last_updated: 2026-12-06
 | lingzhiji | 杂交与委托种植目标（T80） | `lingzhiji/farming-goals.md` | approved | 杂交提示、组合委托、筑基后图鉴目标；替代渡劫门槛方向；已随 T80 落地 |
 | lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | 五场景导航（灵田/藏经阁/坊市/大殿/洞府）+ 功能内嵌；引擎零改动 |
 | lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | approved | 选择题排除一项+拼写露首字母；每现实日 3 次跨场次共享；提示后答对记 Hard；渡劫不适用 |
+| lingzhiji | 学习记录与移动端续档（T96） | `lingzhiji/study-review.md` | approved | 分库学习记录、到期词专项复习、移动端续修入口前移 |
 
 ## 跨模块公共约束
-- 背单词为核心学习系统：抽题、判分、奖励口径以 `lingzhiji/v0.1-prd.md` §8 为唯一事实来源。
+- 普通功课的抽题、判分与奖励口径见 `lingzhiji/v0.1-prd.md` §8。到期词专项沿用答题口径，独立的抽题与结算规则见 `lingzhiji/study-review.md`。

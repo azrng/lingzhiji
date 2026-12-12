@@ -12,6 +12,10 @@ export function realDayIndex(nowMs: number): number {
   return Math.floor(Date.UTC(shifted.getFullYear(), shifted.getMonth(), shifted.getDate()) / 86_400_000)
 }
 
+export function currentRealDay(): number {
+  return realDayIndex(Date.now())
+}
+
 // 索引 → 该现实日对应的本地日历日（取正午，避开日切 4 点与 DST 边界），供日历热力图渲染
 export function indexToDate(idx: number): Date {
   const utc = new Date(idx * 86_400_000)

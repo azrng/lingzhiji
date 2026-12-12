@@ -4,13 +4,14 @@ doc_type: design
 module: lingzhiji
 feature: quiz
 status: approved
-last_updated: 2026-12-06
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
   - doc/design/lingzhiji/core-loop.md
   - doc/design/lingzhiji/progression.md
   - doc/design/lingzhiji/quiz-hint.md
+  - doc/design/lingzhiji/study-review.md
   - doc/contracts/lingzhiji.md
 ---
 
@@ -20,6 +21,7 @@ relations:
 
 - 关联需求：REQ-LINGZHIJI-001 §8（任务堂全节）、§12（参数表）、§16.5 / §16.7（验收）
 - 覆盖：测验会话状态机、抽题与补题、先学后测、错词池、跨词库记录、奖励、功法升级、学习统计
+- 本文描述普通功课。共享答题会话的到期词专项，其题量、题源与结算规则见 [学习记录与到期词复习设计](study-review.md)。
 - 未覆盖：词库数据口径（CON-LINGZHIJI-WLIB-001 + PRD §8.1）、日推进门控（core-loop.md）、筑基渡劫拼写题（tribulation.md §3.3，T83——复用 `QuizQuestion` 结构（`from` 恒 `'review'`、`kind='spell'`、`opts` 空）与判分 `isCorrectChoice`，词池优先当前库已学词，任务堂抽题规则不适用）
 
 ## 2. 契约引用

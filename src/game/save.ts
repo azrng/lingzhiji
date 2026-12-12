@@ -6,9 +6,10 @@ import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
 import { grade } from './srs'
 import type { GameState, HerbId, ReasonCode } from './types'
+import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 14
+export const SAVE_VERSION = 15
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -253,29 +254,38 @@ export function validate(game: unknown): ReasonCode | null {
   // quiz 会话结构（存在时）
   if (g.quizDaily.session) {
     const q = g.quizDaily.session
+    const review = q.mode === 'review'
+    const count = Array.isArray(q.questions) ? q.questions.length : 0
     const okQ =
+      (review ? count > 0 && count <= QUIZ_SIZE : q.mode === 'lesson' && count === QUIZ_SIZE) &&
       (q.lib === 'cet4' || q.lib === 'cet6') &&
-      Array.isArray(q.questions) && q.questions.length === 10 &&
       q.questions.every((x) => typeof x === 'object' && x !== null && isStr(x.word) && isStr(x.meaning) &&
-        (x.from === 'new' || x.from === 'review') && Array.isArray(x.opts) && isStr(x.kind) && QUESTION_KINDS.includes(x.kind) &&
+        (x.from === 'review' || (!review && x.from === 'new')) && Array.isArray(x.opts) && isStr(x.kind) && QUESTION_KINDS.includes(x.kind) &&
         // spell 题无选项（opts 空）；w2c 四释义含正确释义，c2w/listen 四单词含正确单词（选项语义随题型）
         (x.kind === 'spell'
           ? x.opts.length === 0
           : x.opts.length === 4 && x.opts.every(isStr) && new Set(x.opts).size === 4 &&
             (x.kind === 'w2c' ? x.opts.includes(x.meaning) : x.opts.includes(x.word)))) &&
-      (q.phase === 'learning' || q.phase === 'testing' || q.phase === 'result') &&
-      Array.isArray(q.answers) && q.answers.length === 10 &&
+      ((!review && q.phase === 'learning') || q.phase === 'testing' || q.phase === 'result') &&
+      Array.isArray(q.answers) && q.answers.length === count &&
       q.answers.every((a, i) => a === null || (isStr(a) &&
         // spell 题记录玩家输入原文（非空），其余题型必须是本场选项之一
         (q.questions[i].kind === 'spell' ? a.length > 0 : q.questions[i].opts.includes(a)))) &&
       // 逐题提示标记（v14）：null 未用；spell 已用必须为 ''；选择题必须命中该题 opts 且不是正确答案
       // （判对直接复用 quiz.isCorrectChoice，与作答计分同一口径，避免两处各判一遍后漂移）
-      Array.isArray(q.hints) && q.hints.length === 10 &&
+      Array.isArray(q.hints) && q.hints.length === count &&
       q.hints.every((h, i) => h === null || (isStr(h) && (q.questions[i].kind === 'spell'
         ? h === ''
         : q.questions[i].opts.includes(h) && !isCorrectChoice(q.questions[i], h)))) &&
-      isInt(q.idx) && q.idx >= 0 && q.idx < 10
+      isInt(q.idx) && q.idx >= 0 && q.idx < count
     if (!okQ) return 'BAD_SHAPE'
+    if (review) {
+      if (new Set(q.questions.map((question) => normalize(question.word))).size !== count) return 'BAD_SHAPE'
+      const validProgress = q.phase === 'result'
+        ? q.idx === count - 1 && q.answers.every((a) => a !== null)
+        : q.answers.every((a, i) => i === q.idx || (i < q.idx ? a !== null : a === null))
+      if (!validProgress) return 'BAD_SHAPE'
+    }
   }
   return null
 }
@@ -582,6 +592,20 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
           hintsUsedToday: 0,
           session: session ? { ...session, hints: Array(session.questions?.length ?? QUIZ_SIZE).fill(null) } : null,
         },
+      },
+    }
+  },
+  // v14 的在途测验均为普通功课，保留题面、进度与逐题提示。
+  (data) => {
+    if (data.version !== 14) return data
+    const session = data.game?.quizDaily?.session
+    if (!session) return { ...data, version: 15 }
+    return {
+      ...data,
+      version: 15,
+      game: {
+        ...data.game,
+        quizDaily: { ...data.game.quizDaily, session: { ...session, mode: 'lesson' } },
       },
     }
   },

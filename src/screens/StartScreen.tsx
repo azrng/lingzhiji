@@ -29,6 +29,7 @@ export default function StartScreen({ onEnter }: {
   const [importOpen, setImportOpen] = useState(false)
   const [code, setCode] = useState('')
   const [entryError, setEntryError] = useState('')
+  const [entryKind, setEntryKind] = useState<EntryRequest['kind'] | null>(null)
   const [pending, setPending] = useState(false)
   // 覆盖确认（游戏内弹窗替代原生 confirm）：开始新修行 / 导入存档都会覆盖现有档
   const [confirmStart, setConfirmStart] = useState<string | null>(null)
@@ -54,6 +55,7 @@ export default function StartScreen({ onEnter }: {
 
   const enter = async (request: EntryRequest) => {
     if (pending) return
+    setEntryKind(request.kind)
     setPending(true)
     setEntryError('')
     try {
@@ -75,6 +77,17 @@ export default function StartScreen({ onEnter }: {
     }
   }
   const closeImport = () => { setImportOpen(false); setEntryError('') }
+  const continueButton = (variant: 'primary' | 'secondary', className = '') => (
+    <Btn variant={variant} aria-disabled={pending} onClick={() => void enter({ kind: 'continue' })}
+      className={`!min-h-12 !px-5 !py-2.5 aria-disabled:opacity-60 ${className}`}>继续修行</Btn>
+  )
+  const entryFeedback = !importOpen && (
+    <>
+      {pending && <p role="status" className="mt-3 text-center text-sm text-gray-600">正在进入灵田…</p>}
+      {entryError && <p role="alert" className="mt-3 text-center text-sm text-error-500">{entryError}</p>}
+    </>
+  )
+  const resumeFeedback = hasSave && entryKind === 'continue'
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-primary-100 text-gray-800">
@@ -103,6 +116,12 @@ export default function StartScreen({ onEnter }: {
             <div className="text-xs tracking-[.38em] text-gold-ink">LINGZHIJI</div>
             <h1 className="mt-2 font-serif text-5xl font-bold tracking-[.12em] text-info-600 sm:text-6xl">灵植记</h1>
             <p className="mt-3 text-sm tracking-[.2em] text-gray-500">修仙种田&nbsp; × &nbsp;背单词</p>
+            {hasSave && (
+              <div className="mt-5 lg:hidden">
+                {continueButton('primary', 'w-full')}
+                {resumeFeedback && entryFeedback}
+              </div>
+            )}
             <div className="mt-8 border-l-2 border-gold pl-4 text-sm leading-7 text-gray-700">
               <p>外门试炼已过，执事为你留了三块下品灵田。</p>
               <p className="text-info-600">「每月灵草定额，少不了你的。其余收成，自去坊市处置。」</p>
@@ -146,11 +165,10 @@ export default function StartScreen({ onEnter }: {
                 if (previousSave !== null) { setConfirmStart(previousSave); return }
                 void enter({ kind: 'new', characterId, previousSave })
               }} className="!min-h-12 !flex-1 !px-8 !py-2.5">以此形象开始修行</Btn>
-              {hasSave && <Btn variant="secondary" disabled={pending} onClick={() => void enter({ kind: 'continue' })} className="!min-h-12 !px-5 !py-2.5">继续修行</Btn>}
+              {hasSave && continueButton('secondary', 'hidden lg:inline-block')}
             </div>
-            {hasSave && <p className="mt-3 text-center text-xs text-gray-500">继续修行将使用已有存档中的形象</p>}
-            {!importOpen && pending && <p role="status" className="mt-3 text-center text-sm text-gray-600">正在进入灵田…</p>}
-            {!importOpen && entryError && <p role="alert" className="mt-3 text-center text-sm text-error-500">{entryError}</p>}
+            {hasSave && <p className="mt-3 hidden text-center text-xs text-gray-500 lg:block">继续修行将使用已有存档中的形象</p>}
+            {resumeFeedback ? <div className="hidden lg:block">{entryFeedback}</div> : entryFeedback}
             <button type="button" disabled={pending} onClick={() => { setImportOpen(true); setEntryError('') }} className="mt-3 min-h-11 self-center px-4 text-sm text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50">导入存档码</button>
           </div>
         </section>

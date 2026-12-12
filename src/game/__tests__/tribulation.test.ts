@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { HYBRIDS, REALM_EXP, TRIB_HEARTS, TRIB_QUESTIONS, TRIB_SECONDS } from '../constants'
 import { applyAction, createInitialState } from '../engine'
 import { gainCultivation } from '../progression'
-import { applyMigrations, exportCode, importCode, load, persist, validate, type SaveData } from '../save'
+import { applyMigrations, SAVE_VERSION, exportCode, importCode, load, persist, validate, type SaveData } from '../save'
 import type { GameState, TribulationState } from '../types'
 import { LIBS, normalize } from '../wordbank'
 
@@ -242,7 +242,7 @@ describe('存档 v12：迁移、校验与会话恢复（save.md / tribulation.md
   it('v11→v12 迁移：realm≥9 视为已渡（done），否则 none；会话空、计数归零', () => {
     for (const [realm, status] of [[8, 'none'], [9, 'done']] as const) {
       const migrated = applyMigrations(v11Data(realm))
-      expect(migrated.version).toBe(14)
+      expect(migrated.version).toBe(SAVE_VERSION)
       expect(migrated.game.tribulation).toEqual({ status, session: null, attempts: 0, best: 0 })
       expect(validate(migrated.game)).toBeNull()
     }

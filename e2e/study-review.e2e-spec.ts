@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { createIdiomDeck } from '../src/game/idioms'
 import type { SaveData } from '../src/game/save'
 
 const SAVE_KEY = 'lingzhiji.save.v1'
@@ -87,6 +88,68 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
   expect(save.game.quizDaily).toMatchObject({ done: false, session: null })
   expect(save.game.learning.libs.cet4.attempts).toBe(3)
   expect(save.game.learning.libs.cet6).toMatchObject({ attempts: 1, distinctWords: ['abide'], sessions: 0 })
+})
+
+test('成语拾字支持触屏、键盘和错题重试，返回后英语原题与整份存档不变', async ({ page }) => {
+  await page.goto('/lingzhiji/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('以此形象开始修行').tap()
+  await button('跳过指引').tap()
+  await button('藏经阁场景').tap()
+  await button('进入任务堂').tap()
+  await button('开始今日任务').tap()
+  await button('已看完，开始测验').tap()
+  const lesson = page.getByRole('dialog', { name: '任务堂' })
+  await expect(lesson.getByText('1/10', { exact: true })).toBeVisible()
+  const original = await lesson.innerText()
+  await page.keyboard.press('Escape')
+  const getSave = () => page.evaluate(key => localStorage.getItem(key), SAVE_KEY)
+  const before = await getSave()
+  expect(before).toBeTruthy()
+
+  const enter = button('成语拾字')
+  await enter.tap()
+  const game = page.getByRole('dialog', { name: '成语拾字' })
+  const choices = game.getByRole('group').getByRole('button')
+  const progress = game.getByRole('status')
+  // 用整册内容辨认实际抽到的题，不依赖抽题顺序或选项位置。
+  const deck = createIdiomDeck(23)
+  const book = Array.from({ length: 6 }, () => deck.draw()).flat()
+  async function answer(correct: boolean) {
+    await expect(choices.first()).toBeFocused()
+    const prompt = await game.getByRole('heading', { level: 3 }).locator(':scope > span').allTextContents()
+    const q = book.find(({ phrase, gap }) => prompt.every((ch, i) => i === gap ? ch.includes('？') : ch === phrase[i]))!
+    const options = await choices.allTextContents()
+    const index = options.findIndex(text => text.includes(q.phrase[q.gap]) === correct)
+    if (correct) await page.keyboard.press(String(index + 1))
+    else await choices.nth(index).tap()
+    await expect(progress).toContainText(correct ? '答对了' : '应填')
+    await expect(progress).toContainText(q.meaning)
+    await expect(progress).toContainText(q.example)
+    await expect(choices.first()).toBeDisabled()
+    return q.phrase
+  }
+
+  const first: string[] = []
+  for (let i = 0; i < 5; i++) {
+    first.push(await answer(i !== 0))
+    const next = button(i === 4 ? '查看结果' : '下一题')
+    await expect(next).toBeFocused()
+    await page.keyboard.press('Enter')
+  }
+  await button('错题再试（1）').tap()
+  expect(await answer(true)).toBe(first[0])
+  await button('查看结果').tap()
+  await expect(game.getByText('错题全部补齐')).toBeVisible()
+  await expect(game.getByText('首轮答对 4 / 5')).toBeVisible()
+  await button('再来一局').tap()
+  expect(first).not.toContain(await answer(true))
+  await page.keyboard.press('Escape')
+  await expect(enter).toBeFocused()
+  expect(await getSave()).toBe(before)
+  await button('进入任务堂').tap()
+  await expect(lesson.getByText('1/10', { exact: true })).toBeVisible()
+  expect(await lesson.innerText()).toBe(original)
 })
 
 test('存档冲突保护另一标签页的作答，键盘可载入新进度', async ({ page, context }) => {

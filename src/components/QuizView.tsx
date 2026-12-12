@@ -1,40 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { assetUrl } from '../assetUrl'
 import { entryOf, LIBS, normalize, spellingPrompt } from '../game/wordbank'
 import type { QuizQuestion, QuizSession } from '../game/types'
+import { QuizPaper } from './QuizFrame'
 import { SpellingInput } from './SpellingInput'
-import { Btn, useModalFocus } from './ui'
-
-export function QuizFrame({ review = false, onClose, children }: {
-  review?: boolean
-  onClose: () => void
-  children: ReactNode
-}) {
-  const name = review ? '到期词复习' : '任务堂'
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalFocus(dialogRef, onClose)
-  return (
-    <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label={name}
-      onKeyDown={(event) => {
-        // 长按提交后焦点会移到下一题或选项，屏蔽浏览器随后产生的连续点击。
-        if (event.key === 'Enter' && event.repeat) event.preventDefault()
-      }}
-      className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${assetUrl('scene-library.webp')})` }} aria-hidden />
-      <div className="fixed inset-0 bg-gray-900/45" aria-hidden />
-      <div className="relative max-w-3xl mx-auto min-h-full flex flex-col px-4 py-3 sm:px-6 sm:py-8">
-        <div className="rounded-t-3xl bg-primary-800 px-4 py-3 sm:px-8 sm:py-5 flex items-center justify-between gap-2 sm:gap-4 text-gray-50">
-          <div>
-            <p className="text-xs tracking-widest text-primary-200">{review ? '青云宗 · 藏经阁' : '青云宗 · 每日功课'}</p>
-            <h2 className="mt-1 font-serif text-lg tracking-wide sm:text-2xl sm:tracking-widest">{review ? name : '任务堂 · 辨灵识字'}</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label={`关闭${name}`} className="rounded-full border border-primary-300 text-gray-50 hover:bg-primary-700 text-2xl leading-none min-w-11 min-h-11">×</button>
-        </div>
-        <div className="flex-1 rounded-b-3xl bg-gray-50/95 px-4 py-4 sm:px-8 sm:py-8 shadow-lg">{children}</div>
-      </div>
-    </div>
-  )
-}
+import { Btn } from './ui'
 
 type Speak = (word: string) => Promise<boolean>
 
@@ -213,7 +182,7 @@ export function QuizTesting({
         className={`relative rounded-2xl bg-primary-50 border border-primary-100 px-3 py-4 sm:px-5 sm:py-8 text-center overflow-hidden${goldFlash ? ' fx-flash-gold' : ''}`}
         onAnimationEnd={() => setGoldFlash(false)}
       >
-        <img src={assetUrl('quiz-paper-texture.webp')} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30" />
+        <QuizPaper className="object-cover opacity-30" />
         <div className="relative">{prompt}</div>
       </div>
       {q.kind === 'spell' ? (

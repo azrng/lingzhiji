@@ -1,6 +1,7 @@
 import { QUIZ_PASS, REVIEW_LIMIT } from '../game/constants'
 import { useState } from 'react'
 import type { LibId, LibStat, QuizSession } from '../game/types'
+import { IdiomEntry } from './IdiomGame'
 import { Btn } from './ui'
 
 export type StudyRecordsData = Record<LibId, {
@@ -114,14 +115,17 @@ export function LibraryLessonCard({ rewarded, lib, due, passReward, onOpen }: {
           {!rewarded && <>答对 {QUIZ_PASS} 词可得 {passReward}<br /></>}{libraries[lib]}今日到期 <b className="text-primary-600">{due}</b> 词 · 新词充足时，每场最多复习 {REVIEW_LIMIT} 词
         </p>
       </div>
-      <Btn className="!min-h-11 !px-4" variant={rewarded ? 'secondary' : 'primary'}
-        onClick={(event) => {
-          event.currentTarget.focus({ preventScroll: true })
-          onOpen()
-        }}
-        title={rewarded ? '今日奖励已领，可继续加练' : '每日首次完成功课可领取奖励'}>
-        进入任务堂
-      </Btn>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Btn className="!min-h-11 !px-4" variant={rewarded ? 'secondary' : 'primary'}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true })
+            onOpen()
+          }}
+          title={rewarded ? '今日奖励已领，可继续加练' : '每日首次完成功课可领取奖励'}>
+          进入任务堂
+        </Btn>
+        <IdiomEntry />
+      </div>
     </div>
   )
 }

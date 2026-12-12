@@ -7,7 +7,8 @@ import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { QuizFrame, QuizResultPanel, QuizReviewResult, QuizTesting, QuizWrongWords } from './QuizView'
+import { QuizFrame } from './QuizFrame'
+import { QuizResultPanel, QuizReviewResult, QuizTesting, QuizWrongWords } from './QuizView'
 import { Btn } from './ui'
 
 // 任务堂：全屏弹层，四相位 入口 → 先学（新词）→ 测验 → 结果（quiz.md + srs-audio.md）
@@ -23,8 +24,14 @@ export default function QuizModal({ today }: { today: number }) {
     return () => setBgmScene('field')
   }, [])
 
+  const review = session?.mode === 'review'
   return (
-    <QuizFrame review={session?.mode === 'review'} onClose={() => setQuizOpen(false)}>
+    <QuizFrame
+      name={review ? '到期词复习' : '任务堂'}
+      title={review ? '到期词复习' : '任务堂 · 辨灵识字'}
+      caption={review ? '青云宗 · 藏经阁' : '青云宗 · 每日功课'}
+      onClose={() => setQuizOpen(false)}
+    >
       {!session && <Entry done={done} today={today} />}
       {session?.phase === 'learning' && <Learning />}
       {session?.phase === 'testing' && <Testing today={today} />}

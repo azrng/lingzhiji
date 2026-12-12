@@ -5,8 +5,12 @@ import './styles/theme.css'
 
 // 开发预览不加载正式游戏模块，避免触发存档监听或读取。
 async function start() {
-  const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).has('journeyPreview')
-  const Screen = preview ? (await import('./screens/JourneyPrototype')).default : App
+  let Screen = App
+  if (import.meta.env.DEV) {
+    const query = new URLSearchParams(window.location.search)
+    if (query.has('idiomPreview')) Screen = (await import('./components/IdiomPreview')).IdiomPreview
+    else if (query.has('journeyPreview')) Screen = (await import('./screens/JourneyPrototype')).default
+  }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Screen />

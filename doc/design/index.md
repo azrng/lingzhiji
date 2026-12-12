@@ -42,6 +42,7 @@ relations:
 | lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | REQ-LINGZHIJI-SCENES-001 |
 | lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | approved | REQ-LINGZHIJI-QUIZ-HINT-001 |
 | lingzhiji | 学习记录与移动端续档（T96） | `lingzhiji/study-review.md` | approved | REQ-LINGZHIJI-STUDY-REVIEW-001 |
+| lingzhiji | 成语拾字 | `lingzhiji/idiom.md` | approved | REQ-LINGZHIJI-IDIOM-001 |
 
 契约：存档契约 CON-LINGZHIJI-SAVE-001 已落地为 `src/game/types.ts` + `src/game/save.ts`（代码为事实来源，历史草案 `doc/contracts/lingzhiji/save-data.md` 已标 superseded）；词库 JSON 索引见 `doc/contracts/lingzhiji.md`。
 

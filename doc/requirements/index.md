@@ -31,6 +31,7 @@ last_updated: 2026-12-12
 | lingzhiji | M5 场景系统（T71–T73） | `lingzhiji/scenes.md` | approved | 五场景导航（灵田/藏经阁/坊市/大殿/洞府）+ 功能内嵌；引擎零改动 |
 | lingzhiji | 任务堂答题提示（T89） | `lingzhiji/quiz-hint.md` | approved | 选择题排除一项+拼写露首字母；每现实日 3 次跨场次共享；提示后答对记 Hard；渡劫不适用 |
 | lingzhiji | 学习记录与移动端续档（T96） | `lingzhiji/study-review.md` | approved | 分库学习记录、到期词专项复习、移动端续修入口前移 |
+| lingzhiji | 成语拾字 | `lingzhiji/idiom.md` | approved | 藏经阁五题补字、释义例句与错题再试 |
 
 ## 跨模块公共约束
 - 普通功课的抽题、判分与奖励口径见 `lingzhiji/v0.1-prd.md` §8。到期词专项沿用答题口径，独立的抽题与结算规则见 `lingzhiji/study-review.md`。

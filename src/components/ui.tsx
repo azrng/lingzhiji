@@ -1,4 +1,4 @@
-import { CSSProperties, HTMLAttributes, MouseEvent, ReactNode, RefObject, useEffect, useRef } from 'react'
+import { CSSProperties, HTMLAttributes, MouseEvent, ReactNode, RefObject, useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { assetUrl } from '../assetUrl'
 import { HERBS } from '../game/constants'
@@ -44,7 +44,7 @@ export function ConfirmOverlay({
   title, body, confirmText, cancelText = '取消', tone = 'primary', onConfirm, onCancel,
 }: {
   title: string
-  body: string
+  body: ReactNode
   confirmText: string
   cancelText?: string
   tone?: 'primary' | 'danger'
@@ -52,14 +52,15 @@ export function ConfirmOverlay({
   onCancel: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const bodyId = useId()
   useModalFocus(dialogRef, onCancel)
   // 场景卡片的滤镜会改变固定定位的参照物，确认框需要覆盖整个视口。
   return createPortal(
     <div className="fixed inset-0 z-[65] bg-gray-900/50 flex items-center justify-center p-4">
-      <div ref={dialogRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={title} className="w-full max-w-md max-h-full overflow-y-auto overscroll-contain rounded-2xl bg-gray-50 p-6 shadow-lg">
+      <div ref={dialogRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={title} aria-describedby={bodyId} className="flex flex-col w-full max-w-md max-h-full rounded-2xl bg-gray-50 p-6 shadow-lg [@media(max-height:420px)]:py-3">
         <h3 className="font-serif text-lg text-info-600 tracking-widest">{title}</h3>
-        <p className="mt-3 text-sm leading-relaxed text-gray-700">{body}</p>
-        <div className="mt-5 flex justify-end gap-3">
+        <div id={bodyId} className="mt-3 overflow-y-auto overscroll-contain text-sm leading-relaxed text-gray-700 [@media(max-height:420px)]:mt-1 [@media(max-height:420px)]:leading-5">{body}</div>
+        <div className="mt-5 flex justify-end gap-3 [@media(max-height:420px)]:mt-2">
           <Btn variant="secondary" onClick={onCancel}>{cancelText}</Btn>
           <Btn variant={tone} onClick={onConfirm}>{confirmText}</Btn>
         </div>

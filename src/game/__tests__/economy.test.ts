@@ -1,10 +1,18 @@
 // 经济单测：折算取整方向、欠缴与收田、应急领种谓词（PRD §9/§10/§16.6）
 import { describe, expect, it } from 'vitest'
-import { autofillQuotaPlan, availableStock, commissionUse, convertRate, quotaPrefills, saleSurplus, seedPrice } from '../economy'
+import { autofillQuotaPlan, availableStock, commissionUse, convertRate, quotaAtRisk, quotaPrefills, saleSurplus, seedPrice } from '../economy'
 import { letterFunding, letterOffer, spendingPreview } from '../storyLetters'
 import { applyAction, dispatch, createInitialState } from '../engine'
 
 describe('坊市筹款与交付预算', () => {
+  it('交付与开炉共用定额边界，次月起跌破目标或最后十天继续动用不足的储备才提醒', () => {
+    expect(quotaAtRisk(30, 15, 14)).toBe(false)
+    expect(quotaAtRisk(31, 15, 14)).toBe(true)
+    expect(quotaAtRisk(50, 14, 13)).toBe(false)
+    expect(quotaAtRisk(51, 14, 13)).toBe(true)
+    expect(quotaAtRisk(60, 20, 15)).toBe(false)
+  })
+
   function waitingLetter() {
     const g = createInitialState(1)
     g.day = 31

@@ -102,7 +102,8 @@ export function letterDetails(s: GameState, offer: CommissionOffer) {
     request: entry?.request ?? visit, reply: entry?.reply,
     missingInsight: s.resources.insight < LETTER_COST.insight,
     scrollGap: scrollAndDeliveryGap(s),
-    cost: `${LETTER_COST.stones} 灵石、${LETTER_COST.insight} 心得`, missing, fields, qi, dew,
+    cost: `${LETTER_COST.stones} 灵石、${LETTER_COST.insight} 心得`, missing, fields, qi, dew, lost,
+    balance: missing ? '' : `送达后余 ${s.resources.stones - LETTER_COST.stones} 灵石、${s.resources.insight - LETTER_COST.insight} 心得`,
     benefit: gains.filter(Boolean).join(' · '),
   }
 }
@@ -213,10 +214,10 @@ function fundingSale(s: GameState, offer: CommissionOffer, need: number) {
   return sales.sort((a, b) => Math.min(need, b.value) - Math.min(need, a.value) || a.value - b.value).at(0) ?? null
 }
 
-function fundingHint(best: ReturnType<typeof fundingSale>, need: number) {
-  if (!best) return '留出花材和定额后暂无余粮，可跨月筹备。'
+function fundingHint(best: ReturnType<typeof fundingSale>, need: number, material = '花材') {
+  if (!best) return `留出${material}和定额后暂无余粮，可跨月筹备。`
   const gap = need - best.value
-  return `留足已备花材和定额，按现价卖${best.name} ${best.count} 株可得 ${best.value} 灵石${gap > 0 ? `，还差 ${gap} 灵石` : ''}。`
+  return `留足已备${material}和定额，按现价卖${best.name} ${best.count} 株可得 ${best.value} 灵石${gap > 0 ? `，还差 ${gap} 灵石` : ''}。`
 }
 
 function fairTerms(s: GameState, fair: FairId) {
@@ -245,7 +246,9 @@ export function letterFunding(s: GameState) {
   const scrollGap = insightGap ? scrollAndDeliveryGap(s) : 0
   const goal = feeGap ? '送信筹款' : '补卷筹款'
   const need = feeGap || scrollGap
-  return { feeGap, insightGap, scrollGap, goal, sale: need ? fundingSale(s, active, need) : null }
+  const sale = need ? fundingSale(s, active, need) : null
+  const hint = need ? `${goal} · ${fundingHint(sale, need, '灵植')}` : ''
+  return { feeGap, insightGap, scrollGap, goal, sale, hint }
 }
 
 export function fairDetails(s: GameState, offer: CommissionOffer) {

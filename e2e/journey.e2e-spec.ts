@@ -812,8 +812,16 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(library.getByText(/0 → -2/)).toHaveCount(0)
     // 库存 0：交付缺口禁用；放弃不扣库存，本月资格已消耗
     await expect(library.getByRole('button', { name: '交付', exact: true })).toBeDisabled()
-    await clickButton(library.getByRole('button', { name: '放弃委托' }))
-    await expect(library.getByText('本月已接过委托，下月可再接。')).toBeVisible()
+    const abandon = library.getByRole('button', { name: '放弃委托' })
+    await clickButton(abandon)
+    const confirm = page.getByRole('alertdialog', { name: '放弃委托' })
+    await expect(confirm).toHaveAccessibleDescription(/放弃后要到下月才能再接/)
+    await expect(confirm.getByRole('button', { name: '取消' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(abandon).toBeFocused()
+    await clickButton(abandon)
+    await clickButton(confirm.getByRole('button', { name: '确认放弃' }))
+    await expect(library.getByText('本月已接过委托，下月可再接。')).toBeFocused()
 
     // 二次注入：重置接取资格并补足库存，验证交付闭环（引擎月度限制不放宽，仅测试注入）
     await page.evaluate((key) => {
@@ -826,9 +834,10 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(page.getByRole('button', { name: '继续修行' }))
     await clickButton(nav.getByRole('button', { name: '藏经阁场景' }))
     await clickButton(library.getByRole('button', { name: '接取', exact: true }))
-    await expect(library.getByText('2 → 0')).toBeVisible()
+    await expect(library.getByText('库存 2 → 0', { exact: true })).toBeVisible()
+    await expect(library.getByText('2 → 0', { exact: true })).toBeVisible()
     await clickButton(library.getByRole('button', { name: '交付', exact: true }))
-    await expect(library.getByText(/✓ 交付成功：灵石 \+30/)).toBeVisible()
+    await expect(library.getByText(/✓ 交付成功：灵石 \+30/)).toBeFocused()
     const saved = await readSave(page)
     expect(saved.resources.stones).toBe(80) // 50 初始 + 30 委托奖励
     expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.commissions.active, SAVE_KEY)).toBeNull()
@@ -1276,6 +1285,92 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(archive).not.toContainText('岸在咱们手里呢')
   })
 
+  test('普通委托月末先收再交，定额够缴后不再确认，奖励和月末缴纳都只结算一次', async ({ page }) => {
+    const { button, saved } = await prepareLanternFair(page)
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      Object.assign(g.inventory, { qingling: 16, shuangyue: 0 })
+      g.commissions.active = { id: 'm56-qingling', herb: 'qingling', count: 2, reward: { kind: 'stones', amount: 8 } }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(button('继续修行'))
+    await clickButton(button('藏经阁场景'))
+    const before = await saved()
+    await clickButton(button('交付'))
+    await expect(page.getByRole('alertdialog', { name: '交付确认' })).toContainText('还差 1 当量。现在可收 1 号田')
+    await clickButton(button('取消'))
+    expect(await saved()).toEqual(before)
+    await clickButton(button('灵田场景'))
+    await clickButton(button('收获 · 1 行动力').first())
+    await clickButton(button('藏经阁场景'))
+    const ready = await saved()
+    await clickButton(button('交付'))
+    await expect(page.getByRole('status').filter({ hasText: '交付成功' })).toBeFocused()
+    expect(await saved()).toMatchObject({
+      ap: ready.ap, inventory: { qingling: 14, ninglu: ready.inventory.ninglu },
+      resources: { stones: ready.resources.stones + 8 }, commissions: { active: null },
+    })
+    await clickButton(button('灵田场景'))
+    await clickButton(button('准备好了，结算定额'))
+    await clickButton(button(/自动预填/))
+    await clickButton(button('确认缴纳'))
+    expect((await saved()).month.ledger.at(-1)).toMatchObject({ month: 57, paid: true })
+  })
+
+  test('跨月回访取消放弃与交付不扣款，灵气溢出和定额缺口合并提醒，完成后可再接', async ({ page }) => {
+    const { button, saved } = await prepareLanternFair(page, true)
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      Object.assign(g.resources, { stones: 319, insight: 8, qi: 9 })
+      Object.assign(g.inventory, { qingling: 10, xiaoguang: 1, shuangyue: 0, xuanshen: 1 })
+      g.letterDew = 4
+      g.commissions.active = {
+        id: 'letter-52-night-2', herb: 'xiaoguang', count: 1, extra: { herb: 'xuanshen', count: 1 },
+        reward: { kind: 'qi', art: 'night', month: 52, amount: 4 },
+      }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(button('继续修行'))
+    await clickButton(button('藏经阁场景'))
+    const before = await saved()
+    await clickButton(button('放弃委托'))
+    const abandon = page.getByRole('alertdialog', { name: '放弃委托' })
+    await expect(abandon).toHaveAccessibleDescription(/放弃会用掉本月名额/)
+    await clickButton(button('取消'))
+    await expect(button('放弃委托')).toBeFocused()
+    await clickButton(button('交付'))
+    const confirm = page.getByRole('alertdialog', { name: '交付确认' })
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await expect(confirm).toContainText('灵气溢出 4 点')
+    await page.setViewportSize({ width: 568, height: 320 })
+    await expect(confirm.getByRole('heading')).toBeInViewport({ ratio: 1 })
+    await expect(button('仍要交付')).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expect(confirm).toContainText('送达后余 119 灵石、0 心得')
+    await expect(confirm).toContainText('今天结算，定额还差 5 当量。现在可收 1 号田的凝露花补足')
+    await page.keyboard.press('Escape')
+    await expect(button('交付')).toBeFocused()
+    expect(await saved()).toEqual(before)
+    await clickButton(button('交付'))
+    await clickButton(button('仍要交付'))
+    const receipt = page.getByRole('status').filter({ hasText: '山脚学塾 · 回访完成' })
+    await expect(receipt).toBeFocused()
+    await expect(receipt).toBeInViewport()
+    await expect(receipt).toContainText('不新增回信')
+    await expect(receipt).toContainText('交付后定额 10/15 当量 · 本月可再接一份')
+    expect(await saved()).toMatchObject({
+      storyReplies: before.storyReplies, letterDew: 4, ap: before.ap, resources: { stones: 119, insight: 0, qi: 9 },
+      inventory: { xiaoguang: 0, xuanshen: 0, qingling: 10 }, commissions: { active: null, acceptedThisMonth: false },
+    })
+    await clickButton(button('筹办花会'))
+    await expect(receipt).toHaveCount(0)
+    expect((await saved()).commissions.acceptedThisMonth).toBe(true)
+  })
+
   test('山中来信从旧档接取，补买保留送达费用，重读回信后用灵露播种', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await startNewGame(page, 'skip')
@@ -1308,6 +1403,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(button('交付')).toBeDisabled()
     await expect(buy).toBeDisabled()
     await expect(page.getByText(/补买并送达还差 1 灵石/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '藏经阁场景' })).toContainText('按现价卖青灵草 1 株可得 4 灵石')
     // 同一份预算在坊市允许玩家主动动用。取消无消耗，补卷筹款只需一株，不能卖掉随信寄出的玄参。
     const before = await game()
     await clickButton(button('坊市场景'))
@@ -1349,6 +1445,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(receipt).toBeInViewport()
     await expect(receipt).toContainText('昨夜教孩子们写')
     await expect(receipt).toContainText('灵露 +4')
+    await expect(receipt).toContainText('送达后余 0 灵石、22 心得')
     expect(await game()).toMatchObject({ storyReplies: ['night'], letterDew: 4, resources: { stones: 0, insight: 22 } })
     await resume()
     await clickButton(button('洞府场景'))

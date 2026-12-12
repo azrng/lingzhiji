@@ -106,6 +106,20 @@ describe('山中来信', () => {
     expect(accept(g).reason).toBe('NOT_ELIGIBLE')
   })
 
+  it('送信缺口只推荐能卖的余粮，预留材料和定额后无余粮时给出跨月提示', () => {
+    const g = master()
+    expect(accept(g).ok).toBe(true)
+    g.resources.stones = 190
+    g.inventory.qingling = 17
+    const tip = () => journeyGuidance(g).tips.find(t => t.id === 'commission')?.text
+    expect(tip()).toContain('按现价卖青灵草 2 株可得 8 灵石，还差 2 灵石')
+    g.inventory.qingling = 15
+    expect(tip()).toContain('暂无余粮，可跨月筹备')
+    expect(tip()).not.toContain('可在坊市出售')
+    g.resources.stones = 200
+    expect(tip()).toContain('可以交付')
+  })
+
   it('按实际空田和灵气余量预览，鹤信返双亲和配草，不直接赠杂交种', () => {
     const g = master()
     const seeds = { ...g.seeds }
@@ -130,6 +144,7 @@ describe('山中来信', () => {
     g.inventory[offer.herb] = g.inventory[offer.extra!.herb] = 1
     g.resources.qi = 9
     expect(accept(g).ok).toBe(true)
+    expect(letterDetails(g, offer)).toMatchObject({ lost: 1, balance: '送达后余 4600 灵石、84 心得' })
     expect(offerRewardText(g, offer)).toContain('灵露 +3 · 灵气溢出 1 点 · 暂无可养护的空田')
     expect(deliver(g).ok).toBe(true)
     expect(g.fields.every(f => f.fertility === 0)).toBe(true)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createInitialState, dispatch } from '../engine'
 import { quotaReserve } from '../economy'
 import { accelerationPlan } from '../meditate'
-import { quotaHarvest, quotaReminder } from '../quotaAdvice'
+import { deliveryReminder, quotaHarvest, quotaReminder } from '../quotaAdvice'
 import { fairOffers } from '../storyLetters'
 
 function lateFair() {
@@ -22,6 +22,24 @@ function lateFair() {
 }
 
 describe('花会筹备与月末定额', () => {
+  it('交付前按扣料后的定额推荐可收的田，交付后能照做，不重复预留花材', () => {
+    const g = lateFair()
+    const offer = g.commissions.active!
+    g.inventory[offer.herb] = offer.count
+    g.inventory[offer.extra!.herb] = offer.extra!.count
+    g.resources.stones = 1200
+    const before = structuredClone(g)
+    const hint = deliveryReminder(g)
+    expect(hint).toContain('还差 2 当量。先灌注 2 次，即可收 2 号田')
+    expect(g).toEqual(before)
+    const done = dispatch(g, { type: 'COMMISSION_DELIVER' }).state
+    expect(done.commissions.active).toBeNull()
+    expect(quotaReminder(done)).toBe(hint)
+    const first = dispatch(done, { type: 'IRRIGATE' }).state
+    const second = dispatch(first, { type: 'IRRIGATE' }).state
+    expect(quotaReserve(dispatch(second, { type: 'HARVEST', fieldId: 2 }).state).total).toBeGreaterThanOrEqual(15)
+  })
+
   it('青灵草先熟，按提示灌注后收获这一田可兼得种子和定额', () => {
     const g = lateFair()
     const before = structuredClone(g)

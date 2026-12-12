@@ -21,6 +21,7 @@ const TABS: { id: LibraryTab; label: string; desc: string }[] = [
 ]
 
 export default function LibraryScene({ today }: { today: number }) {
+  const loadRevision = useGameStore(s => s.loadRevision)
   const ready = useGameStore(s => canStudyAny(s.game))
   const tab = useUiStore((s) => s.libraryTab)
   const setTab = useUiStore((s) => s.setLibraryTab)
@@ -46,7 +47,7 @@ export default function LibraryScene({ today }: { today: number }) {
         ))}
       </div>
       <div className="mt-4">
-        {tab === 'commission' ? <CommissionContent /> : <GongfaContent />}
+        {tab === 'commission' ? <CommissionContent key={loadRevision} /> : <GongfaContent />}
       </div>
     </SceneFrame>
   )

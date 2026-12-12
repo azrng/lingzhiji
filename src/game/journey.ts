@@ -2,7 +2,7 @@ import { commissionGaps, fairCropHint, offerPreview, offerText, offerRewardText 
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
-import { FAIR_IDS, fairDetails, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
+import { FAIR_IDS, fairDetails, letterDetails, letterFunding, letterOffer, REPLY_TOTAL } from './storyLetters'
 import { quotaReminder } from './quotaAdvice'
 import { meditationQi } from './progression'
 import type { GameState } from './types'
@@ -90,9 +90,9 @@ function commissionTip(g: GameState): JourneyTip | null {
       return { id: 'commission', text: `「${fair.title}」的花已备齐，举办还差 ${fair.missing}。${fairCropHint(g) || fair.funding}`, action: '查看委托' }
     }
     if (letter?.missing && !detail) {
-      const hint = !letter.missingInsight ? '可在坊市出售余粮。'
-        : letter.scrollGap ? '可做功课或炼凝神丹，灵石不足时可出售余粮。' : '可在委托页补买残卷，也可做功课或炼凝神丹。'
-      return { id: 'commission', text: `${letter.sender}的灵植已备齐，另差 ${letter.missing}。${hint}`, action: '查看委托' }
+      const hint = letterFunding(g)?.hint || '可在委托页补买残卷。'
+      const study = letter.missingInsight ? '也可做功课或炼凝神丹攒心得。' : ''
+      return { id: 'commission', text: `${letter.sender}的灵植已备齐，另差 ${letter.missing}。${hint}${study}`, action: '查看委托' }
     }
     const after = offerPreview(g, active).after
     const advice = after !== null && after < QUOTA_TARGET ? `交付后定额还差 ${QUOTA_TARGET - after} 当量，可跨月交付。` : '可以交付。'

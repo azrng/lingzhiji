@@ -1,5 +1,5 @@
 import { DAILY_AP, FIELD_CAP, HERB_BY_ID, MONTH_DAYS, QUOTA_TARGET } from './constants'
-import { dayInMonth, quotaProtected, quotaReserve } from './economy'
+import { availableStock, dayInMonth, quotaProtected, quotaReserve } from './economy'
 import { effDays, fieldEstimate, hybridForField, irrigationDays } from './farming'
 import type { Field, GameState } from './types'
 
@@ -84,6 +84,11 @@ function harvestDates(day: number, steps: { field: number; wait: number }[]) {
   return [...groups].map(([wait, fields]) =>
     `${wait ? `预计第 ${day + wait} 天` : '今天'}收 ${fields.join('、')} 号田`,
   ).join('，')
+}
+
+// 先划出已备齐的交付材料。用当前灵气排收获，不预支回礼，也不重复预留花材。
+export function deliveryReminder(g: GameState) {
+  return quotaReminder({ ...g, inventory: availableStock(g), commissions: { ...g.commissions, active: null } })
 }
 
 export function quotaReminder(g: GameState) {

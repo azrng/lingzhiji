@@ -15,6 +15,11 @@ export const dayInMonth = (day: number) => ((day - 1) % MONTH_DAYS) + 1
 // 月末十天只保护被动损耗，玩家主动使用库存仍照常扣料。
 export const quotaProtected = (day: number) => dayInMonth(day) > MONTH_DAYS - 10
 
+// 首月免罚。其余月份从足额变为不足，或护仓期继续动用不足的储备，都应先提醒。
+export function quotaAtRisk(day: number, before: number, after: number) {
+  return monthOf(day) > 1 && after < QUOTA_TARGET && (before >= QUOTA_TARGET || quotaProtected(day))
+}
+
 // 定额折算：⌊售价 ÷ 4⌋ 向下取整（对弟子不利方向，防高阶灵草套利缴纳）
 export const convertRate = (herb: Herb) => Math.floor(herb.sell / 4)
 

@@ -1,8 +1,8 @@
 // 炼丹坊（DES-LINGZHIJI-ALCHEMY-001）：引擎侧实现（存档 v10）。开炼校验序固定
 // （境界→炉位空→材料→灵石→灵气），任一失败零消耗；成丹即服不入库存，领取时比对 doneDay 生效。
 // 炉位不随日终结算推进（endDay 无炉位管线）：入定批量推进 s.day 天然使 doneDay 相对提前。
-import { ELIXIR_BY_ID, HERB_BY_ID, QUOTA_TARGET, type ElixirDef } from './constants'
-import { commissionUse, monthOf, quotaProtected, quotaReserve } from './economy'
+import { ELIXIR_BY_ID, HERB_BY_ID, type ElixirDef } from './constants'
+import { commissionUse, quotaAtRisk, quotaReserve } from './economy'
 import { spendingPreview } from './storyLetters'
 import { addLog } from './log'
 import { foundationLevel, gainCultivation } from './progression'
@@ -56,11 +56,9 @@ export function brewPreview(s: GameState, id: ElixirId) {
   const after = quotaReserve({ ...s, inventory }).usable
   const used = commissionUse(s, def.herbs)
   const { stones, feeGap, feeName, feeRisk } = spendingPreview(s, def.stones)
-  // 首月免罚。其余月份在从足额变为不足、或护仓期继续消耗不足的储备时提醒。
-  const quotaRisk = monthOf(s.day) > 1 && after < QUOTA_TARGET && (before >= QUOTA_TARGET || quotaProtected(s.day))
   return {
     after, before, used, stones, feeGap, feeName,
-    confirm: !!used || feeRisk || quotaRisk,
+    confirm: !!used || feeRisk || quotaAtRisk(s.day, before, after),
   }
 }
 

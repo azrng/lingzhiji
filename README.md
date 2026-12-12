@@ -44,7 +44,7 @@ npm run dev        # http://localhost:5173/lingzhiji/ ，端口被占时自动�
 | 命令 | 说明 |
 |---|---|
 | `npm run typecheck` | TypeScript 类型检查 |
-| `npm test` | Vitest 单测 |
+| `npm test` | Vitest 项目单测，自动跳过本地 AI 工具附带的技能脚本 |
 | `npm run test:e2e` | Playwright e2e。默认端口 5173；被占用或落入系统保留端口段时换口：`E2E_PORT=4173 npm run test:e2e` |
 | `npm run build` | 生产构建，产物在 `dist/` |
 | `npm run preview` | 本地预览构建产物，地址为 `http://localhost:<端口>/lingzhiji/` |

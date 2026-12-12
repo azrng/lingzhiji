@@ -4,7 +4,7 @@ import { dispatch, createInitialState } from '../engine'
 import { dueCount, dueInDays, dueWords, grade, leastStable } from '../srs'
 import { buildQuestion, pickKind, QUESTION_TYPES } from '../question-types'
 import { isCorrectChoice } from '../quiz'
-import { entryOf, spellingPrompt } from '../wordbank'
+import { entryOf, LIBS, sameSpelling, spellingPrompt } from '../wordbank'
 import { createRng } from '../rng'
 import type { FsrsCardLite, GameState } from '../types'
 
@@ -101,6 +101,18 @@ describe('相同释义与拼写变体', () => {
     expect(isCorrectChoice(spell, ' Grey ')).toBe(true)
     expect(isCorrectChoice(spell, 'great')).toBe(false)
     expect(spellingPrompt(spell)).toBe(gray.meaning)
+  })
+
+  it('两库中相同的拼写题面只有一个可判对的答案或其拼写变体', () => {
+    const seen = new Map<string, string>()
+    for (const entry of Object.values(LIBS).flat()) {
+      const prompt = spellingPrompt(entry)
+      const previous = seen.get(prompt)
+      if (previous) expect(sameSpelling(entry.word, previous), prompt).toBe(true)
+      seen.set(prompt, entry.word)
+    }
+    expect(spellingPrompt(entryOf('cet4', 'enquire')!)).toContain('含 2 个 e')
+    expect(spellingPrompt(entryOf('cet6', 'inquire')!)).toContain('含 2 个 i')
   })
 
   it('同义词仍各自计分，释义相同时显示区别线索', () => {

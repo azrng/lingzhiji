@@ -170,6 +170,11 @@ export function spellingPrompt({ word, meaning }: Pick<WordEntry, 'word' | 'mean
   const index = sameLength.length
     ? [...word].findIndex((c, i) => i > 0 && sameLength.every((w) => w.word[i] !== c))
     : -1
+  // 如 enquire / inquire 只有首字母不同，直接给首字母会使每日提示失去作用。
+  if (sameLength.length && index === -1) {
+    const count = [...word].filter(c => c === word[0]).length
+    return `${meaning}（${word.length} 个字母，含 ${count} 个 ${word[0]}）`
+  }
   const letter = index === -1 ? '' : `，第 ${index + 1} 个字母为 ${word[index]}`
   return `${meaning}（${word.length} 个字母${letter}）`
 }

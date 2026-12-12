@@ -7,6 +7,7 @@ import type { QuizQuestion } from '../game/types'
 import { entryOf, normalize, spellingPrompt } from '../game/wordbank'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
+import { SpellingInput } from './SpellingInput'
 import { Btn, useModalFocus } from './ui'
 
 // 筑基渡劫全屏层（DES-LINGZHIJI-TRIBULATION-001 §3.4，T83）：修为圆满后 9 道劫雷限时拼写，
@@ -202,9 +203,9 @@ export default function TribulationScreen() {
               <button
                 type="button"
                 onClick={() => void speak(q.word)}
-                aria-label={`朗读 ${q.word}`}
+                aria-label="听发音"
                 title="听发音"
-                className="min-h-9 min-w-9 rounded-lg border border-primary-200 text-base leading-none hover:bg-primary-100"
+                className="min-h-11 min-w-11 rounded-lg border border-primary-200 text-base leading-none hover:bg-primary-100"
               >🔊</button>
               {phonetic && <span className="text-sm text-gray-500">[{phonetic}]</span>}
             </div>
@@ -214,8 +215,8 @@ export default function TribulationScreen() {
           <div className="mt-5">
             {/* 反馈区覆盖天幕图片，使用浅色文字保持可读。 */}
             {fb ? (
-              <div className="text-center">
-                <div className="font-serif text-2xl tracking-widest text-gray-50 select-none">{q.word}</div>
+              <div className="text-center break-words">
+                <div className="font-serif text-xl tracking-wide sm:text-2xl sm:tracking-widest text-gray-50 select-none">{q.word}</div>
                 <div role="status" className="mt-3 text-sm">
                   {fb.correct ? (
                     <span className="text-success-200">✓ 劫雷击散</span>
@@ -227,26 +228,8 @@ export default function TribulationScreen() {
                 </div>
               </div>
             ) : (
-              <div className="flex justify-center gap-3">
-                {/* 同任务堂拼写行（T90）：窄屏放不下时只让输入框收缩，按钮保持单行 */}
-                <input
-                  ref={inputRef}
-                  aria-label="拼写英文单词"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter' || !input.trim()) return
-                    // 等这次按键的事件序列走完再提交：末题或第 3 次答错时，同步提交会让成绩单 / 失败屏
-                    // 在按键中途挂载并夺走焦点，同一次回车就会点掉「回到灵田」（成绩单一闪即关且不再出现）。
-                    // 提交前确认输入框仍在屏上：反馈期间输入框不渲染，可挡住同一按键重复排入的提交
-                    window.setTimeout(() => { if (inputRef.current) onSubmit(input) }, 0)
-                  }}
-                  className="min-h-12 w-64 min-w-0 rounded-xl border border-gray-300 bg-gray-50 px-4 font-serif text-lg tracking-widest"
-                  placeholder="拼出英文词"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                />
+              <div className="flex justify-center gap-2 sm:gap-3">
+                <SpellingInput inputRef={inputRef} value={input} onChange={setInput} onSubmit={onSubmit} />
                 <Btn variant="gold" className="shrink-0" disabled={!input.trim()} onClick={() => onSubmit(input)}>渡雷</Btn>
               </div>
             )}

@@ -1282,8 +1282,19 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('拼写英文单词')
 
     // 故意拼错并回车提交：反馈与「下一题」必须停留、进度不前进（修复前同一次回车会点掉「下一题」直接跳题）
-    await dialog.getByLabel('拼写英文单词').fill('xxxx')
-    await dialog.getByLabel('拼写英文单词').press('Enter')
+    const spelling = dialog.getByLabel('拼写英文单词')
+    await expect(spelling).toHaveAttribute('spellcheck', 'false')
+    await spelling.fill('xxxx')
+    for (const event of [{ key: 'Enter', isComposing: true }, { key: 'Enter', keyCode: 229 }, { key: 'Escape', isComposing: true }]) {
+      await spelling.dispatchEvent('keydown', event)
+    }
+    await page.waitForTimeout(80)
+    await expect(spelling).toBeFocused()
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.quizDaily.session.answers[0], SAVE_KEY)).toBeNull()
+    await page.keyboard.down('Enter')
+    await expect(dialog.getByRole('button', { name: '下一题' })).toBeFocused()
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
     await expect(dialog.getByRole('status')).toContainText('你的拼写 xxxx · 第 1 个字符应为 h')
     await expect(dialog.getByText('harvest', { exact: true })).toHaveCount(1)
     await expect(dialog.getByText(/✗ 正确答案/)).toBeVisible()
@@ -1323,12 +1334,23 @@ test.describe('灵植记 · 玩家旅程', () => {
     await choose('下一题')
     await choose('airport')
     await expect(feedback).toContainText('你选了 airport · n. 机场')
-    for (const [answer, detail] of [['anim', '末尾还缺 al'], ['angles', '末尾多了 s']]) {
+    await page.setViewportSize({ width: 320, height: 568 })
+    for (const [answer, detail] of [
+      ['anim', '末尾还缺 al'], ['angles', '末尾多了 s'], ['clUd', '第 3 位漏写了 o'],
+      ['feild', '第 2、3 位顺序颠倒，应为 ie'], ['trxee', '第 3 位多写了 x'],
+      ['rot', '第 3 位漏写了 o'], ['lef', '第 3 位漏写了 a'],
+    ]) {
       await choose('下一题')
       await dialog.getByLabel('拼写英文单词').fill(answer)
       await choose('确认拼写')
       await expect(feedback).toContainText(detail)
+      await expect(feedback).toBeInViewport({ ratio: 1 })
     }
+    await choose('查看结果')
+    await expect(dialog.getByText('未达合格线', { exact: false })).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => dialog.evaluate(el => el.scrollTop)).toBe(0)
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: '确认结果，领取奖励' })).toBeFocused()
   })
 
   test('答题提示：四题型排除/首字母 → 用尽灰显 → 刷新恢复 → 跨现实日重置（DES-LINGZHIJI-QUIZ-HINT-001，T89）', async ({ page }) => {
@@ -1482,6 +1504,14 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(trib.getByRole('timer')).toContainText(/⏳ \d+s/)
     // 渡劫不开放答题提示（quiz-hint.md）：限时拼写是考验仪式，界面无提示入口
     await expect(trib.getByRole('button', { name: /提示/ })).toHaveCount(0)
+
+    const field = trib.getByLabel('拼写英文单词')
+    await field.fill('test')
+    await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+    await field.dispatchEvent('keydown', { key: 'Enter', repeat: true })
+    await page.waitForTimeout(80)
+    await expect(field).toHaveValue('test')
+    await expect(trib.getByRole('img', { name: '心灯余 3/3' })).toBeVisible()
 
     // 首渡连错三题：心灯尽灭 → 反馈清场后转失败屏「雷云未散」（渡劫层同一 dialog 切换内容）
     for (let i = 0; i < 3; i++) {

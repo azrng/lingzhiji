@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: tribulation
 status: approved
-last_updated: 2026-12-06
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/tribulation.md
   - doc/design/lingzhiji/progression.md
@@ -112,6 +112,7 @@ TRIB_START 抽题:
 └─ [退出渡劫（择日再渡）] ─────────────────┘
 ```
 
+- 输入框沿用[任务堂拼写](quiz.md)的输入法与长按保护。朗读按钮只标「听发音」，读屏名称不提前显示答案。选词期间倒计时照常进行。
 - 倒计时：组件本地 state（`setInterval` 1s 递减）+ 环形/线性进度条；**到 0 发 `TRIB_TIMEOUT` action**（计时器不入档；刷新恢复后当前题计时重置满 20s）
 - 答对反馈：题卡金光脉冲（复用 `fx-flash-gold`）+「劫雷击散」飘字 → 下一题（自动重置输入与聚焦，抄 QuizModal spell 模式；回车提交延后到按键事件结束，防末题成绩单被同一次回车点掉——T88）
 - 答错反馈：心灯切换熄灭图并轻微下沉 + 显示正确拼写（1.5s）→ 下一题；第 3 错全灭 → 失败屏「雷云未散，择日再渡」→ [回灵田]

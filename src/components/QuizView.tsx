@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { assetUrl } from '../assetUrl'
 import { entryOf, LIBS, normalize, spellingPrompt } from '../game/wordbank'
 import type { QuizQuestion, QuizSession } from '../game/types'
+import { SpellingInput } from './SpellingInput'
 import { Btn, useModalFocus } from './ui'
 
 export function QuizFrame({ review = false, onClose, children }: {
@@ -13,18 +14,23 @@ export function QuizFrame({ review = false, onClose, children }: {
   const dialogRef = useRef<HTMLDivElement>(null)
   useModalFocus(dialogRef, onClose)
   return (
-    <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-50 overflow-y-auto">
+    <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label={name}
+      onKeyDown={(event) => {
+        // 长按提交后焦点会移到下一题或选项，屏蔽浏览器随后产生的连续点击。
+        if (event.key === 'Enter' && event.repeat) event.preventDefault()
+      }}
+      className="fixed inset-0 z-50 overflow-y-auto">
       <div className="fixed inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${assetUrl('scene-library.webp')})` }} aria-hidden />
       <div className="fixed inset-0 bg-gray-900/45" aria-hidden />
-      <div className="relative max-w-3xl mx-auto min-h-full flex flex-col px-4 py-5 sm:px-6 sm:py-8">
-        <div className="rounded-t-3xl bg-primary-800 px-6 py-5 sm:px-8 flex items-center justify-between gap-4 text-gray-50">
+      <div className="relative max-w-3xl mx-auto min-h-full flex flex-col px-4 py-3 sm:px-6 sm:py-8">
+        <div className="rounded-t-3xl bg-primary-800 px-4 py-3 sm:px-8 sm:py-5 flex items-center justify-between gap-2 sm:gap-4 text-gray-50">
           <div>
             <p className="text-xs tracking-widest text-primary-200">{review ? '青云宗 · 藏经阁' : '青云宗 · 每日功课'}</p>
-            <h2 className="mt-1 font-serif text-2xl tracking-widest">{review ? name : '任务堂 · 辨灵识字'}</h2>
+            <h2 className="mt-1 font-serif text-lg tracking-wide sm:text-2xl sm:tracking-widest">{review ? name : '任务堂 · 辨灵识字'}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label={`关闭${name}`} className="rounded-full border border-primary-300 text-gray-50 hover:bg-primary-700 text-2xl leading-none min-w-11 min-h-11">×</button>
         </div>
-        <div className="flex-1 rounded-b-3xl bg-gray-50/95 px-5 py-6 sm:px-8 sm:py-8 shadow-lg">{children}</div>
+        <div className="flex-1 rounded-b-3xl bg-gray-50/95 px-4 py-4 sm:px-8 sm:py-8 shadow-lg">{children}</div>
       </div>
     </div>
   )
@@ -72,6 +78,15 @@ function answerNote(lib: QuizSession['lib'], q: QuizQuestion, chosen: string, co
     while (pos < input.length && input[pos] === target[pos]) pos++
     if (pos === input.length) return `你的拼写 ${chosen} · 末尾还缺 ${q.word.slice(pos)}`
     if (pos === target.length) return `你的拼写 ${chosen} · 末尾多了 ${chosen.slice(pos)}`
+    if (input.slice(pos) === target.slice(pos + 1)) {
+      return `你的拼写 ${chosen} · 第 ${pos + 1} 位漏写了 ${q.word[pos]}`
+    }
+    if (input.slice(pos + 1) === target.slice(pos)) {
+      return `你的拼写 ${chosen} · 第 ${pos + 1} 位多写了 ${chosen[pos]}`
+    }
+    if (input[pos] === target[pos + 1] && input[pos + 1] === target[pos] && input.slice(pos + 2) === target.slice(pos + 2)) {
+      return `你的拼写 ${chosen} · 第 ${pos + 1}、${pos + 2} 位顺序颠倒，应为 ${q.word.slice(pos, pos + 2)}`
+    }
     return <>你的拼写 {chosen.slice(0, pos)}<b className="text-error-500 underline underline-offset-2">{chosen[pos]}</b>{chosen.slice(pos + 1)} · 第 {pos + 1} 个字符应为 {q.word[pos]}</>
   }
   if (q.kind === 'w2c') {
@@ -102,6 +117,7 @@ export function QuizTesting({
   const hint = session.hints[session.idx] ?? null
   const [spellInput, setSpellInput] = useState('')
   const [goldFlash, setGoldFlash] = useState(false)
+  const progressRef = useRef<HTMLDivElement>(null)
   const optionsRef = useRef<HTMLDivElement>(null)
   const nextRef = useRef<HTMLDivElement>(null)
   const spellInputRef = useRef<HTMLInputElement>(null)
@@ -127,7 +143,14 @@ export function QuizTesting({
     const next = q.kind === 'spell' && chosen === null
       ? spellInputRef.current
       : (chosen === null ? optionsRef.current : nextRef.current)?.querySelector<HTMLButtonElement>('button:not([disabled])')
-    const timer = window.setTimeout(() => next?.focus(), 0)
+    const timer = window.setTimeout(() => {
+      if (!next) return
+      // 上题反馈较长时，浏览器只会滚到首个选项。先带回进度与题干，再保证焦点可见。
+      next.focus({ preventScroll: true })
+      const context = chosen === null ? progressRef.current : nextRef.current
+      context?.scrollIntoView({ block: 'nearest' })
+      next.scrollIntoView({ block: 'nearest' })
+    }, 0)
     return () => window.clearTimeout(timer)
   }, [session.idx, q.word, q.kind, chosen])
   // 用提示同样延后交还焦点：按钮点完即灰显，焦点留在禁用按钮上会丢到 body；
@@ -170,7 +193,7 @@ export function QuizTesting({
         <div className="text-xs text-primary-700 tracking-widest mb-3">灵种拼写 · 拼出对应的英文词</div>
         <div className="font-serif text-2xl text-info-600 break-words">{spellingPrompt(q)}</div>
         <div className="mt-3 flex items-center justify-center gap-2">
-          <button type="button" onClick={() => onSpeak(q.word)} className="min-h-9 min-w-9 rounded-lg border border-primary-200 hover:bg-primary-100" title="听发音">🔊</button>
+          <button type="button" onClick={() => onSpeak(q.word)} className="min-h-11 min-w-11 rounded-lg border border-primary-200 hover:bg-primary-100" title="听发音">🔊</button>
           {/* 提示只显露首字母、不代填输入框（quiz-hint.md）：字母从题面现算，不入档 */}
           {chosen === null && hint !== null && <span className="text-sm text-gray-600">首字母：<b className="text-info-600">{q.word.charAt(0)}</b></span>}
         </div>
@@ -178,8 +201,8 @@ export function QuizTesting({
     )
   })()
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <div ref={progressRef} className="flex items-center gap-3">
         <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
           <div className="h-full bg-primary-500 rounded-full transition-all" style={{ width: `${((session.idx + 1) / questionCount) * 100}%` }} />
         </div>
@@ -187,7 +210,7 @@ export function QuizTesting({
       </div>
       {/* 题卡（roadmap-assets.md #10）：拓片纸纹铺底 + 答对金色脉冲，纹理为装饰层不拦截交互 */}
       <div
-        className={`relative rounded-2xl bg-primary-50 border border-primary-100 px-5 py-8 text-center overflow-hidden${goldFlash ? ' fx-flash-gold' : ''}`}
+        className={`relative rounded-2xl bg-primary-50 border border-primary-100 px-3 py-4 sm:px-5 sm:py-8 text-center overflow-hidden${goldFlash ? ' fx-flash-gold' : ''}`}
         onAnimationEnd={() => setGoldFlash(false)}
       >
         <img src={assetUrl('quiz-paper-texture.webp')} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30" />
@@ -195,18 +218,9 @@ export function QuizTesting({
       </div>
       {q.kind === 'spell' ? (
         chosen === null ? (
-          <div className="flex justify-center gap-3">
-            {/* 窄屏放不下时只让输入框收缩、按钮保持单行（T90）：默认两者按比例收缩，按钮文字会折成多行甚至整行溢出 */}
-            <input
-              ref={spellInputRef}
-              aria-label="拼写英文单词"
-              value={spellInput}
-              onChange={(e) => setSpellInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && spellInput.trim()) onAnswer(spellInput) }}
-              className="min-h-12 w-64 min-w-0 rounded-xl border border-gray-300 px-4 font-serif text-lg tracking-widest"
-              placeholder="拼出英文词"
-            />
-            <Btn className="shrink-0" disabled={!spellInput.trim()} onClick={() => onAnswer(spellInput)}>确认拼写</Btn>
+          <div className="flex justify-center gap-2 sm:gap-3">
+            <SpellingInput inputRef={spellInputRef} value={spellInput} onChange={setSpellInput} onSubmit={onAnswer} />
+            <Btn className="shrink-0 max-sm:!px-2" disabled={!spellInput.trim()} onClick={() => onAnswer(spellInput)}>确认拼写</Btn>
           </div>
         ) : null
       ) : (
@@ -231,7 +245,7 @@ export function QuizTesting({
                 disabled={chosen !== null || excluded}
                 aria-label={excluded ? `${opt}（提示已排除）` : undefined}
                 onClick={() => onAnswer(opt)}
-                className={`min-h-16 px-5 py-4 rounded-xl text-sm leading-6 border transition-colors text-left focus-visible:outline-2 focus-visible:outline-primary-600 ${cls}`}
+                className={`min-h-12 px-4 py-3 sm:min-h-16 sm:px-5 sm:py-4 rounded-xl text-sm leading-6 border transition-colors text-left focus-visible:outline-2 focus-visible:outline-primary-600 ${cls}`}
               >
                 {opt}
               </button>
@@ -289,25 +303,42 @@ export function QuizWrongWords({ wrongs }: { wrongs: QuizQuestion[] }) {
   )
 }
 
+// 切到结算时先展示成绩。短结果可直接回车确认，错词较多时把焦点留在成绩区，按 Tab 仍可到达确认按钮。
+export function QuizResultPanel({ children }: { children: ReactNode }) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const panel = panelRef.current
+      if (!panel) return
+      const dialog = panel.closest('[data-game-modal]')
+      dialog?.scrollTo(0, 0)
+      const action = panel.querySelector('button')
+      const visible = action && action.getBoundingClientRect().bottom <= window.innerHeight
+      if (visible) action.focus({ preventScroll: true })
+      else panel.focus({ preventScroll: true })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return <div ref={panelRef} tabIndex={-1} className="flex flex-col gap-5 rounded-2xl">{children}</div>
+}
+
 export function QuizReviewResult({ score, total, wrongs, onConfirm }: {
   score: number
   total: number
   wrongs: QuizQuestion[]
   onConfirm: () => void
 }) {
-  const action = useRef<HTMLDivElement>(null)
-  useEffect(() => { action.current?.querySelector('button')?.focus() }, [])
   return (
-    <div className="flex flex-col gap-5">
+    <QuizResultPanel>
       <div className="rounded-2xl border border-primary-100 bg-primary-50 py-6 text-center">
         <h3 className="font-serif text-xl text-primary-900">本轮复习完成</h3>
         <p className="mt-3 font-serif text-5xl text-primary-800">{score}<span className="text-xl text-gray-600"> / {total}</span></p>
         <p className="mt-2 text-sm text-gray-700">复习计划已更新，今日功课仍可照常完成。</p>
       </div>
       <QuizWrongWords wrongs={wrongs} />
-      <div ref={action} className="flex justify-center">
+      <div className="flex justify-center">
         <Btn className="!min-h-11 !px-10" onClick={onConfirm}>确认并返回</Btn>
       </div>
-    </div>
+    </QuizResultPanel>
   )
 }

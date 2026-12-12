@@ -7,7 +7,7 @@ import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { QuizFrame, QuizReviewResult, QuizTesting, QuizWrongWords } from './QuizView'
+import { QuizFrame, QuizResultPanel, QuizReviewResult, QuizTesting, QuizWrongWords } from './QuizView'
 import { Btn } from './ui'
 
 // 任务堂：全屏弹层，四相位 入口 → 先学（新词）→ 测验 → 结果（quiz.md + srs-audio.md）
@@ -174,7 +174,7 @@ function Result({ done }: { done: boolean }) {
   // 结果相位时 quizDaily.done 是「确认前」状态：true = 本现实日已领过奖励，本场不再发资源
   const rewarded = !done
   return (
-    <div className="flex flex-col gap-5">
+    <QuizResultPanel>
       <div className="text-center py-6 rounded-2xl bg-primary-50 border border-primary-100">
         <div className={`font-serif text-6xl ${pass ? 'text-success-500' : 'text-warning-500'}`}>{score}<span className="text-2xl text-gray-500">/{QUIZ_SIZE}</span></div>
         <div className="text-sm text-gray-600 mt-2">{pass ? (rewarded ? '合格' : '合格 · 加练完成') : '未达合格线 · 错词已排入复习计划'}</div>
@@ -195,6 +195,6 @@ function Result({ done }: { done: boolean }) {
           setQuizOpen(false)
         }}>{rewarded ? '确认结果，领取奖励' : '完成加练'}</Btn>
       </div>
-    </div>
+    </QuizResultPanel>
   )
 }

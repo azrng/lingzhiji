@@ -3,8 +3,8 @@
 // 接取/交付/放弃为 0 AP 引擎动作。定额储备不在快照单列：视图用 convertRate 对 inventory 求合计（与大殿定额面板 QuotaPanel 同口径）。
 import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, LETTER_COST, QUOTA_TARGET, seasonOf } from './constants'
 import { convertRate, monthOf, quotaConverted, sellPrice } from './economy'
-import { FAIRS, FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
-import { fieldEstimate, gainQi } from './farming'
+import { FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
+import { effDays, fieldEstimate, gainQi, hybridForField } from './farming'
 import { addLog } from './log'
 import type { Rng } from './rng'
 import type { CommissionOffer, CommissionReward, CommissionsState, GameState, HerbId, ReasonCode } from './types'
@@ -135,8 +135,8 @@ export function deliver(s: GameState): ReasonCode | null {
   const fee = fair ? `${fair.price} 灵石` : letter?.cost
   addLog(s, { kind: 'action', icon: '🎁', title,
     text: `${offerText(offer)}${fee ? `，另付 ${fee}` : ''} · ${reward}` })
-  if (fair && !fair.repeat) addLog(s, { kind: 'event', icon: '📜',
-    title: `花会小记 · ${s.storyFairs.length}/${FAIR_IDS.length}`, text: FAIRS[fair.fair].text })
+  if (fair) addLog(s, { kind: 'event', icon: '📜',
+    title: fair.repeat ? `重逢 · ${fair.title}` : `花会小记 · ${s.storyFairs.length}/${FAIR_IDS.length}`, text: fair.story })
   if (letter?.reply) addLog(s, { kind: 'event', icon: '📜',
     title: `${letter.sender}回信 · ${s.storyReplies.length}/${REPLY_TOTAL}`, text: letter.reply })
   return null
@@ -157,18 +157,47 @@ export function offerItems(offer: CommissionOffer): { herb: HerbId; count: numbe
   return [{ herb: offer.herb, count: offer.count }, ...(offer.extra ? [offer.extra] : [])]
 }
 
-// 田中预计产量只用于判断下一茬种什么，交付仍只认可已入仓的库存。
-export function commissionGaps(s: GameState) {
-  if (!s.commissions.active) return []
-  return offerItems(s.commissions.active).map(({ herb, count }) => {
-    const missing = count - s.inventory[herb]
-    const growing = s.fields.filter(f => f.herb === herb && (f.status === 'growing' || f.status === 'mature'))
-    const expected = growing.reduce((sum, f) => sum + fieldEstimate(f, s.gongfa), 0)
-    // 曾发现的杂交草缺种时，回到已解锁的配方，坊市不出售这类种子。
-    const parents = missing > expected && !s.seeds[herb] && s.codex[herb].unlocked
-      ? HYBRIDS.find(recipe => recipe.id === herb)?.parents : undefined
-    return { herb, missing, expected, parents }
-  }).filter(item => item.missing > 0)
+// 筹备时区分库存、在田和种子。田中产量受缺水等影响，收获前不抵扣缺口。
+function herbGap(s: GameState, herb: HerbId, count: number) {
+  const missing = Math.max(0, count - s.inventory[herb])
+  const fields = s.fields.filter(f => f.herb === herb && (f.status === 'growing' || f.status === 'mature'))
+  const expected = fields.reduce((sum, f) => sum + fieldEstimate(f, s.gongfa), 0)
+  const ready = fields.filter(f => f.status === 'mature').map(f => f.id)
+  const days = fields.length && !ready.length
+    ? Math.max(1, effDays(herb, s.gongfa) - Math.max(...fields.map(f => f.progress ?? 0))) : 0
+  const seeds = s.seeds[herb]
+  const parents = missing > expected && !seeds && s.codex[herb].unlocked
+    ? HYBRIDS.find(recipe => recipe.id === herb)?.parents : undefined
+  return { herb, missing, expected, ready, days, seeds, parents }
+}
+
+// 选主题与接取后共用备料信息。默认仍查看已接委托，预览不占用本月名额。
+export function commissionGaps(s: GameState, offer = s.commissions.active) {
+  if (!offer) return []
+  return offerItems(offer).map(({ herb, count }) => herbGap(s, herb, count)).filter(item => item.missing > 0)
+}
+
+// 先利用已种的花或相邻父本，避免玩家为同一份材料再种一轮。
+export function fairGapHint(s: GameState, gap: ReturnType<typeof herbGap>) {
+  const { herb, expected, missing, ready, days, seeds, parents } = gap
+  const steps: string[] = []
+  if (expected) {
+    const when = ready.length ? `${ready.join('、')} 号田可收` : `首批还需 ${days} 天`
+    steps.push(`田中预计 ${expected} 株，${when}`)
+  }
+  if (expected < missing && seeds) steps.push(`有种子 ${seeds} 粒待播`)
+  if (parents) {
+    const ripe = s.fields.find(f => hybridForField(s.fields, f.id, true)?.id === herb)
+    const pair = ripe ?? s.fields.find(f => hybridForField(s.fields, f.id)?.id === herb)
+    if (pair) {
+      const partner = hybridForField(s.fields, pair.id, !!ripe)!.partnerId
+      const plots = `${pair.id}、${partner} 号田`
+      steps.push(ripe ? `${plots}都已成熟，收一株取种` : `等 ${plots}都成熟，收一株取种`)
+    } else {
+      steps.push(`取种 · ${parents.map(id => HERB_BY_ID[id].name).join('与')}相邻同熟`)
+    }
+  }
+  return steps.join('。')
 }
 
 // 接取前后共用相同的仓库快照。缺料时不展示无法执行的负数余额。

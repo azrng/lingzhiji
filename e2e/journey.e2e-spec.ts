@@ -905,6 +905,85 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect((await game()).letterDew).toBe(5)
   })
 
+  test('山中花会先看田间备料，收齐即读尾声，满露重办只记重逢', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      Object.assign(g, { day: 691, realm: 9, cultivation: 3300, milestoneShown: true, gongfa: 5, letterDew: 8 })
+      g.tribulation.status = 'done'
+      g.storyArts = ['night', 'moon', 'crane', 'seasons', 'river']
+      g.storyReplies = [...g.storyArts, ...g.storyArts]
+      g.storyFairs = ['post', 'bell', 'ink', 'envelope', 'echo', 'ferry', 'wing', 'trail', 'dawn']
+      g.resources.stones = 3800
+      Object.assign(g.inventory, { qingling: 15, xiaoguang: 4, shuangyue: 4 })
+      g.seeds.chilong = 2
+      Object.assign(g.fields[0], { herb: 'tianxi', status: 'growing', dry: 0, halved: false, progress: 3, curYield: 3 })
+      for (const id of Object.keys(g.codex)) Object.assign(g.codex[id], { unlocked: true, harvested: 20, mutants: 1 })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const game = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
+    const resume = async () => {
+      await page.reload()
+      await clickButton(button('继续修行'))
+      await clickButton(button('藏经阁场景'))
+    }
+    await resume()
+    const select = page.getByRole('combobox', { name: '花会主题' })
+    await select.selectOption({ label: '天息草、赤龙果 · 重办 缺 4 株' })
+    await expect(page.getByText(/田中预计 4 株，首批还需 2 天/)).toBeVisible()
+    await expect(page.getByText(/有种子 2 粒待播/)).toBeVisible()
+    expect((await game()).commissions).toMatchObject({ active: null, acceptedThisMonth: false })
+    await select.selectOption({ label: '宵光花、霜月草 · 已备齐' })
+    await expect(page.getByText(/给种花人的请帖/)).toHaveCount(0)
+    await clickButton(button('筹办花会'))
+    await expect(page.getByText(/不会被灵雀或散修取走/)).toBeInViewport()
+    // 跨月交付，留出本月的再办机会。
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.day += 30
+      data.game.commissions.acceptedThisMonth = false
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await resume()
+    await clickButton(button('举办花会'))
+    await clickButton(button('确认举办'))
+    const ending = page.getByText('尾声 · 给种花人的请帖', { exact: true })
+    await expect(ending).toBeInViewport()
+    const first = await game()
+    expect(first.storyFairs).toHaveLength(10)
+    expect(first.resources.stones).toBe(1600)
+    await select.selectOption({ label: '宵光花、霜月草 · 重办 已备齐' })
+    await clickButton(button('筹办花会'))
+    await expect(ending).toHaveCount(0)
+    await page.setViewportSize({ width: 568, height: 320 })
+    await clickButton(button('举办花会'))
+    const confirm = page.getByRole('alertdialog', { name: '举办「一河灯火」' })
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await expect(confirm).toContainText('灵露已满')
+    await expect(confirm).toContainText('重办不增加小记')
+    await expect(page.getByText(/岸在咱们手里呢/)).toHaveCount(0)
+    await clickButton(button('确认举办'))
+    await expect(page.getByText('故人重逢 · 一河灯火', { exact: true })).toBeInViewport()
+    await expect(ending).toHaveCount(0)
+    const replay = await game()
+    expect(replay).toMatchObject({ storyFairs: first.storyFairs, resources: { stones: 0 }, letterDew: 8 })
+    expect(replay.log[0].text).toContain('岸在咱们手里呢')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.reload()
+    await clickButton(button('继续修行'))
+    await clickButton(button('洞府场景'))
+    await clickButton(button('图鉴页'))
+    await clickButton(button('花会小记 10/10'))
+    await expect(ending).toBeInViewport()
+    const archive = page.getByRole('region', { name: '花会小记' })
+    await expect(archive.getByRole('article')).toHaveCount(10)
+    await expect(archive.getByRole('article').first()).toContainText('你牵着，咱们一起送它')
+    await expect(archive).not.toContainText('岸在咱们手里呢')
+  })
+
   test('山中来信从旧档接取，补买保留送达费用，重读回信后用灵露播种', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await startNewGame(page, 'skip')

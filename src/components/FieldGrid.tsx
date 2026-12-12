@@ -3,6 +3,7 @@ import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
 import { commissionGaps } from '../game/commissions'
+import { dewCapacity } from '../game/storyLetters'
 import { seedPrice } from '../game/economy'
 import type { HerbId } from '../game/types'
 import { effDays, fieldEstimate, firstMutationRemaining, harvestStatus, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation } from '../game/farming'
@@ -40,7 +41,9 @@ export default function FieldGrid() {
           灵田 {g.fields.length} / {FIELD_CAP[g.realm]} · 生长 {growing} · 待收 {ready.length}{waiting.length > 0 && ` · 待相融 ${waiting.length}`}
         </div>
       </div>
-      {g.letterDew > 0 && <p className="mb-3 text-sm text-primary-800">灵露 {g.letterDew} 滴 · 下次播种时自动催长</p>}
+      {(g.letterDew > 0 || g.storyFairs.length > 0) && <p className="mb-3 text-sm text-primary-800">
+        灵露 {g.letterDew}/{dewCapacity(g)} 滴 · {g.letterDew ? '下次播种时自动催长' : '举办花会可补满'}
+      </p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {g.fields.map((f) => (
           <FieldCard key={f.id} fid={f.id} onPlant={() => setPlanting(f.id)} />

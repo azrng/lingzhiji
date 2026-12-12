@@ -1,5 +1,5 @@
-import { FAIR_COST, FAIR_DEW, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_PRICE } from './constants'
-import { monthOf } from './economy'
+import { FAIR_COST, FAIR_DEW, HERBS, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_PRICE } from './constants'
+import { availableStock, monthOf, saleSurplus, sellPrice } from './economy'
 import { qiCap } from './progression'
 import type { CommissionOffer, GameState, HerbId, StoryArt } from './types'
 
@@ -109,56 +109,67 @@ export const FAIRS = {
     title: '一河灯火', herbs: ['xiaoguang', 'shuangyue'],
     request: '学塾的孩子想看水里的月亮，渡娘请他们各带一盏小灯。',
     text: '渡娘把船拴在岸边，教孩子们把小灯放到水上。最后一个孩子舍不得松手。「它认不认得回家的路？」她把缆绳递过去。「你牵着，咱们一起送它。」',
+    reunion: '靠岸时，渡娘又去找那截缆绳。上回不肯松手的孩子正蹲在船头，一寸寸把绳子放给身旁的小姑娘。「别怕，岸在咱们手里呢。」',
   },
   post: {
     title: '寄给明年', herbs: ['xiaoguang', 'xuelu'],
     request: '云中邮差想借学塾一间教室，收几封寄往明年的信。',
     text: '邮差逐封盖戳，最后一封没写收信人。拆开，里面是全班歪歪扭扭的名字，旁边留着一个空位。他坐上最后一张小凳，端端正正写下了自己的小名。',
+    reunion: '邮差照着信封上的小名找到学塾，念了三遍也没人答应。孩子们笑得趴倒在桌上。他摸摸后脑勺，赶紧举手应了一声「到」。',
   },
   bell: {
     title: '下课以后', herbs: ['xiaoguang', 'tianxi'],
     request: '学塾的铃铛坏了，笛师答应来吹一天的下课铃。',
     text: '头一声吹出春雨，第二声吹落枣子。第三回，笛师只鼓起腮帮。窗里窗外静了好一会儿，忽然，一只等急了的画眉替他吹响了下课铃。',
+    reunion: '这回铃铛修好了，画眉却没来。放学后，笛师领着孩子们循声进了枣林。窝里探出三张小黄嘴，正一声接一声地练习下课。',
   },
   ink: {
     title: '星字帖', herbs: ['xiaoguang', 'chilong'],
     request: '摆渡人送来一匣碎星，想请学塾替小龙做本字帖。',
     text: '小龙用尾尖蘸着星光，写了个大大的「山」。先生把字帖举到窗前，银河里的船纷纷掉了头。摆渡人在岸那边笑着喊：「这座新山，可有名字？」',
+    reunion: '小龙在「山」旁添了个「门」。摆渡人试着敲了两下，纸上真开了一条缝。门里一张小桌，两盏热茶，连搁船桨的地方都留好了。',
   },
   envelope: {
     title: '潮汐邮筒', herbs: ['shuangyue', 'xuelu'],
     request: '渡娘捞起一封没有地址的信，想和邮差去问问潮水。',
     text: '信上只写着「给昨夜替我掌灯的人」。邮差跟着渡娘挨家敲门，人人都说自己点过灯。他们索性把信贴在渡口。第二天，信纸四周画满了小小的灯花。',
+    reunion: '潮水又送来一只信封，里头装着一小把灯芯。渡娘捻了一根，邮差替她挡着风。火苗一亮，对岸那些画在纸上的灯花也逐盏亮了。',
   },
   echo: {
     title: '水上和声', herbs: ['shuangyue', 'tianxi'],
     request: '笛师缺一位伴奏，渡娘说镜池深处住着一位老朋友。',
     text: '笛师吹一声，水底就跟一声。他悄悄换了个调，水底却仍吹着原来的曲子。渡娘笑了：「听出来了？那是去年你来时，落在池底的半支歌。」',
+    reunion: '笛师把剩下半支曲子吹完，池面静悄悄的。归途上，渡娘才发觉每划一桨，船尾就漏出一个音。她绕着芦苇荡，多划了两圈。',
   },
   ferry: {
     title: '换船一夜', herbs: ['shuangyue', 'chilong'],
     request: '今晚，镜池渡娘和星河摆渡人打算互换一趟船。',
     text: '天亮时，两条船在月影里碰了头。渡娘带回一篮认错路的星星，摆渡人捧着一尾银鱼。两人交换乘客，才发现鱼鳞和星星上，印着同一枚小小的渡口章。',
+    reunion: '银鱼又来坐船，嘴里衔着那枚旧船票。摆渡人俯身打了个孔，星光就从孔里落进水中。鱼群排着队，从这扇小小的天窗游了过去。',
   },
   wing: {
     title: '风的回执', herbs: ['xuelu', 'tianxi'],
     request: '邮差要给风送信，笛师说能替他讨一张回执。',
     text: '邮差把信念给竹林，笛师把笛子横在窗台上。整整一夜没有动静。清早，一枚竹叶从笛孔探出头来，叶尖上别着他昨日吹跑的那顶帽子。',
+    reunion: '邮差把帽带系了个死结。笛师才吹了两个音，帽檐便轻轻一抬。原来风这回来得很客气，先替他向整片竹林脱帽行了个礼。',
   },
   trail: {
     title: '龙爪邮戳', herbs: ['xuelu', 'chilong'],
     request: '摆渡人替小龙谋了份差事，邮差正缺个盖戳的帮手。',
     text: '小龙每盖一封，便把爪子往邮差袖上擦一擦。傍晚摆渡人来接它，顺着半空一行发亮的脚印找去，找到了两位在云上睡着的邮差。',
+    reunion: '邮差给小龙缝了块擦爪布。收工时，布上只印着一只小爪，底下多了一行字。「今日无信，给师父盖个平安。」他把布垫进了帽子里。',
   },
   dawn: {
     title: '银河早班船', herbs: ['tianxi', 'chilong'],
     request: '摆渡人总叫不醒小龙，请笛师为第一班船写一支晨曲。',
     text: '笛声从船头走到船尾，小龙只翻了个身。笛师俯下去，学着它的呼噜吹了两声。小龙睁圆了眼，往旁边挪了一挪，给这位新朋友腾出半只枕头。',
+    reunion: '天还没亮，笛师被一阵细细的呼噜声叫醒。小龙抱着笛子坐在床沿，船早已备好。枕头上留着一张船票，写着「准许一路睡到终点」。',
   },
-} as const satisfies Record<string, { title: string; herbs: [HerbId, HerbId]; request: string; text: string }>
+} as const satisfies Record<string, { title: string; herbs: [HerbId, HerbId]; request: string; text: string; reunion: string }>
 
-// 十组相遇集齐后，图鉴里才出现寄给种花人的最后一张请帖。
-export const FAIR_ENDING = '第十场花会散了，你留在田里收拾花盆。山脚忽然亮起一行小灯。渡娘摇船，笛师领路，邮差递过一张请帖，落款是一枚龙爪印。孩子们把你拉到桌边，碗底压着一张字帖。那个歪歪扭扭的「春」字，终于写完了。'
+// 中途可能重办过，尾声以收齐小记为准。
+export const FAIR_ENDING_TITLE = '尾声 · 给种花人的请帖'
+export const FAIR_ENDING = '第十则小记写完了，你留在田里收拾花盆。山脚忽然亮起一行小灯。渡娘摇船，笛师领路，邮差递过一张请帖，落款是一枚龙爪印。孩子们把你拉到桌边，碗底压着一张字帖。那个歪歪扭扭的「春」字，终于写完了。'
 
 export type FairId = keyof typeof FAIRS
 export const FAIR_IDS = Object.keys(FAIRS) as FairId[]
@@ -186,21 +197,39 @@ export function fairOffers(s: GameState, month = monthOf(s.day)): CommissionOffe
   })
 }
 
+// 每种余量都按同一份定额算，不能相加。只举一笔能在坊市照做的交易。
+function fundingHint(s: GameState, offer: CommissionOffer, need: number) {
+  const free = availableStock(s, offer)
+  const sales = HERBS.filter(h => free[h.id] > 0).map(({ id, name }) => {
+    const price = sellPrice(s, id)
+    const count = Math.min(saleSurplus(free, id), Math.ceil(need / price))
+    return { name, count, value: count * price }
+  }).filter(sale => sale.count > 0)
+  // 能补齐时取超出最少的一笔，否则选能补最多的一笔。
+  const best = sales.sort((a, b) => Math.min(need, b.value) - Math.min(need, a.value) || a.value - b.value)[0]
+  if (!best) return '留出花材和定额后暂无余粮，可跨月筹备。'
+  const gap = need - best.value
+  return `留足已备花材和定额，按现价卖${best.name} ${best.count} 株可得 ${best.value} 灵石${gap > 0 ? `，还差 ${gap} 灵石` : ''}。`
+}
+
 export function fairDetails(s: GameState, offer: CommissionOffer) {
   if (offer.reward.kind !== 'dew') return null
   const { fair } = offer.reward
-  const { title, request } = FAIRS[fair]
+  const { title, request, text, reunion } = FAIRS[fair]
   const repeat = s.storyFairs.includes(fair)
   const first = s.storyFairs.length === 0
+  const finale = !repeat && s.storyFairs.length + 1 === FAIR_IDS.length
   const price = first ? FAIR_COST.first : repeat ? FAIR_COST.repeat : FAIR_COST.newTheme
   const balance = s.resources.stones - price
   const dew = FAIR_DEW - s.letterDew
   const benefit = [
-    !repeat && '收录小记', first && `灵露上限升至 ${FAIR_DEW} 滴`,
+    repeat ? '重逢故事' : '收录小记', finale && '解锁尾声', first && `灵露上限升至 ${FAIR_DEW} 滴`,
     dew ? `灵露 +${dew}` : '灵露已满',
   ].filter(Boolean).join(' · ')
   return {
-    fair, title, request, repeat, first, price, benefit, balance, dew,
+    fair, title, request, repeat, first, finale, price, benefit, balance, dew,
+    story: repeat ? reunion : text,
+    funding: balance < 0 ? fundingHint(s, offer, -balance) : '',
     missing: balance < 0 ? `${-balance} 灵石` : '',
   }
 }

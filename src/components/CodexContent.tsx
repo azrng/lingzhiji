@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { effDays, firstMutationRemaining, hybridSeedCount, mutationStories, plantingQi, seasonalMutation } from '../game/farming'
 import { FIRST_MUTATION_AT, HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATIONS, MUTATION_RATE, REALM_NAMES, SEASONS } from '../game/constants'
-import { FAIRS, FAIR_ENDING, FAIR_IDS, receivedLetters, REPLY_TOTAL } from '../game/storyLetters'
+import { FAIRS, FAIR_ENDING, FAIR_ENDING_TITLE, FAIR_IDS, receivedLetters, REPLY_TOTAL } from '../game/storyLetters'
 import { convertRate, sellPrice } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -79,7 +79,7 @@ export default function CodexContent() {
         {g.storyFairs.length > 0 && (
           <section ref={fairsRef} tabIndex={-1} aria-label="花会小记" className="space-y-2">
             {g.storyFairs.length === FAIR_IDS.length && <div className="rounded-xl border border-gold bg-gold-pale px-3 py-3">
-              <h4 className="font-serif text-sm font-medium text-gold-ink">尾声 · 给种花人的请帖</h4>
+              <h4 className="font-serif text-sm font-medium text-gold-ink">{FAIR_ENDING_TITLE}</h4>
               <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{FAIR_ENDING}</p>
             </div>}
             {[...g.storyFairs].reverse().map(id => {

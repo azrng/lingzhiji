@@ -23,10 +23,9 @@ export function quotaConverted(plan: Partial<Record<HerbId, number>>): number {
   return HERBS.reduce((sum, h) => sum + convertRate(h) * (plan[h.id] ?? 0), 0)
 }
 
-// 委托可以跨月保留。只在建议中扣掉已备材料，玩家仍能自行分配全部库存。
-export function availableStock(s: GameState) {
+// 建议用量和花会期间随机取草都避开已备材料。玩家仍能自行分配全部库存。
+export function availableStock(s: GameState, active = s.commissions.active) {
   const free = { ...s.inventory }
-  const active = s.commissions.active
   if (active) {
     for (const item of [active, active.extra]) {
       if (item) free[item.herb] = Math.max(0, free[item.herb] - item.count)

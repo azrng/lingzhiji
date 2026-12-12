@@ -251,7 +251,7 @@ export interface GameState {
   realm: number // 0-8 练气一至九层，9 筑基
   gongfa: number // 1-5
   storyArts: StoryArt[] // 已主动参悟的图鉴篇目，按参悟顺序保存
-  letterDew: number // 回信所赠灵气满溢时，最多暂存四滴用于播种
+  letterDew: number // 播种时自动催长，首场花会将容量从四滴提升至八滴
   storyFairs: FairId[] // 首次举办的花会，重办不重复收录
   storyReplies: StoryArt[] // 山中回信按送达顺序记录，每篇两封
   fields: Field[]

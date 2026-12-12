@@ -128,22 +128,28 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       gainCultivation(s, eff.amount)
       return ''
     case 'inventory': {
-      // 仓库随机灵草增减：减只在有库存时选目标（无事发生）；增从**当前境界可种灵草**随机
-      // （T62 趣味走查 P0-b：高阶现货白送会绕过种植阶梯抄近道——奇遇只送你种得下的草，
-      //   稀有草仍要亲手种；走入账收口置图鉴解锁）
-      const owned = Object.entries(s.inventory).filter(([, n]) => n > 0)
-      const inRealm = HERBS.filter((h) => !h.hybrid && h.realm <= s.realm).map((h) => [h.id, s.inventory[h.id]] as [string, number])
-      let pool: [string, number][] = eff.delta < 0 ? owned : inRealm
-      if (eff.delta < 0 && owned.length && economy.quotaProtected(s.day)) {
-        // 按整株折算，避免散修用一株低阶草换走支撑全部定额的高阶草。
-        const surplus = economy.quotaConverted(s.inventory) - QUOTA_TARGET
-        pool = owned.filter(([id]) => convertRate(HERB_BY_ID[id as HerbId]) * -eff.delta <= surplus)
+      // 奇遇只赠当前境界能种的普通草，杂交草仍须亲手培育。
+      if (eff.delta > 0) {
+        const choices = HERBS.filter(h => !h.hybrid && h.realm <= s.realm)
+        if (!choices.length) return '田里没有你种得下的灵草'
+        farming.gainHerb(s, pick(rng, choices).id, eff.delta)
+        return ''
+      }
+
+      // 花会可跨月筹备。自动取草先扣除已备的两种花，月末在余下的库存上护住定额。
+      const preparing = s.commissions.active?.reward.kind === 'dew'
+      const stock = preparing ? economy.availableStock(s) : s.inventory
+      let pool = (Object.keys(stock) as HerbId[]).filter(id => stock[id] >= -eff.delta)
+      if (!pool.length) {
+        if (preparing && Object.values(s.inventory).some(n => n > 0)) return '余下的灵植已为花会预留'
+        return '仓库空空如也'
+      }
+      if (economy.quotaProtected(s.day)) {
+        const surplus = economy.quotaConverted(stock) - QUOTA_TARGET
+        pool = pool.filter(id => convertRate(HERB_BY_ID[id]) * -eff.delta <= surplus)
         if (!pool.length) return '宗门护仓，定额所需的灵草已留存'
       }
-      const t = pool.length ? pick(rng, pool) : null
-      if (!t) return eff.delta < 0 ? '仓库空空如也' : '田里没有你种得下的灵草'
-      if (eff.delta > 0) farming.gainHerb(s, t[0] as HerbId, eff.delta)
-      else s.inventory[t[0] as keyof typeof s.inventory] += eff.delta
+      s.inventory[pick(rng, pool)] += eff.delta
       return ''
     }
     case 'infusionDouble':

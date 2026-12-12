@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl } from '../assetUrl'
-import { FAIRS, FAIR_IDS, fairDetails, fairMissing, letterDetails, REPLY_TOTAL } from '../game/storyLetters'
+import { FAIRS, FAIR_ENDING, FAIR_ENDING_TITLE, FAIR_IDS, dewCapacity, fairDetails, fairMissing, letterDetails, REPLY_TOTAL } from '../game/storyLetters'
 import { HERB_BY_ID, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_INSIGHT, SCROLL_PRICE } from '../game/constants'
 import { quotaConverted } from '../game/economy'
-import { commissionGaps, craneGiftText, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
+import { commissionGaps, craneGiftText, fairGapHint, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, ConfirmOverlay, HerbSprite } from './ui'
+
+type Receipt = {
+  reward: string
+  reply?: string
+  heading?: string
+  cost?: number
+  repeat?: boolean
+  finale?: boolean
+}
 
 type Note = NonNullable<ReturnType<typeof letterDetails> | ReturnType<typeof fairDetails>>
 
@@ -19,7 +28,9 @@ function CommissionNote({ note }: { note: Note }) {
           ? <>{note.first ? '首场' : note.repeat ? '重办' : '新主题'} <b>{note.price} 灵石</b>{note.balance >= 0 && ` · 举办后余 ${note.balance}`}</>
           : <>送达另付 <b>{note.cost}</b></>} · 可跨月
       </p>
+      {'price' in note && note.dew === 0 && <p className="text-xs leading-5 text-gold-ink">灵露已满，可先播种催长再举办。</p>}
       {note.missing && <p className="text-xs leading-5 text-error-500">还差 {note.missing}。</p>}
+      {'funding' in note && note.funding && <p className="text-xs leading-5 text-primary-700">{note.funding}</p>}
     </div>
   )
 }
@@ -31,18 +42,27 @@ export default function CommissionContent() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const snap = snapshot(g)
-  const [rewardFlash, setRewardFlash] = useState<{ reward: string; reply?: string; heading?: string; cost?: number } | null>(null)
+  const [rewardFlash, setRewardFlash] = useState<Receipt | null>(null)
   const [chosenFair, setChosenFair] = useState('')
   const [confirmFair, setConfirmFair] = useState('')
   const fairs = snap.offers.filter(o => o.reward.kind === 'dew')
   const selected = fairs.find(o => o.id === chosenFair) ?? fairs[0]
 
   const receipt = useRef<HTMLDivElement>(null)
+  const activeCard = useRef<HTMLDivElement>(null)
+  const focusAfterAccept = useRef(false)
+  useEffect(() => {
+    if (focusAfterAccept.current && activeCard.current) {
+      focusAfterAccept.current = false
+      activeCard.current.focus({ preventScroll: true })
+      activeCard.current.scrollIntoView({ block: 'start' })
+    }
+  }, [snap.active?.id])
   useEffect(() => {
     // 窄屏下确认按钮可能在长卡片底部，成功后把焦点交给新内容。
     if (rewardFlash?.reply) {
       receipt.current?.focus({ preventScroll: true })
-      receipt.current?.scrollIntoView({ block: 'nearest' })
+      receipt.current?.scrollIntoView({ block: rewardFlash.finale ? 'start' : 'nearest' })
     }
   }, [rewardFlash])
 
@@ -64,8 +84,10 @@ export default function CommissionContent() {
     if (act({ type: 'COMMISSION_DELIVER' }).ok) {
       setRewardFlash({
         reward,
-        heading: fair ? `花会小记 · ${fair.title}` : mail ? `${mail.sender}回信` : undefined,
-        reply: fair ? FAIRS[fair.fair].text : mail?.reply,
+        heading: fair ? `${fair.repeat ? '故人重逢' : '花会小记'} · ${fair.title}` : mail ? `${mail.sender}回信` : undefined,
+        reply: fair?.story ?? mail?.reply,
+        repeat: fair?.repeat,
+        finale: fair?.finale,
         cost: fair?.price,
       })
     }
@@ -77,6 +99,7 @@ export default function CommissionContent() {
   const accept = (id: string) => {
     if (act({ type: 'COMMISSION_ACCEPT', offerId: id }).ok) {
       setRewardFlash(null)
+      focusAfterAccept.current = id === selected?.id
       setChosenFair('')
     }
   }
@@ -91,7 +114,13 @@ export default function CommissionContent() {
             {rewardFlash.reply && <div className="mt-2 border-t border-success-200 pt-2">
               <b>{rewardFlash.heading}</b>
               <p className="mt-1 font-serif leading-6 text-gray-800">{rewardFlash.reply}</p>
-              <p className="mt-1 text-xs">已收录在洞府图鉴，可随时重读。</p>
+              {rewardFlash.finale && <div className="mt-3 border-t border-success-200 pt-3">
+                <b className="font-serif text-gold-ink">{FAIR_ENDING_TITLE}</b>
+                <p className="mt-1 font-serif leading-6 text-gray-800">{FAIR_ENDING}</p>
+              </div>}
+              <p className="mt-2 text-xs leading-5">{rewardFlash.repeat
+                ? '这段重逢记在近期修行手记里。图鉴仍保留初次花会的小记。'
+                : '已收录在洞府图鉴，可随时重读。'}</p>
             </div>}
           </div>
         )}
@@ -105,23 +134,23 @@ export default function CommissionContent() {
         {g.storyArts.length === MUTATION_STORIES.length && <p className="text-sm leading-6 text-gold-ink">
           {g.storyReplies.length < REPLY_TOTAL
             ? <b>山中来信 · 回信 {g.storyReplies.length}/{REPLY_TOTAL}</b>
-            : <b>山中花会 · 小记 {g.storyFairs.length}/{FAIR_IDS.length}</b>}
+            : <b>山中花会 · 小记 {g.storyFairs.length}/{FAIR_IDS.length} · 灵露 {g.letterDew}/{dewCapacity(g)}</b>}
           <span className="block text-xs text-gray-700">{g.storyReplies.length < REPLY_TOTAL
             ? `空田养地，灵气 +${LETTER_QI}。满溢时留作灵露，下次播种催长，最多存 ${LETTER_QI} 滴。`
             : g.storyFairs.length === FAIR_IDS.length
-              ? '十场已集齐。洞府图鉴的花会小记里，留了一张给你的请帖。重办仍可补满灵露。'
-              : '十封回信已收齐。可选两种杂交草办花会，也可继续回访。筹备免费，举办时扣费。'}</span>
+              ? '十则小记已收齐，可在洞府图鉴重读尾声。重办可读重逢故事，举办时扣费。'
+              : '两种杂交草可办花会，也可继续回访。筹备免费，占接取当月的名额，举办时扣费。'}</span>
         </p>}
 
         {active && preview ? (
           <>
-            <div className="flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
+            <div ref={activeCard} tabIndex={-1} className="scroll-m-3 flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
               {note && <CommissionNote note={note} />}
               <div className="basis-full space-y-1">
                 {activeItems.map(item => {
                   const herb = HERB_BY_ID[item.herb]
                   const owned = snap.inventory[item.herb] ?? 0
-                  const parents = gaps.find(gap => gap.herb === item.herb)?.parents
+                  const gap = gaps.find(gap => gap.herb === item.herb)
                   return (
                     <div key={item.herb} className="flex flex-wrap items-center gap-x-2 text-sm">
                       <HerbSprite herb={herb} size={30} />
@@ -129,9 +158,7 @@ export default function CommissionContent() {
                       <span className="ml-auto text-xs text-gray-700">库存 {owned}
                         {owned < item.count && <span className="text-error-500"> · 还缺 {item.count - owned}</span>}
                       </span>
-                      {parents && <p className="basis-full text-xs leading-5 text-primary-700">
-                        取种 · {parents.map(id => HERB_BY_ID[id].name).join('与')}相邻同熟
-                      </p>}
+                      {gap && <p className="basis-full text-xs leading-5 text-primary-700">{fairGapHint(g, gap)}</p>}
                     </div>
                   )
                 })}
@@ -139,6 +166,7 @@ export default function CommissionContent() {
               {note ? <div className="basis-full border-t border-gray-200 pt-2 text-xs leading-5 text-primary-800">
                 <p>{note.benefit}</p>
                 <p>{craneGiftText(g, active)}</p>
+                {fair && <p className="mt-1 text-gray-700">已备的花会材料不会被灵雀或散修取走。</p>}
               </div> : <div className="text-xs leading-5 text-gray-700">
                 奖励：{offerRewardText(g, active)}
                 {active.extra && <p className="text-primary-700">这两种灵草相邻并同时成熟时，先收任意一株可获得杂交种。</p>}
@@ -164,7 +192,13 @@ export default function CommissionContent() {
             </div>
             {fair && confirmFair === active.id && !activeShort && preview.after !== null && (
               <ConfirmOverlay title={`举办「${fair.title}」`}
-                body={`使用 ${offerText(active)}，花费 ${fair.price} 灵石，余 ${fair.balance} 灵石。定额储备 ${ownedTotal} → ${preview.after} 当量${preview.after < snap.quotaTarget ? `，还差 ${snap.quotaTarget - preview.after} 当量` : ''}。${fair.benefit}。`}
+                body={[
+                  `使用 ${offerText(active)}，花费 ${fair.price} 灵石，余 ${fair.balance} 灵石。`,
+                  `定额储备 ${ownedTotal} → ${preview.after} 当量${preview.after < snap.quotaTarget ? `，还差 ${snap.quotaTarget - preview.after} 当量` : ''}。`,
+                  `${fair.benefit}。`,
+                  fair.repeat && '重办不增加小记。',
+                  !fair.dew && '可先播种，再补满灵露。',
+                ].filter(Boolean).join('')}
                 confirmText="确认举办" onConfirm={deliver} onCancel={() => setConfirmFair('')} />
             )}
             {mail?.missingInsight && (
@@ -193,8 +227,9 @@ export default function CommissionContent() {
                       if (o.reward.kind !== 'dew') return null
                       const { fair } = o.reward
                       const missing = fairMissing(g, fair)
-                      const mark = g.storyFairs.includes(fair) ? '重办' : missing ? `缺 ${missing} 株` : '已备齐'
-                      return <option key={o.id} value={o.id}>{FAIRS[fair].herbs.map(h => HERB_BY_ID[h].name).join('、')} · {mark}</option>
+                      const repeat = g.storyFairs.includes(fair)
+                      const mark = missing ? `缺 ${missing} 株` : '已备齐'
+                      return <option key={o.id} value={o.id}>{FAIRS[fair].herbs.map(h => HERB_BY_ID[h].name).join('、')} · {repeat && '重办 '}{mark}</option>
                     })}
                   </select>
                 )}
@@ -211,6 +246,11 @@ export default function CommissionContent() {
                   </div>
                   {offer.extra && !description && <div className="text-xs text-primary-700">相邻种植，同熟可得杂交种</div>}
                 </div>
+                {event && plan.missing && <div className="basis-full text-xs leading-5 text-primary-700" aria-live="polite">
+                  {commissionGaps(g, offer).map(gap => <p key={gap.herb}>
+                    <b>{HERB_BY_ID[gap.herb].name}</b> · {fairGapHint(g, gap)}
+                  </p>)}
+                </div>}
                 {description && <div className="basis-full border-t border-gold pt-2 text-xs leading-5 text-primary-800">
                   <p>{description.benefit}</p>
                   <p>{craneGiftText(g, offer)}</p>

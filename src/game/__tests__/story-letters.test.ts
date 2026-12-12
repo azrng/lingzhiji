@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { commissionGaps, offerRewardText, snapshot } from '../commissions'
-import { MUTATION_STORIES } from '../constants'
+import { commissionGaps, fairGapHint, offerRewardText, snapshot } from '../commissions'
+import { ENCOUNTER_BY_ID, EVENTS, MUTATION_STORIES } from '../constants'
+import { createRng } from '../rng'
 import { autofillQuotaPlan, availableStock, scrollUnneeded } from '../economy'
-import { applyAction, createInitialState } from '../engine'
+import { applyAction, applyEncounter, applyEvent, createInitialState } from '../engine'
 import { plantEstimate } from '../farming'
 import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate } from '../save'
 import { journeyGuidance } from '../journey'
-import { FAIRS, fairDetails, fairOffers, letterDetails, letterOffer, receivedLetters } from '../storyLetters'
+import { FAIRS, FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, receivedLetters } from '../storyLetters'
 import type { GameState } from '../types'
 
 function master() {
@@ -248,6 +249,92 @@ describe('山中花会', () => {
     expect(accept(g, fairs[0].id).reason).toBe('INVALID_TARGET')
   })
 
+  it('选题与接取共用在田、库存和种子提示，预计足量也要先收获', () => {
+    const g = collector()
+    const offer = fairOffers(g).find(o => o.reward.kind === 'dew' && o.reward.fair === 'dawn')!
+    Object.assign(g.fields[0], { herb: 'tianxi', status: 'growing', curYield: 3, progress: 3 })
+    g.seeds.chilong = 2
+    const before = structuredClone(g)
+    const gaps = commissionGaps(g, offer)
+    expect(gaps.map(gap => fairGapHint(g, gap))).toEqual(['田中预计 4 株，首批还需 2 天', '有种子 2 粒待播'])
+    expect(g).toEqual(before)
+    expect(accept(g, offer.id).ok).toBe(true)
+    expect(commissionGaps(g)).toEqual(gaps)
+    g.fields[0].status = 'mature'
+    g.inventory.chilong = 2
+    expect(fairGapHint(g, commissionGaps(g)[0])).toContain('1 号田可收')
+    expect(deliver(g).reason).toBe('NO_HERB')
+    expect(g.resources.stones).toBe(5000)
+  })
+
+  it('父本在相邻田里时，区分等待同熟和可取种', () => {
+    const g = collector()
+    g.inventory.shuangyue = 0
+    const offer = fairOffers(g)[0]
+    const hint = () => fairGapHint(g, commissionGaps(g, offer)[0])
+    expect(hint()).toContain('月见蔓与雪芯兰相邻同熟')
+    Object.assign(g.fields[0], { herb: 'yuejian', status: 'mature' })
+    Object.assign(g.fields[1], { herb: 'xuexin', status: 'growing' })
+    expect(hint()).toContain('等 1、2 号田都成熟')
+    g.fields[1].status = 'mature'
+    expect(hint()).toContain('1、2 号田都已成熟，收一株取种')
+  })
+
+  it('筹办期间灵雀与散修只取多余的花，跨月护仓另留定额，放弃后解除预留', () => {
+    const g = collector()
+    g.inventory.qingling = g.inventory.xuanshen = 0
+    const bird = EVENTS.find(e => e.id === 'bird')!
+    const rng = createRng(1)
+    expect(accept(g, fairOffers(g)[0].id).ok).toBe(true)
+    const reserved = { ...g.inventory }
+    expect(applyEvent(g, bird, rng)).toContain('花会预留')
+    expect(applyEncounter(g, ENCOUNTER_BY_ID.wandererTrade, rng)).toContain('花会预留')
+    expect(g.inventory).toEqual(reserved)
+    expect(rng.state()).toBe(1)
+    g.inventory.xiaoguang++
+    applyEvent(g, bird, rng)
+    expect(g.inventory).toEqual(reserved)
+    g.inventory.shuangyue--
+    expect(applyEncounter(g, ENCOUNTER_BY_ID.wandererTrade, rng)).toContain('花会预留')
+    g.inventory.shuangyue++
+    g.inventory.qingling = 16
+    g.day = 351
+    applyEvent(g, bird, rng)
+    expect(g.inventory).toEqual({ ...reserved, qingling: 15 })
+    expect(applyEncounter(g, ENCOUNTER_BY_ID.wandererTrade, rng)).toContain('护仓')
+    g.day = 360
+    g.phase = 'quota'
+    expect(applyAction(g, { type: 'QUOTA_RESOLVE', pay: true, plan: { qingling: 15 } }).ok).toBe(true)
+    expect(g.inventory).toEqual(reserved)
+    expect(applyEvent(g, bird, rng)).toContain('花会预留')
+    expect(applyAction(g, { type: 'COMMISSION_ABANDON' }).ok).toBe(true)
+    applyEvent(g, bird, rng)
+    expect(g.inventory.xiaoguang + g.inventory.shuangyue).toBe(3)
+  })
+
+  it('十个主题都有各自的重逢后续，中途重办不提前解锁尾声', () => {
+    expect(new Set(Object.values(FAIRS).flatMap(f => [f.text, f.reunion])).size).toBe(20)
+    const g = collector()
+    g.day = 661
+    g.storyFairs = FAIR_IDS.slice(0, -1)
+    g.letterDew = 8
+    const [last, ...replays] = fairOffers(g)
+    expect(fairDetails(g, last)?.finale).toBe(true)
+    for (const offer of replays) {
+      const s = structuredClone(g)
+      const info = fairDetails(s, offer)!
+      expect(info).toMatchObject({ repeat: true, finale: false, dew: 0 })
+      s.inventory[offer.herb] = s.inventory[offer.extra!.herb] = 2
+      expect(accept(s, offer.id).ok).toBe(true)
+      expect(s.log.some(entry => entry.text === info.story)).toBe(false)
+      expect(deliver(s).ok).toBe(true)
+      expect(s.log[0].text).toBe(FAIRS[info.fair].reunion)
+      expect(s.storyFairs).toEqual(g.storyFairs)
+      expect(s.letterDew).toBe(8)
+      expect(s.resources.stones).toBe(3400)
+    }
+  })
+
   it('切换月份前已选定的主题和两组父本提示保留，放弃不结算，过期编号失效', () => {
     const g = collector()
     const offer = fairOffers(g).find(o => o.reward.kind === 'dew' && o.reward.fair === 'dawn')!
@@ -269,6 +356,29 @@ describe('山中花会', () => {
     expect(g.storyFairs).toEqual(['dawn'])
     expect(accept(g).ok).toBe(true)
     expect(validate(g)).toBeNull()
+  })
+
+  it('费用提示按现价计算一笔真实可卖的余量，预览也留出两种花和月末定额', () => {
+    const g = collector()
+    const offer = fairOffers(g)[0]
+    g.inventory.xuanshen = 0
+    g.inventory.qingling = 15
+    g.resources.stones = 1190
+    const hint = () => fairDetails(g, offer)!.funding
+    expect(hint()).toContain('暂无余粮')
+    g.inventory.qingling += 2
+    expect(hint()).toContain('卖青灵草 2 株可得 8 灵石，还差 2 灵石')
+    expect(accept(g, offer.id).ok).toBe(true)
+    g.market.current = 'sectPurchase'
+    const before = structuredClone(g)
+    expect(hint()).toContain('卖青灵草 2 株可得 12 灵石。')
+    expect(journeyGuidance(g).tips.find(t => t.id === 'commission')?.text).toContain(hint())
+    expect(g).toEqual(before)
+    expect(applyAction(g, { type: 'SELL_HERB', herb: 'qingling', count: 2 }).ok).toBe(true)
+    expect(hint()).toBe('')
+    expect(deliver(g).ok).toBe(true)
+    expect(g.resources.stones).toBe(2)
+    expect(g.inventory.qingling).toBe(15)
   })
 
   it('锁定两种花的余量，缺料、缺钱或处于月末时无扣费或奖励', () => {
@@ -354,6 +464,7 @@ describe('山中花会', () => {
     expect(deliver(g).ok).toBe(true)
     expect(g.resources.stones).toBe(400)
     expect(g.storyFairs).toEqual(past)
+    expect(g.log[0].text).toBe(fairDetails(g, replay)!.story)
     expect(importCode(exportCode(g)).state).toEqual(g)
   })
 

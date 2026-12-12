@@ -72,7 +72,7 @@ endDay:
 |---|---|---|---|---|
 | sparrowGuide | 灵雀引路 | 普通 | inventory +2（境界内随机灵草） | — |
 | stoneVein | 灵石矿脉 | 普通 | stones +15 | — |
-| wandererTrade | 散修易货 | 普通 | bundle [inventory −1, inventory +1]，护仓期只从定额外取草 | — |
+| wandererTrade | 散修易货 | 普通 | bundle [inventory −1, inventory +1]，避开已接花会的预留材料，护仓期另留定额 | — |
 | hermitSeeds | 神秘修士赠种 | 特殊 | seed（境界内最高档）×2 | 山道尽头似有人影伫立，袖间隐有种子清香 |
 | fieldMutation | 灵田异变 | 特殊 | 当茬保底变异，无合适田则赠种，目标见 encounter-choices §3.3 | 夜里田垄灵光隐隐，似有异变将生 |
 | youngBeast | 救助幼兽、铜铃引路、送别、白鹿归来 | 特殊 | 自动结算按[当前章节第一项](encounter-choices.md) | 由 `encounter.beastPath` 决定本次伏笔和事件名 |
@@ -135,7 +135,7 @@ loading / empty / error / no-permission 状态不适用：无新界面与请求�
 
 | 场景 | 行为 |
 |---|---|
-| 空仓或护仓后无可用整株 | 易货整笔跳过。日志与加速记录说明原因，护仓规则见 economy §3.3。 |
+| 空仓、花会预留或护仓后无可用整株 | 易货整笔跳过。日志与加速记录说明原因，护仓规则见 economy §3.3。 |
 | 灵田异变或上古灵泉遇到空田 | 自动结算按抉择第一项赠种，正常计冷却或限次 |
 | 特殊档全冷却 / 传说用尽 | 档内池空无事，不降级 |
 | 月末日终 | 不掷新队列不出预告；已入队者下次日结算兑现 |

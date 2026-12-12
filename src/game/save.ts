@@ -1,13 +1,13 @@
-// 存档（save.md）：localStorage 唯一读写点；版本校验、Base64 导码、损坏恢复。
-// UI 与 store 禁止直用 localStorage。storage 参数默认注入，测试传内存实现。
+// 存档（save.md）：版本校验、Base64 导码、损坏恢复。
+// 存档读写默认使用 localStorage，测试可传入内存实现。
 import { realDayIndex } from './clock'
 import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
 import { isCorrectChoice } from './quiz'
+import { SAVE_KEY } from './saveStorage'
 import { grade } from './srs'
 import type { GameState, HerbId, ReasonCode } from './types'
 
-// 键名与版本号解耦：保持 v1 键名避免玩家丢档，版本演进只走 SAVE_VERSION + migrations
-export const SAVE_KEY = 'lingzhiji.save.v1'
+export { SAVE_KEY } from './saveStorage'
 export const SAVE_VERSION = 14
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档

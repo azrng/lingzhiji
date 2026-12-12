@@ -65,11 +65,13 @@ src/
 │  ├─ economy.ts         # 坊市 / 定额 / 资源钳制（economy.md）
 │  ├─ progression.ts     # 修为 / 突破 / 解锁（progression.md）
 │  ├─ rng.ts             # 可播种随机数（§6）
-│  └─ save.ts            # localStorage 唯一读写点 + 导入导出（save.md）
+│  ├─ save.ts            # 存档校验、迁移、读写与导入导出（save.md）
+│  └─ saveStorage.ts     # 存档键和启动页、覆盖确认所需的只读快照
 ├─ data/words/           # 四级、六级词库 JSON（已备置）
 ├─ stores/               # useGameStore（Zustand）
 ├─ components/           # TopBar / FieldGrid / ActionPanel / DayLog / QuizModal / MarketPanel / QuotaModal / EventToast / MilestoneScreen
 ├─ screens/              # StartScreen / GameScreen
+├─ App.tsx               # 启动页与游戏入口切换
 └─ styles/theme.css      # 由 design-system.yaml 同步的 Tailwind @theme 变量（§7）
 ```
 
@@ -78,6 +80,7 @@ src/
 - **game 层**：只依赖入参状态与 constants，产出新状态与日志；可被单测、模拟器、UI 三方复用
 - **store 层**：持有 GameState，暴露 `dispatch(action)`；调用 game 层纯函数，成功后落状态并持久化
 - **UI 层**：只读渲染 + dispatch；不计算业务规则，不直接读写 localStorage
+- 生产环境的启动页独立渲染。开始、继续或导入存档时再加载游戏界面、引擎与四、六级词库，资源加载成功后才执行存档操作。
 
 ## 5. 数据流与调用约定
 

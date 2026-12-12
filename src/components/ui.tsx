@@ -105,7 +105,7 @@ export function Modal({
   title, onClose, children, wide = false,
 }: {
   title: string
-  onClose: () => void
+  onClose?: () => void
   children: ReactNode
   wide?: boolean
 }) {
@@ -117,9 +117,9 @@ export function Modal({
       <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`bg-gray-50 rounded-2xl shadow-lg w-full ${wide ? 'max-w-2xl' : 'max-w-md'} flex flex-col max-h-[88vh]`}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
           <h3 className="font-serif text-lg text-info-600 tracking-widest">{title}</h3>
-          <button onClick={onClose} aria-label={`关闭${title}`} className="text-gray-500 hover:text-gray-700 text-xl leading-none min-w-11 min-h-11">
+          {onClose && <button onClick={onClose} aria-label={`关闭${title}`} className="text-gray-500 hover:text-gray-700 text-xl leading-none min-w-11 min-h-11">
             ×
-          </button>
+          </button>}
         </div>
         <div className="px-6 py-5 overflow-y-auto">{children}</div>
       </div>

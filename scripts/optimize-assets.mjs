@@ -10,12 +10,17 @@ import sharp from 'sharp'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const pub = join(root, 'public', 'assets')
 const backup = join(root, 'design', 'original-assets')
+const portraits = ['character-bookworm', 'character-eldest-brother', 'character-junior-brother', 'character-junior-sister-v2', 'character-old-herbalist', 'character-senior-brother-v2', 'character-senior-sister-v2', 'character-sweeping-monk']
 
 // half = 降采样 50%（lanczos3）；q 为 WebP 质量；in 可省略（默认 public/assets 下同名文件）
 const SPEC = [
   // 角色立绘：1024x1536 显示最大 390px 高（开始页预览），减半后仍有 ~2x retina 余量
-  ...['character-bookworm', 'character-eldest-brother', 'character-junior-brother', 'character-junior-sister-v2', 'character-old-herbalist', 'character-senior-brother-v2', 'character-senior-sister-v2', 'character-sweeping-monk']
-    .map(n => ({ file: `${n}.png`, half: [512, 768], q: 85 })),
+  ...portraits.map(n => ({ file: `${n}.png`, half: [512, 768], q: 85 })),
+  // 选角卡片按原立绘显示比例保留顶部 82px，输出 2 倍分辨率。
+  ...portraits.map(n => ({
+    file: `${n}.png`, in: join(backup, `${n}.png`), out: join(pub, `${n}-thumb.webp`),
+    crop: { left: 0, top: 0, width: 1024, height: 600 }, half: [280, 164], q: 82,
+  })),
   // 雪碧图：Sprite 百分比定位，减半仅当网格整除保持（1536x1024/3x2、1024x1536/4x6、1280x256/5x1）
   { file: 'spirit-herbs-sheet.png', half: [768, 512], q: 85 },
   { file: 'spirit-herbs-growth-sheet.png', half: [512, 768], q: 85 },

@@ -1,11 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import App from './App'
 import './styles/theme.css'
 
 // 开发预览不加载正式游戏模块，避免触发存档监听或读取。
 async function start() {
   const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).has('journeyPreview')
-  const Screen = preview ? (await import('./screens/JourneyPrototype')).default : (await import('./App')).default
+  const Screen = preview ? (await import('./screens/JourneyPrototype')).default : App
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Screen />

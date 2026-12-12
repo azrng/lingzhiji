@@ -1,17 +1,24 @@
 import { useState, type KeyboardEvent } from 'react'
 import { assetUrl } from '../assetUrl'
 import { characters } from '../game/characters'
-import { SAVE_KEY } from '../game/save'
+import { readStoredSave } from '../game/saveStorage'
+import type { CharacterId } from '../game/types'
 import { REASON_TEXT } from '../components/reasonText'
 import { Btn, ConfirmOverlay, Modal } from '../components/ui'
-import { useGameStore } from '../stores/useGameStore'
+
+export type EntryRequest =
+  | { kind: 'new'; characterId: CharacterId; previousSave: string | null }
+  | { kind: 'continue' }
+  | { kind: 'import'; code: string; previousSave: string | null }
 
 // 启动页负责选择本局形象；所选立绘会同步到游戏中的弟子头像与结算画面。
-export default function StartScreen() {
+export default function StartScreen({ onEnter }: {
+  onEnter: (request: EntryRequest) => Promise<{ ok: boolean; reason?: string }>
+}) {
   // 默认选中上次选择的形象：从现有存档读 characterId（开始修行时写入），无档或角色已下线回落首卡
   const [characterId, setCharacter] = useState(() => {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SAVE_KEY) : null
+      const raw = readStoredSave()
       const saved: string | null | undefined = raw ? JSON.parse(raw)?.game?.characterId : undefined
       return characters.find((c) => c.id === saved)?.id ?? characters[0].id
     } catch {
@@ -21,21 +28,12 @@ export default function StartScreen() {
   })
   const [importOpen, setImportOpen] = useState(false)
   const [code, setCode] = useState('')
-  const [importError, setImportError] = useState('')
-  // 继续修行失败提示：嵌入式 webview 原生对话框行为不可控（同 ui.tsx ConfirmOverlay 口径），走页内提示
-  const [continueError, setContinueError] = useState('')
+  const [entryError, setEntryError] = useState('')
+  const [pending, setPending] = useState(false)
   // 覆盖确认（游戏内弹窗替代原生 confirm）：开始新修行 / 导入存档都会覆盖现有档
-  const [confirmStart, setConfirmStart] = useState(false)
-  const [confirmImport, setConfirmImport] = useState(false)
-  const startNew = useGameStore((s) => s.startNew)
-  const continueSaved = useGameStore((s) => s.continueSaved)
-  const importSaved = useGameStore((s) => s.importSaved)
-  let hasSave = false
-  try {
-    hasSave = typeof localStorage !== 'undefined' && localStorage.getItem(SAVE_KEY) !== null
-  } catch {
-    // 浏览器禁用存储时仍允许进入游戏，保存失败由游戏状态提示。
-  }
+  const [confirmStart, setConfirmStart] = useState<string | null>(null)
+  const [confirmImport, setConfirmImport] = useState<string | null>(null)
+  const hasSave = readStoredSave() !== null
   const selected = characters.find((character) => character.id === characterId) ?? characters[0]
 
   // WebKit 的原生单选组在首尾不循环。保留原生控件，统一四个方向键的行为。
@@ -54,11 +52,29 @@ export default function StartScreen() {
     next.click()
   }
 
-  // 导入动作被开始覆盖确认与导入弹窗两处调用，提取为局部函数
-  const doImport = () => {
-    const result = importSaved(code)
-    if (!result.ok) setImportError(result.reason === 'SAVE_FAILED' ? '保存失败，请检查浏览器存储并保留存档码。原存档未被覆盖。' : `${REASON_TEXT[result.reason ?? 'BAD_SHAPE'] ?? '存档码无效'}，原存档未被覆盖。`)
+  const enter = async (request: EntryRequest) => {
+    if (pending) return
+    setPending(true)
+    setEntryError('')
+    try {
+      const { ok, reason } = await onEnter(request)
+      if (ok) return
+      if (reason === 'GAME_LOAD_FAILED') {
+        setEntryError('游戏资源加载失败。请检查网络后重试，若仍失败请刷新页面。')
+      } else if (reason === 'SAVE_CHANGED') {
+        setEntryError('存档已有更新，请核对后重新操作。')
+      } else if (request.kind === 'import') {
+        setEntryError(reason === 'SAVE_FAILED'
+          ? '保存失败，请检查浏览器存储并保留存档码。原存档未被覆盖。'
+          : `${REASON_TEXT[reason ?? 'BAD_SHAPE'] ?? '存档码无效'}，原存档未被覆盖。`)
+      } else {
+        setEntryError(`${REASON_TEXT[reason ?? 'NO_SAVE'] ?? '存档无法读取'}。可开始新修行，或导入之前导出的存档码。`)
+      }
+    } finally {
+      setPending(false)
+    }
   }
+  const closeImport = () => { setImportOpen(false); setEntryError('') }
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-primary-100 text-gray-800">
@@ -71,7 +87,7 @@ export default function StartScreen() {
             <div aria-hidden="true" className="absolute -right-16 bottom-10 h-64 w-64 rounded-full border border-white/50" />
             <span className="relative z-10 rounded-full border border-primary-200 bg-white/55 px-4 py-1 text-xs tracking-[.24em] text-primary-700">青云宗 · 灵植堂</span>
             {selected.image ? (
-              <img key={selected.id} src={selected.image} alt={selected.name} className="relative z-10 my-1 h-[270px] max-w-full object-contain drop-shadow-[0_16px_12px_rgba(45,69,55,.16)] sm:h-[320px] lg:h-[390px]" />
+              <img key={selected.id} src={selected.image} alt={selected.name} fetchPriority="high" className="relative z-10 my-1 h-[270px] max-w-full object-contain drop-shadow-[0_16px_12px_rgba(45,69,55,.16)] sm:h-[320px] lg:h-[390px]" />
             ) : (
               // 立绘未交付的过渡态：预览区放大徽记占位（T37），交付后随 characters.ts 点亮
               <span key={selected.id} aria-hidden="true" className="relative z-10 my-1 flex h-[270px] w-full items-center justify-center text-8xl drop-shadow-[0_16px_12px_rgba(45,69,55,.16)] sm:h-[320px] lg:h-[390px]">{selected.emblem}</span>
@@ -107,11 +123,11 @@ export default function StartScreen() {
                     key={character.id}
                     className={`group relative min-h-[150px] cursor-pointer rounded-2xl border p-2 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500 has-[:focus-visible]:ring-offset-2 sm:p-3 ${active ? 'border-primary-500 bg-primary-50 shadow-md' : 'border-gray-200 bg-white/70 hover:border-primary-300 hover:bg-white'}`}
                   >
-                    <input type="radio" name="character" value={character.id} checked={active} onChange={() => setCharacter(character.id)}
+                    <input type="radio" name="character" value={character.id} checked={active} disabled={pending} onChange={() => setCharacter(character.id)}
                       className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
                     <span className={`flex h-[82px] items-start justify-center overflow-hidden rounded-xl bg-gradient-to-br ${character.tone}`}>
                       {character.image ? (
-                        <img src={character.image} alt="" aria-hidden="true" className="h-[210px] max-w-none object-contain transition-transform group-hover:scale-[1.03]" />
+                        <img src={character.thumbnail ?? character.image} alt="" aria-hidden="true" loading="lazy" decoding="async" className={`max-w-none shrink-0 transition-transform group-hover:scale-[1.03] ${character.thumbnail ? 'h-full w-[140px] object-cover' : 'h-[210px] object-contain'}`} />
                       ) : (
                         // 立绘未交付（T37 过渡态）：emoji 徽记兜底，PNG 填回 characters.ts 即点亮
                         <span aria-hidden="true" className="flex h-full w-full items-center justify-center text-4xl transition-transform group-hover:scale-110">{character.emblem}</span>
@@ -125,58 +141,55 @@ export default function StartScreen() {
             </div>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Btn onClick={() => {
-                if (hasSave) { setConfirmStart(true); return }
-                startNew(characterId)
+              <Btn disabled={pending} onClick={() => {
+                const previousSave = readStoredSave()
+                if (previousSave !== null) { setConfirmStart(previousSave); return }
+                void enter({ kind: 'new', characterId, previousSave })
               }} className="!min-h-12 !flex-1 !px-8 !py-2.5">以此形象开始修行</Btn>
-              {hasSave && <Btn variant="secondary" onClick={() => {
-                const result = continueSaved()
-                if (!result.ok && result.reason && result.reason !== 'NO_SAVE') {
-                  setContinueError(`${REASON_TEXT[result.reason] ?? '存档无法读取'}。可从开始画面重置，或导入之前导出的存档码。`)
-                } else {
-                  setContinueError('')
-                }
-              }} className="!min-h-12 !px-5 !py-2.5">继续修行</Btn>}
+              {hasSave && <Btn variant="secondary" disabled={pending} onClick={() => void enter({ kind: 'continue' })} className="!min-h-12 !px-5 !py-2.5">继续修行</Btn>}
             </div>
             {hasSave && <p className="mt-3 text-center text-xs text-gray-500">继续修行将使用已有存档中的形象</p>}
-            {continueError && <p role="alert" className="mt-3 text-center text-sm text-error-500">{continueError}</p>}
-            <button type="button" onClick={() => setImportOpen(true)} className="mt-3 min-h-11 self-center px-4 text-sm text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-600">导入存档码</button>
+            {!importOpen && pending && <p role="status" className="mt-3 text-center text-sm text-gray-600">正在进入灵田…</p>}
+            {!importOpen && entryError && <p role="alert" className="mt-3 text-center text-sm text-error-500">{entryError}</p>}
+            <button type="button" disabled={pending} onClick={() => { setImportOpen(true); setEntryError('') }} className="mt-3 min-h-11 self-center px-4 text-sm text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50">导入存档码</button>
           </div>
         </section>
       </div>
       {importOpen && (
-        <Modal title="导入存档" onClose={() => setImportOpen(false)} wide>
+        <Modal title="导入存档" onClose={pending ? undefined : closeImport} wide>
           <p className="text-sm leading-6 text-gray-700">粘贴之前导出的存档码。导入成功后会覆盖此浏览器中的现有存档。</p>
           <label htmlFor="start-save-code" className="mt-4 block text-sm text-gray-700">存档码</label>
-          <textarea id="start-save-code" value={code} onChange={(e) => { setCode(e.target.value); setImportError('') }} placeholder="粘贴灵植记存档码" className="mt-2 h-28 w-full rounded-lg border border-gray-300 bg-gray-100 p-3 text-sm" />
-          {importError && <p role="alert" className="mt-2 text-sm text-error-500">{importError}</p>}
+          <textarea id="start-save-code" value={code} readOnly={pending} onChange={(e) => { setCode(e.target.value); setEntryError('') }} placeholder="粘贴灵植记存档码" className="mt-2 h-28 w-full rounded-lg border border-gray-300 bg-gray-100 p-3 text-sm" />
+          {pending && <p role="status" className="mt-2 text-sm text-gray-600">正在载入存档…</p>}
+          {entryError && <p role="alert" className="mt-2 text-sm text-error-500">{entryError}</p>}
           <div className="mt-4 flex flex-wrap justify-end gap-3">
-            <Btn variant="secondary" onClick={() => setImportOpen(false)}>取消</Btn>
-            <Btn disabled={!code.trim()} onClick={() => {
-              if (hasSave) { setConfirmImport(true); return }
-              doImport()
+            <Btn variant="secondary" disabled={pending} onClick={closeImport}>取消</Btn>
+            <Btn disabled={pending || !code.trim()} onClick={() => {
+              const previousSave = readStoredSave()
+              if (previousSave !== null) { setConfirmImport(previousSave); return }
+              void enter({ kind: 'import', code, previousSave })
             }}>导入并继续</Btn>
           </div>
         </Modal>
       )}
-      {confirmStart && (
+      {confirmStart !== null && (
         <ConfirmOverlay
           title="开始新修行"
           body="开始新修行会覆盖现有存档，确定继续吗？"
           confirmText="覆盖并开始"
           tone="danger"
-          onConfirm={() => { setConfirmStart(false); startNew(characterId) }}
-          onCancel={() => setConfirmStart(false)}
+          onConfirm={() => { setConfirmStart(null); void enter({ kind: 'new', characterId, previousSave: confirmStart }) }}
+          onCancel={() => setConfirmStart(null)}
         />
       )}
-      {confirmImport && (
+      {confirmImport !== null && (
         <ConfirmOverlay
           title="导入存档"
           body="导入成功后会覆盖浏览器中的现有存档，确定继续吗？原存档可先导出留底。"
           confirmText="覆盖并导入"
           tone="danger"
-          onConfirm={() => { setConfirmImport(false); doImport() }}
-          onCancel={() => setConfirmImport(false)}
+          onConfirm={() => { setConfirmImport(null); void enter({ kind: 'import', code, previousSave: confirmImport }) }}
+          onCancel={() => setConfirmImport(null)}
         />
       )}
     </main>

@@ -6,6 +6,7 @@ import { convertRate, sellPrice } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
 import { HerbSprite } from './ui'
+import StoryHeading from './StoryHeading'
 
 // 灵植图鉴（herb-codex.md §3.4，T56）：只读收集——按境界分组、三态条目（剪影/详情/变异徽记）。
 // T72 场景化（scenes.md §2.2）：弹层改挂洞府「图鉴」页签，逻辑零改动。
@@ -38,23 +39,23 @@ export default function CodexContent() {
   }
 
   return (
-    <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
-      <div className="rounded-xl border border-gold bg-gold-pale px-4 py-3 text-sm text-gold-ink flex flex-wrap gap-x-2 items-center justify-between">
+    <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-2 py-4 sm:px-6 sm:py-5 tabular-nums">
+      <div className="border-l-2 border-gold bg-gray-100/70 rounded-r-lg px-3 py-2 text-sm text-gold-ink flex flex-wrap gap-x-2 items-center justify-between">
         <span>收集 <b>{unlocked} / {HERBS.length}</b> 种灵植</span>
         <span className={mutated === 0 ? 'opacity-50' : ''}>✨ {mutated === HERBS.length ? '异株集齐' : '变异'} <b>{mutated} / {HERBS.length}</b> 种</span>
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 sm:gap-x-3 text-sm text-gray-600">
         <span>杂交灵植：发现 {foundHybrids}/{HYBRIDS.length} · 已培育 {raisedHybrids}/{HYBRIDS.length}</span>
         {letters.length > 0 && <button type="button" onClick={() => showGroup(repliesRef.current)}
-          className="min-h-11 text-xs text-gold-ink underline underline-offset-2">读回信 {letters.length}/{REPLY_TOTAL}</button>}
+          className="min-h-11 text-sm text-primary-600 underline decoration-primary-400 underline-offset-4 hover:text-primary-800">读回信 {letters.length}/{REPLY_TOTAL}</button>}
         {g.storyFairs.length > 0 && <button type="button" onClick={() => showGroup(fairsRef.current)}
-          className="min-h-11 text-xs text-gold-ink underline underline-offset-2">花会小记 {g.storyFairs.length}/{FAIR_IDS.length}</button>}
+          className="min-h-11 text-sm text-primary-600 underline decoration-primary-400 underline-offset-4 hover:text-primary-800">花会小记 {g.storyFairs.length}/{FAIR_IDS.length}</button>}
         {foundHybrids > 0 && (
           <button type="button" onClick={() => showGroup(hybridGroupRef.current)}
-            title="查看杂交灵植和异株故事" className="min-h-11 text-xs text-primary-700 underline underline-offset-2">查看故事 {stories.filter(item => item.text).length}/{stories.length}</button>
+            title="查看杂交灵植和异株故事" className="min-h-11 text-sm text-primary-600 underline decoration-primary-400 underline-offset-4 hover:text-primary-800">查看故事 {stories.filter(item => item.text).length}/{stories.length}</button>
         )}
       </p>
-      <div className="flex flex-col gap-4 mt-4 max-h-96 overflow-y-auto pr-1">
+      <div className="flex flex-col gap-4 mt-2 max-h-96 overflow-y-auto pr-1">
         {realms.map((r) => (
           <div key={r} ref={r === hybridRealm ? hybridGroupRef : undefined} tabIndex={r === hybridRealm ? -1 : undefined}>
             <div className="text-xs text-gray-500 tracking-widest mb-1.5">{REALM_NAMES[r]}</div>
@@ -66,39 +67,39 @@ export default function CodexContent() {
           </div>
         ))}
         {letters.length > 0 && (
-          <section ref={repliesRef} tabIndex={-1} aria-label="山中回信" className="space-y-2">
+          <section ref={repliesRef} tabIndex={-1} aria-label="山中回信" className="space-y-3">
             {letters.map(letter => (
-              <article key={`${letter.art}-${letter.number}`} className="rounded-xl bg-gray-100 px-3 py-3">
-                <h4 className="text-sm font-medium text-gold-ink">{letter.sender} · 第 {letter.number} 封回信</h4>
-                <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{letter.reply}</p>
-                <p className="mt-1 text-right text-xs text-gray-600">《{letter.title}》</p>
+              <article key={`${letter.art}-${letter.number}`} className="rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
+                <StoryHeading scene={letter} title={`${letter.sender} · 第 ${letter.number} 封回信`} />
+                <p className="px-3 pt-3 sm:px-5 font-serif text-base leading-relaxed text-gray-800">{letter.reply}</p>
+                <p className="px-3 py-2 sm:px-5 text-right text-sm text-gray-600">《{letter.title}》</p>
               </article>
             ))}
           </section>
         )}
         {g.storyFairs.length > 0 && (
-          <section ref={fairsRef} tabIndex={-1} aria-label="花会小记" className="space-y-2">
-            {g.storyFairs.length === FAIR_IDS.length && <div className="rounded-xl border border-gold bg-gold-pale px-3 py-3">
-              <h4 className="font-serif text-sm font-medium text-gold-ink">{FAIR_ENDING_TITLE}</h4>
-              <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{FAIR_ENDING}</p>
+          <section ref={fairsRef} tabIndex={-1} aria-label="花会小记" className="space-y-3">
+            {g.storyFairs.length === FAIR_IDS.length && <div className="rounded-xl overflow-hidden border border-gold bg-gray-50">
+              <StoryHeading scene="ending" title={FAIR_ENDING_TITLE} />
+              <p className="p-3 sm:px-5 font-serif text-base leading-relaxed text-gray-800">{FAIR_ENDING}</p>
             </div>}
             {[...g.storyFairs].reverse().map(id => {
               const fair = FAIRS[id]
               return (
-                <article key={id} className="rounded-xl bg-gray-100 px-3 py-3">
-                  <h4 className="flex items-center gap-1 text-sm font-medium text-gold-ink">
-                    {fair.herbs.map(herb => <HerbSprite key={herb} herb={HERB_BY_ID[herb]} size={26} />)}
-                    {fair.title}
-                  </h4>
-                  <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{fair.text}</p>
-                  <p className="mt-1 text-right text-xs text-gray-600">{fair.herbs.map(h => HERB_BY_ID[h].name).join(' · ')}</p>
+                <article key={id} className="rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
+                  <StoryHeading scene={{ fair: id }} title={fair.title} />
+                  <p className="px-3 pt-3 sm:px-5 font-serif text-base leading-relaxed text-gray-800">{fair.text}</p>
+                  <p className="flex flex-wrap items-center justify-end px-3 py-2 sm:px-5 text-sm text-gray-600">
+                    {fair.herbs.map(herb => <HerbSprite key={herb} herb={HERB_BY_ID[herb]} size={32} />)}
+                    {fair.herbs.map(h => HERB_BY_ID[h].name).join(' · ')}
+                  </p>
                 </article>
               )
             })}
           </section>
         )}
       </div>
-      <p className="text-xs text-gray-600 mt-4">每株有 {MUTATION_RATE * 100}% 概率变异。同种灵植累计收获 {FIRST_MUTATION_AT} 株必出首次变异，灵田异变可提前获得。</p>
+      <p className="text-sm leading-5 text-gray-600 mt-3">每株有 {MUTATION_RATE * 100}% 概率变异。同种灵植累计收获 {FIRST_MUTATION_AT} 株必出首次变异，灵田异变可提前获得。</p>
       {g.realm >= 9 && mutated < HERBS.length && (
         <p className="mt-1 text-xs leading-5 text-primary-800">已收过的灵草还缺异株时，选适播季在肥沃田换种，收获必出变异。</p>
       )}

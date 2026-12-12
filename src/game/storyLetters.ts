@@ -98,7 +98,7 @@ export function letterDetails(s: GameState, offer: CommissionOffer) {
     fields.length ? `${fields.map(f => f.id).join('、')} 号空田地力 +1` : '暂无可养护的空田',
   ]
   return {
-    sender, title: `${sender} · ${entry ? (s.storyReplies.includes(art) ? '再信' : '初信') : '回访'}`,
+    art, sender, title: `${sender} · ${entry ? (s.storyReplies.includes(art) ? '再信' : '初信') : '回访'}`,
     request: entry?.request ?? visit, reply: entry?.reply,
     missingInsight: s.resources.insight < LETTER_COST.insight,
     scrollGap: scrollAndDeliveryGap(s),

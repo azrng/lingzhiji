@@ -179,6 +179,7 @@ describe('山中来信', () => {
   it('即使间隔五个月再接也不会重复，十封各有内容，回访继续给回礼且不挤掉回信', () => {
     const g = master()
     const texts = new Set<string>()
+    const illustrations: string[] = []
     for (let n = 0; n <= 10; n++) {
       if (n) {
         nextMonth(g)
@@ -191,6 +192,7 @@ describe('山中来信', () => {
         expect(offer.count).toBe(n < 5 ? 1 : 2)
         expect(offer.extra!.count).toBe(offer.count)
         texts.add(details.reply!)
+        illustrations.push(details.art)
       } else expect(details.reply).toBeUndefined()
       g.inventory[offer.herb] = offer.count
       g.inventory[offer.extra!.herb] = offer.extra!.count
@@ -206,6 +208,7 @@ describe('山中来信', () => {
     const restored = importCode(exportCode(g)).state!
     const letters = receivedLetters(restored)
     expect(letters.map(l => l.reply)).toEqual([...texts].reverse())
+    expect(letters.map(l => l.art)).toEqual(illustrations.reverse())
     for (const art of g.storyArts) expect(letters.filter(l => l.art === art).map(l => l.number)).toEqual([2, 1])
   })
 

@@ -3,7 +3,7 @@ import { assetUrl } from '../assetUrl'
 import { FAIRS, FAIR_ENDING, FAIR_ENDING_TITLE, FAIR_IDS, dewCapacity, fairDetails, fairMissing, letterDetails, REPLY_TOTAL } from '../game/storyLetters'
 import { HERB_BY_ID, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_INSIGHT, SCROLL_PRICE } from '../game/constants'
 import { quotaConverted } from '../game/economy'
-import { commissionGaps, craneGiftText, fairGapHint, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
+import { commissionGaps, craneGiftText, fairCropHint, fairGapHint, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, ConfirmOverlay, HerbSprite } from './ui'
 
@@ -18,7 +18,7 @@ type Receipt = {
 
 type Note = NonNullable<ReturnType<typeof letterDetails> | ReturnType<typeof fairDetails>>
 
-function CommissionNote({ note }: { note: Note }) {
+function CommissionNote({ note, cropHint }: { note: Note; cropHint?: string }) {
   return (
     <div className="basis-full min-w-0">
       <b className="text-sm text-gold-ink">{note.title}</b>
@@ -30,7 +30,7 @@ function CommissionNote({ note }: { note: Note }) {
       </p>
       {'price' in note && note.dew === 0 && <p className="text-xs leading-5 text-gold-ink">灵露已满，可先播种催长再举办。</p>}
       {note.missing && <p className="text-xs leading-5 text-error-500">还差 {note.missing}。</p>}
-      {'funding' in note && note.funding && <p className="text-xs leading-5 text-primary-700">{note.funding}</p>}
+      {'funding' in note && note.funding && <p className="text-xs leading-5 text-primary-700">{cropHint || note.funding}</p>}
     </div>
   )
 }
@@ -145,7 +145,7 @@ export default function CommissionContent() {
         {active && preview ? (
           <>
             <div ref={activeCard} tabIndex={-1} className="scroll-m-3 flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
-              {note && <CommissionNote note={note} />}
+              {note && <CommissionNote note={note} cropHint={fair?.missing ? fairCropHint(g) : undefined} />}
               <div className="basis-full space-y-1">
                 {activeItems.map(item => {
                   const herb = HERB_BY_ID[item.herb]

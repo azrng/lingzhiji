@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { commissionGaps, fairGapHint, offerRewardText, snapshot } from '../commissions'
-import { ENCOUNTER_BY_ID, EVENTS, MUTATION_STORIES } from '../constants'
+import { commissionGaps, fairCropHint, fairCropPlan, fairGapHint, offerRewardText, snapshot } from '../commissions'
+import { ENCOUNTER_BY_ID, EVENTS, HERBS, MUTATION_STORIES } from '../constants'
 import { createRng } from '../rng'
 import { autofillQuotaPlan, availableStock, scrollUnneeded } from '../economy'
 import { applyAction, applyEncounter, applyEvent, createInitialState } from '../engine'
@@ -356,6 +356,91 @@ describe('山中花会', () => {
     expect(g.storyFairs).toEqual(['dawn'])
     expect(accept(g).ok).toBe(true)
     expect(validate(g)).toBeNull()
+  })
+
+  it('小额缺口优先利用已有种子和灵露，播种后等收获，入仓才建议卖出', () => {
+    const g = collector()
+    g.day = 361
+    g.inventory.xuanshen = 0
+    g.inventory.qingling = 15
+    g.resources.stones = 1190
+    g.seeds.qingling = 1
+    g.market.current = 'sectPurchase'
+    const offer = fairOffers(g)[0]
+    expect(fairCropPlan(g)).toBeNull()
+    expect(accept(g, offer.id).ok).toBe(true)
+    const before = structuredClone(g)
+    expect(fairCropPlan(g)).toMatchObject({ kind: 'plant', fieldId: 1, herb: 'qingling', days: 1, cost: 0, count: 2, gain: 12 })
+    expect(journeyGuidance(g).tips.some(t => t.text.includes('已有种子，约 1 天成熟'))).toBe(true)
+    expect(g).toEqual(before)
+    expect(applyAction(g, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).ok).toBe(true)
+    expect(fairCropPlan(g, g.fields[1])).toMatchObject({ kind: 'harvest', fieldId: 1, count: 2, ready: false })
+    expect(fairDetails(g, offer)?.sale).toBeNull()
+    expect(applyAction(g, { type: 'END_DAY' }).ok).toBe(true)
+    expect(fairCropHint(g)).toContain('青灵草已成熟')
+    expect(applyAction(g, { type: 'HARVEST', fieldId: 1 }).ok).toBe(true)
+    expect(fairCropPlan(g)).toBeNull()
+    expect(fairDetails(g, offer)?.sale).toMatchObject({ id: 'qingling', count: 2, value: 12 })
+  })
+
+  it('买种筹款计算本田可卖株数，扣种价并留出定额，灵气不足或买不起时不催种', () => {
+    const g = collector()
+    g.day = 361
+    g.resources.stones = 500
+    g.inventory.xuanshen = 0
+    g.inventory.qingling = 12
+    g.resources.qi = 1
+    g.seeds.qingling = 0
+    g.fields[1].fertility = 2
+    expect(accept(g, fairOffers(g)[0].id).ok).toBe(true)
+    expect(fairCropPlan(g, g.fields[1])).toMatchObject({ herb: 'qingling', days: 1, count: 6, cost: 5, gain: 19 })
+    g.resources.stones = 0
+    for (const h of HERBS) g.seeds[h.id] = 0
+    expect(fairCropPlan(g)).toBeNull()
+    g.seeds.qingling = 1
+    expect(fairCropPlan(g)).toMatchObject({ herb: 'qingling', cost: 0, count: 6, gain: 24 })
+    g.resources.qi = 0
+    expect(fairCropPlan(g)).toBeNull()
+  })
+
+  it('加速落在月末时先缴纳本月定额，再估算收成可卖的部分', () => {
+    const g = collector()
+    g.day = 388
+    g.resources.stones = 1190
+    g.inventory.xuanshen = 0
+    g.inventory.qingling = 15
+    g.seeds.qingling = 1
+    g.market.current = 'sectPurchase'
+    expect(accept(g, fairOffers(g)[0].id).ok).toBe(true)
+    expect(fairCropPlan(g)).toMatchObject({ herb: 'qingling', days: 1, count: 2 })
+    g.day = 389
+    // 当天播青灵草，次日加速结束已进入定额结算，这一茬不够下月留足 15 株再出售。
+    expect(fairCropPlan(g)?.herb).not.toBe('qingling')
+    g.inventory.qingling = 14
+    expect(fairCropPlan(g)).toBeNull()
+    g.inventory.qingling = 15
+    Object.assign(g.fields[0], { status: 'growing', progress: 3, herb: 'qingling', curYield: 6 })
+    expect(fairCropPlan(g)?.kind).not.toBe('harvest')
+    g.fields[0].status = 'mature'
+    expect(fairCropPlan(g)).toMatchObject({ kind: 'harvest', ready: true, count: 2 })
+  })
+
+  it('先备花再筹款，田中杂交草只计算补齐材料后的余量', () => {
+    const g = collector()
+    g.inventory.xuanshen = 0
+    g.inventory.qingling = 15
+    g.resources.stones = 1100
+    const offer = fairOffers(g)[0]
+    expect(accept(g, offer.id).ok).toBe(true)
+    g.inventory.xiaoguang = 0
+    expect(fairCropPlan(g)).toBeNull()
+    Object.assign(g.fields[0], { herb: 'xiaoguang', status: 'mature', curYield: 1 })
+    expect(fairCropPlan(g)?.kind).toBe('plant')
+    g.fields[0].curYield = 2
+    expect(fairCropPlan(g)).toMatchObject({ kind: 'harvest', fieldId: 1, herb: 'xiaoguang', count: 1 })
+    g.resources.stones = 1200
+    expect(fairCropPlan(g)).toBeNull()
+    expect(fairCropHint(g)).toBe('')
   })
 
   it('费用提示按现价计算一笔真实可卖的余量，预览也留出两种花和月末定额', () => {

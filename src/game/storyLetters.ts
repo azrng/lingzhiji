@@ -198,15 +198,18 @@ export function fairOffers(s: GameState, month = monthOf(s.day)): CommissionOffe
 }
 
 // 每种余量都按同一份定额算，不能相加。只举一笔能在坊市照做的交易。
-function fundingHint(s: GameState, offer: CommissionOffer, need: number) {
+function fundingSale(s: GameState, offer: CommissionOffer, need: number) {
   const free = availableStock(s, offer)
   const sales = HERBS.filter(h => free[h.id] > 0).map(({ id, name }) => {
     const price = sellPrice(s, id)
     const count = Math.min(saleSurplus(free, id), Math.ceil(need / price))
-    return { name, count, value: count * price }
+    return { id, name, count, value: count * price }
   }).filter(sale => sale.count > 0)
   // 能补齐时取超出最少的一笔，否则选能补最多的一笔。
-  const best = sales.sort((a, b) => Math.min(need, b.value) - Math.min(need, a.value) || a.value - b.value)[0]
+  return sales.sort((a, b) => Math.min(need, b.value) - Math.min(need, a.value) || a.value - b.value).at(0) ?? null
+}
+
+function fundingHint(best: ReturnType<typeof fundingSale>, need: number) {
   if (!best) return '留出花材和定额后暂无余粮，可跨月筹备。'
   const gap = need - best.value
   return `留足已备花材和定额，按现价卖${best.name} ${best.count} 株可得 ${best.value} 灵石${gap > 0 ? `，还差 ${gap} 灵石` : ''}。`
@@ -221,6 +224,7 @@ export function fairDetails(s: GameState, offer: CommissionOffer) {
   const finale = !repeat && s.storyFairs.length + 1 === FAIR_IDS.length
   const price = first ? FAIR_COST.first : repeat ? FAIR_COST.repeat : FAIR_COST.newTheme
   const balance = s.resources.stones - price
+  const sale = balance < 0 ? fundingSale(s, offer, -balance) : null
   const dew = FAIR_DEW - s.letterDew
   const benefit = [
     repeat ? '重逢故事' : '收录小记', finale && '解锁尾声', first && `灵露上限升至 ${FAIR_DEW} 滴`,
@@ -229,7 +233,7 @@ export function fairDetails(s: GameState, offer: CommissionOffer) {
   return {
     fair, title, request, repeat, first, finale, price, benefit, balance, dew,
     story: repeat ? reunion : text,
-    funding: balance < 0 ? fundingHint(s, offer, -balance) : '',
+    sale, funding: balance < 0 ? fundingHint(sale, -balance) : '',
     missing: balance < 0 ? `${-balance} 灵石` : '',
   }
 }

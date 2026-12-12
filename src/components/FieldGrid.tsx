@@ -2,7 +2,7 @@ import { CSSProperties, ReactNode, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
-import { commissionGaps } from '../game/commissions'
+import { commissionGaps, fairCropPlan } from '../game/commissions'
 import { dewCapacity } from '../game/storyLetters'
 import { seedPrice } from '../game/economy'
 import type { HerbId } from '../game/types'
@@ -229,6 +229,8 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const field = g.fields.find(f => f.id === fid)!
   const visible = HERBS.filter(h => !h.hybrid || g.codex[h.id].unlocked || g.seeds[h.id] > 0)
   const gaps = commissionGaps(g)
+  const plan = fairCropPlan(g, field)
+  const crop = plan?.kind === 'plant' ? plan : null
   const parentFor = (id: HerbId) => gaps.find(item => item.parents?.includes(id))
   // 优先补齐委托和本田可以培育的异株，然后再看邻田搭配和现有种子。
   // 只在开弹窗那一刻定序——就地买种后行位置不变，买完直接点同一行的播种
@@ -239,6 +241,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
       const needed = parentFor(h.id) || gaps.some(item => item.herb === h.id && item.missing > item.expected)
       const pair = hybridPartner(g.fields, fid, h.id)
       if (needed) return pair ? 0 : 1
+      if (crop?.herb === h.id) return 1
       if (seasonalMutation(g, field, h.id)) return 2
       if (pair) return 3
       return g.seeds[h.id] ? 4 : 5
@@ -271,7 +274,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : sAdj === 0 ? '反季免减产' : '反季 −1'
     return (
       <div key={h.id} role="group" aria-label={`${h.name}播种方案`}>
-        <div className="flex items-start gap-3 bg-gray-100 rounded-xl px-3 py-3 sm:items-center">
+        <div className="flex flex-wrap items-start gap-3 bg-gray-100 rounded-xl px-3 py-3 sm:items-center">
           <HerbSprite herb={h} size={40} />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2">
@@ -314,6 +317,9 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
           <Btn onClick={() => { act({ type: 'PLANT', fieldId: fid, herb: h.id }); onClose() }} disabled={!!reason} className="!min-h-11 !px-3">
             播种
           </Btn>
+          {crop?.herb === h.id && <div className="basis-full border-t border-gray-200 pt-2 text-xs leading-5 text-gold-ink">
+            花会筹款 · 预计卖 {crop.count} 株，{crop.cost ? `扣买种费 ${crop.cost} 灵石后` : '用已有种子'}可筹 {crop.gain} 灵石。已留定额，跨月行情可能变化。
+          </div>}
         </div>
         {reason && <div className="text-xs text-warning-500 mt-1 ml-2">{reason}</div>}
         {!h.hybrid && g.realm >= h.realm && g.seeds[h.id] < 1 && (

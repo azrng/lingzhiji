@@ -1,13 +1,13 @@
 // 灵植堂委托（cultivation-commissions.md，M6b）：引擎侧实现（存档 v6 起接真实 GameState）。
 // 月初在 advanceDay 生成选项（境界可播种池 + 确定性 rng，结果入档刷新不重抽）；
 // 接取/交付/放弃为 0 AP 引擎动作。定额储备不在快照单列：视图用 convertRate 对 inventory 求合计（与大殿定额面板 QuotaPanel 同口径）。
-import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, LETTER_COST, QUOTA_TARGET, seasonOf } from './constants'
-import { convertRate, monthOf, quotaConverted, sellPrice } from './economy'
+import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, LETTER_COST, MONTH_DAYS, QUOTA_TARGET, seasonOf } from './constants'
+import { availableStock, convertRate, dayInMonth, monthOf, quotaConverted, saleSurplus, seedPrice, sellPrice } from './economy'
 import { FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
-import { effDays, fieldEstimate, gainQi, hybridForField } from './farming'
+import { effDays, fieldEstimate, gainQi, hybridForField, plantEstimate, plantingQi } from './farming'
 import { addLog } from './log'
 import type { Rng } from './rng'
-import type { CommissionOffer, CommissionReward, CommissionsState, GameState, HerbId, ReasonCode } from './types'
+import type { CommissionOffer, CommissionReward, CommissionsState, Field, GameState, HerbId, ReasonCode } from './types'
 
 export type { CommissionOffer, CommissionReward }
 
@@ -175,6 +175,68 @@ function herbGap(s: GameState, herb: HerbId, count: number) {
 export function commissionGaps(s: GameState, offer = s.commissions.active) {
   if (!offer) return []
   return offerItems(offer).map(({ herb, count }) => herbGap(s, herb, count)).filter(item => item.missing > 0)
+}
+
+// 花材已有着落且暂无余粮时才考虑用空田筹款，不动杂交种。只按本次实际需要支出的种价估算。
+export function fairCropPlan(s: GameState, plot?: Field) {
+  const active = s.commissions.active
+  const fair = active && fairDetails(s, active)
+  if (!fair || fair.balance >= 0 || fair.sale) return null
+  const gaps = commissionGaps(s)
+  if (gaps.some(gap => gap.expected < gap.missing)) return null
+  const need = -fair.balance
+  const free = availableStock(s)
+  const untilQuota = MONTH_DAYS - dayInMonth(s.day)
+  const sellable = (herb: HerbId, amount: number, days: number) => {
+    // 加速到第 30 天会先结算。当前没有任何可售余量，缴足本月就会用尽现货，下月须重新留足定额。
+    if (days > 0 && days >= untilQuota) {
+      if (quotaConverted(free) < QUOTA_TARGET) return 0
+      return Math.max(0, amount - Math.ceil(QUOTA_TARGET / convertRate(HERB_BY_ID[herb])))
+    }
+    return Math.min(amount, saleSurplus({ ...free, [herb]: free[herb] + amount }, herb))
+  }
+  // 已有一块田的余量够补齐时，先等它收成。杂交花要先补足委托才能出售。
+  for (const f of s.fields) {
+    if (!f.herb || (f.status !== 'growing' && f.status !== 'mature')) continue
+    const herb = f.herb
+    const days = f.status === 'mature' ? 0 : Math.max(1, effDays(herb, s.gongfa) - (f.progress ?? 0))
+    const missing = gaps.find(gap => gap.herb === herb)?.missing ?? 0
+    const quantity = Math.max(0, fieldEstimate(f, s.gongfa) - missing)
+    const count = Math.ceil(need / sellPrice(s, herb))
+    if (sellable(herb, quantity, days) >= count) {
+      return { kind: 'harvest' as const, fieldId: f.id, herb, count, ready: f.status === 'mature' }
+    }
+  }
+
+  const plans = []
+  for (const field of plot ? [plot] : s.fields) {
+    if (field.status !== 'empty') continue
+    for (const herb of HERBS) {
+      if (herb.hybrid || herb.realm > s.realm || plantingQi(s, herb.id) > s.resources.qi) continue
+      const cost = s.seeds[herb.id] ? 0 : seedPrice(s, herb.id)
+      if (cost > s.resources.stones) continue
+      const { days, yieldCount, price } = plantEstimate(s, field, herb.id)
+      const count = Math.min(sellable(herb.id, yieldCount, days), Math.ceil((need + cost) / price))
+      const gain = count * price - cost
+      if (gain <= 0) continue
+      // 只比较能填上本场缺口的金额，避免为几块灵石推荐昂贵的长周期作物。
+      const rate = Math.min(need, gain) / days
+      plans.push({ kind: 'plant' as const, fieldId: field.id, herb: herb.id, days, cost, count, gain, rate })
+    }
+  }
+  // 每个生长日可筹得的灵石相同时，优先少花钱、早收获。
+  return plans.sort((a, b) => b.rate - a.rate || a.cost - b.cost || a.days - b.days).at(0) ?? null
+}
+
+export function fairCropHint(s: GameState) {
+  const plan = fairCropPlan(s)
+  if (!plan) return ''
+  if (plan.kind === 'harvest') {
+    const when = plan.ready ? '已成熟' : '成熟后'
+    return `${plan.fieldId} 号田的${HERB_BY_ID[plan.herb].name}${when}，留出花材和定额，按现价预计卖 ${plan.count} 株就够了。`
+  }
+  const seed = plan.cost ? `买种需 ${plan.cost} 灵石` : '已有种子'
+  return `可在 ${plan.fieldId} 号田种${HERB_BY_ID[plan.herb].name}，${seed}，约 ${plan.days} 天成熟。按现价留足定额后预计可筹 ${plan.gain} 灵石。`
 }
 
 // 先利用已种的花或相邻父本，避免玩家为同一份材料再种一轮。

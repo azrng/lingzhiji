@@ -1,4 +1,4 @@
-import { commissionGaps, offerPreview, offerText, offerRewardText } from './commissions'
+import { commissionGaps, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
@@ -86,7 +86,7 @@ function commissionTip(g: GameState): JourneyTip | null {
       return { id: 'commission', text: `委托还差${detail}。${help}`, action: '查看委托' }
     }
     if (fair?.missing && !detail) {
-      return { id: 'commission', text: `「${fair.title}」的花已备齐，举办还差 ${fair.missing}。${fair.funding}`, action: '查看委托' }
+      return { id: 'commission', text: `「${fair.title}」的花已备齐，举办还差 ${fair.missing}。${fairCropHint(g) || fair.funding}`, action: '查看委托' }
     }
     if (letter?.missing && !detail) {
       const hint = !letter.missingInsight ? '可在坊市出售余粮。'

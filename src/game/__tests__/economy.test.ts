@@ -1,6 +1,6 @@
 // 经济单测：折算取整方向、欠缴与收田、应急领种谓词（PRD §9/§10/§16.6）
 import { describe, expect, it } from 'vitest'
-import { autofillQuotaPlan, availableStock, commissionUse, convertRate, saleSurplus, seedPrice } from '../economy'
+import { autofillQuotaPlan, availableStock, commissionUse, convertRate, quotaPrefills, saleSurplus, seedPrice } from '../economy'
 import { applyAction, dispatch, createInitialState } from '../engine'
 
 describe('取整方向（economy.md）', () => {
@@ -372,6 +372,36 @@ describe('月末定额自动预填（T88）', () => {
     s.commissions.active = null
     expect(commissionUse(s, plan)).toBe('')
     expect(saleSurplus(availableStock(s), 'qingling')).toBe(1)
+  })
+
+  it('正好缴足会动用花材时给出最少超额的留花方案，预填不改库存', () => {
+    const s = inv({ ninglu: 8, xuanshen: 1 })
+    s.inventory.shuangyue = 1
+    s.commissions.active = {
+      id: 'fair-55-lantern', herb: 'xiaoguang', count: 2, extra: { herb: 'shuangyue', count: 2 },
+      reward: { kind: 'dew', fair: 'lantern', amount: 8, month: 55 },
+    }
+    const before = structuredClone(s)
+    const choices = quotaPrefills(s)
+    expect(choices.standard).toEqual({ shuangyue: 1 })
+    expect(choices.reserved).toBe('霜月草 1 株')
+    expect(choices.keep).toEqual({ ninglu: 8 })
+    expect(commissionUse(s, choices.keep!)).toBe('')
+    expect(s).toEqual(before)
+    s.inventory.shuangyue = 3
+    expect(quotaPrefills(s).keep).toBeNull()
+    s.inventory.shuangyue = 1
+    s.inventory.ninglu = 7
+    s.inventory.xuanshen = 0
+    expect(quotaPrefills(s).keep).toBeNull()
+  })
+
+  it('普通委托也能保留材料，且不会重复预留可自由使用的同名草', () => {
+    const s = inv({ qingling: 3, ninglu: 8 })
+    s.commissions.active = { id: 'one', herb: 'qingling', count: 3, reward: { kind: 'insight', amount: 30 } }
+    expect(quotaPrefills(s).keep).toEqual({ ninglu: 8 })
+    s.inventory.qingling++
+    expect(quotaPrefills(s)).toMatchObject({ standard: { qingling: 1, ninglu: 7 }, reserved: '', keep: null })
   })
 
   it('空仓库返回空方案', () => {

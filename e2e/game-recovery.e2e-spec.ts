@@ -40,7 +40,7 @@ test('载入另一页的月末库存后清空预填和欠缴确认，按新库�
   await page.getByRole('button', { name: '载入最新存档' }).click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(submit).toBeDisabled()
-  await expect(page.getByText(/最少超额 1 株/)).toBeVisible()
+  await expect(page.getByText(/最少超额 1 当量/)).toBeVisible()
   await fill.click()
   await submit.click()
   await expect(page.getByText('第 3 月 · 第 1 天')).toBeVisible()

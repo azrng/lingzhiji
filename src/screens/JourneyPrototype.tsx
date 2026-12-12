@@ -26,7 +26,7 @@ const SCENES: { id: PreviewScene; label: string }[] = [
 export default function JourneyPrototype() {
   const [state, setState] = useState(() => journeyPreviewService.create('first'))
   const [preset, setPreset] = useState<PreviewPreset>('first')
-  const act = (action: string) => setState((current) => journeyPreviewService.perform(current, action))
+  const act = (action: string, field?: number) => setState((current) => journeyPreviewService.perform(current, action, field))
   const choose = (next: PreviewPreset) => { setPreset(next); setState(journeyPreviewService.create(next)) }
   const firstJourney = journeyPreviewService.firstJourney(state)
 
@@ -62,10 +62,10 @@ export default function JourneyPrototype() {
               <p className="mt-1 text-sm text-gray-700">一方灵土，静待草木生长。</p>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {[1, 2, 3].map((field) => {
-                  const mature = field <= state.matureCount
+                  const mature = state.matureFields.includes(field)
                   const growing = field === 1 && state.step === 2
                   return (
-                    <button key={field} type="button" onClick={() => act(mature ? 'harvest' : 'plant')} className="min-h-56 rounded-2xl border border-primary-200 bg-gray-50/90 px-4 py-5 text-center text-primary-900 shadow-lg">
+                    <button key={field} type="button" onClick={() => act(mature ? 'harvest' : 'plant', field)} className="min-h-56 rounded-2xl border border-primary-200 bg-gray-50/90 px-4 py-5 text-center text-primary-900 shadow-lg">
                       <span className="block text-sm">{field} 号灵田</span>
                       <span className="relative mt-3 inline-flex items-end justify-center">
                         <Sprite sheet="plot-states-sheet.webp" cols={2} rows={2} col={0} row={0} size={105} />

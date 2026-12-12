@@ -87,6 +87,83 @@ describe('花会筹备与月末定额', () => {
     expect(quotaReminder(g)).toBe('')
   })
 
+  it('单田不足时合收补齐，先留足花材，收获一块后按新库存重算', () => {
+    let g = lateFair()
+    g.inventory.qingling = 0
+    g.inventory.chilong = 1
+    g.ap = 2
+    for (const f of g.fields.slice(0, 2)) {
+      Object.assign(f, { status: 'mature', herb: 'ninglu', progress: 6, curYield: 3 })
+    }
+    const before = structuredClone(g)
+    expect(quotaReminder(g)).toContain('今天收 1、2 号田，共需 2 点行动力')
+    expect(g).toEqual(before)
+    g.ap = 1
+    expect(quotaReminder(g)).not.toContain('今天收')
+    g.ap = 2
+    g = dispatch(g, { type: 'HARVEST', fieldId: 2 }).state
+    expect(quotaReminder(g)).toContain('现在可收 1 号田')
+    g = dispatch(g, { type: 'HARVEST', fieldId: 1 }).state
+    expect(quotaReminder(g)).toBe('')
+    expect(quotaReserve(g).usable).toBeGreaterThanOrEqual(15)
+    expect(g.inventory.chilong).toBe(1)
+  })
+
+  it('两块田收同种花材时只预留一次，避免低估可缴数量', () => {
+    const g = lateFair()
+    g.inventory.qingling = 0
+    for (const f of g.fields.slice(0, 2)) {
+      Object.assign(f, { status: 'mature', herb: 'tianxi', progress: 5, curYield: 1 })
+    }
+    expect(quotaReminder(g)).toContain('今天收 1、2 号田')
+    // 低级功法下合收只有两株，都要留给花会。
+    g.gongfa = 2
+    expect(quotaHarvest(g)).toBeNull()
+  })
+
+  it('同一天灌注覆盖多田，今天行动力不足时分两天收获', () => {
+    const g = lateFair()
+    g.inventory.qingling = 0
+    g.day--
+    g.ap = 1
+    g.resources.qi = 1
+    for (const f of g.fields.slice(0, 2)) {
+      Object.assign(f, { status: 'growing', herb: 'ninglu', progress: 4, curYield: 3, dry: 0 })
+    }
+    expect(quotaReminder(g)).toContain('先灌注 1 次，今天收 1 号田，预计第 30 天收 2 号田')
+    const ready = dispatch(g, { type: 'IRRIGATE' }).state
+    const first = dispatch(ready, { type: 'HARVEST', fieldId: 1 }).state
+    const tomorrow = dispatch(first, { type: 'END_DAY' }).state
+    expect(quotaReminder(tomorrow)).toContain('现在可收 2 号田')
+    expect(quotaReminder(dispatch(tomorrow, { type: 'HARVEST', fieldId: 2 }).state)).toBe('')
+  })
+
+  it('最后一天最多收三块，倒推第四块田需要今天催熟', () => {
+    const g = lateFair()
+    g.day--
+    g.ap = 1
+    g.inventory.qingling = 0
+    g.fields = [1, 2, 3, 4].map(id => ({
+      id, status: 'growing', fertility: 1, herb: 'qingling', progress: 3, curYield: 3,
+    }))
+    expect(quotaReminder(g)).toContain('先灌注 1 次，今天收 1 号田，预计第 30 天收 2、3、4 号田')
+    g.ap = 0
+    expect(quotaHarvest(g)).toBeNull()
+    g.ap = 1
+    g.resources.qi = 0
+    expect(quotaHarvest(g)).toBeNull()
+  })
+
+  it('可用两块普通田时不提议拆散等待相融的父本', () => {
+    const g = lateFair()
+    g.resources.qi = 0
+    g.inventory.qingling = 9
+    g.fields.push({ id: 4, status: 'mature', fertility: 1, herb: 'yuejian', curYield: 3 })
+    Object.assign(g.fields[2], { status: 'mature', herb: 'yuejian', curYield: 3 })
+    expect(quotaReminder(g)).toContain('今天收 3、4 号田')
+    expect(quotaReminder(g)).not.toContain('放弃')
+  })
+
   it('等到可收获在第 21 天按留花后的缺口停下，预览与推进后提示一致', () => {
     const g = lateFair()
     g.day = 1700

@@ -210,6 +210,18 @@ export function autofillQuotaPlan(s: GameState, target: number = QUOTA_TARGET): 
   return (plans[over] ?? plans[below]).herbs
 }
 
+// 保留原来的最小超额方案。只有它会占用材料且余粮够缴时，才需要第二份预填。
+// 余粮已经扣过预留，试算时不再计入活跃委托。
+export function quotaPrefills(s: GameState) {
+  const standard = autofillQuotaPlan(s)
+  const reserved = commissionUse(s, standard)
+  const free = availableStock(s)
+  const keep = reserved && quotaConverted(free) >= QUOTA_TARGET
+    ? autofillQuotaPlan({ ...s, inventory: free, commissions: { ...s.commissions, active: null } })
+    : null
+  return { standard, reserved, keep, free }
+}
+
 // 月末定额结算（economy.md §3.3）：pay=true 时按 plan 缴纳（需足额），否则按欠缴规则处罚
 export function resolveQuota(
   s: GameState,
@@ -238,8 +250,8 @@ export function resolveQuota(
     }
     s.resources.contribution += 10
     s.month.unpaidStreak = 0
-    s.month.ledger.push({ month, paid: true, detail: `足额缴纳（${parts.join('、')}，折算 ${converted} 株）` })
-    addLog(s, { kind: 'settle', icon: '🧾', title: `第 ${month} 月定额缴纳`, text: `折算 ${converted} 株，贡献 +10` })
+    s.month.ledger.push({ month, paid: true, detail: `足额缴纳（${parts.join('、')}，折算 ${converted} 当量）` })
+    addLog(s, { kind: 'settle', icon: '🧾', title: `第 ${month} 月定额缴纳`, text: `折算 ${converted} 当量，贡献 +10` })
   } else if (month === 1) {
     // 首月适应期：不罚、不计欠缴；按期缴纳才有贡献（此处为放弃）
     s.month.ledger.push({ month, paid: false, detail: '欠缴（首月适应期免罚）' })

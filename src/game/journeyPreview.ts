@@ -8,7 +8,7 @@ export interface JourneyPreviewState {
   step: number
   skipped: boolean
   tips: JourneyTip[]
-  matureCount: number
+  matureFields: number[]
   foundation: boolean
   hasHybridSeed: boolean
   notice: string
@@ -17,7 +17,7 @@ export interface JourneyPreviewState {
 export interface JourneyPreviewService {
   create: (preset: PreviewPreset) => JourneyPreviewState
   firstJourney: (state: JourneyPreviewState) => FirstJourney | null
-  perform: (state: JourneyPreviewState, action: string) => JourneyPreviewState
+  perform: (state: JourneyPreviewState, action: string, field?: number) => JourneyPreviewState
 }
 
 const FIRST_STEPS: FirstJourney[] = [
@@ -34,10 +34,10 @@ export const journeyPreviewService: JourneyPreviewService = {
     scene: 'field',
     step: preset === 'growing' ? 2 : preset === 'mature' ? 3 : preset === 'busy' ? 4 : 1,
     skipped: preset === 'busy' || preset === 'mutants' || preset === 'letter' || preset === 'fair' || preset.startsWith('foundation'),
-    matureCount: preset === 'busy' ? 2 : preset === 'mature' ? 1 : 0,
+    matureFields: preset === 'busy' ? [1, 2] : preset === 'mature' ? [1] : [],
     tips: preset === 'busy' ? [
       { id: 'mature', text: '2 块灵田已成熟，等待收获。', action: '查看灵田' },
-      { id: 'quota', text: '距月末 9 天，定额还差 5 当量。现在可收 1 号田的青灵草补足。', action: '查看定额' },
+      { id: 'quota', text: '距月末 9 天，定额还差 10 当量。今天收 1、2 号田，共需 2 点行动力。', action: '查看定额' },
       { id: 'commission', text: '委托还差凝露花 2 株（田中预计 3 株）。', action: '查看委托' },
     ] : preset === 'fair' ? [
       { id: 'commission', text: '十封回信已收齐，可选两种杂交草筹办花会。花会小记 0/10。', action: '查看花会' },
@@ -51,26 +51,28 @@ export const journeyPreviewService: JourneyPreviewService = {
     notice: '',
   }),
   firstJourney: (state) => state.skipped || state.step >= FIRST_STEPS.length ? null : FIRST_STEPS[state.step],
-  perform: (state, action) => {
+  perform: (state, action, field) => {
     if (action === 'skip') return { ...state, skipped: true, notice: '已跳过首轮引导，仍可自由修行。' }
     if (action === 'first') {
       if (state.step === 0) return { ...state, scene: 'library', notice: '完成一次模拟功课，获得 1 点灵气。' }
       if (state.step === 1) return { ...state, notice: '点击下方空田，种下青灵草。' }
-      if (state.step === 2) return { ...state, step: 3, matureCount: 1, tips: [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '查看灵田' }], notice: '时光流转，青灵草成熟了。' }
+      if (state.step === 2) return { ...state, step: 3, matureFields: [1], tips: [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '查看灵田' }], notice: '时光流转，青灵草成熟了。' }
       if (state.step === 4) return { ...state, skipped: true, notice: '首轮引导已完成，可以自由修行。' }
       return { ...state, notice: '点击下方成熟灵草收获。' }
     }
     if (action === 'study') return { ...state, scene: 'field', step: Math.max(state.step, 1), notice: '模拟功课完成，灵气 +1。' }
     if (action === 'plant' && state.step === 1) return { ...state, step: 2, notice: '青灵草已播种。' }
-    if (action === 'harvest' && state.step === 3) return { ...state, step: 4, matureCount: 0, tips: [], notice: '已收获青灵草。月末定额需要留存灵草，也可前往坊市出售。' }
-    if (action === 'harvest' && state.matureCount > 0) {
-      const matureCount = state.matureCount - 1
-      // 多项要事示例中收一田青灵草就能补齐缺少的 5 当量。
-      const others = state.tips.filter((tip) => tip.id !== 'mature' && tip.id !== 'quota')
-      const tips = matureCount ? [{ id: 'mature', text: `${matureCount} 块灵田已成熟，等待收获。`, action: '查看灵田' }, ...others] : others
-      return { ...state, matureCount, tips, notice: '模拟收获完成。' }
+    if (action === 'harvest' && state.step === 3) return { ...state, step: 4, matureFields: [], tips: [], notice: '已收获青灵草。月末定额需要留存灵草，也可前往坊市出售。' }
+    if (action === 'harvest' && field && state.matureFields.includes(field)) {
+      const matureFields = state.matureFields.filter(id => id !== field)
+      const tips = state.tips.filter(tip => tip.id !== 'mature' && tip.id !== 'quota')
+      if (matureFields.length) tips.unshift(
+        { id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '查看灵田' },
+        { id: 'quota', text: `距月末 9 天，定额还差 5 当量。现在可收 ${matureFields[0]} 号田的青灵草补足。`, action: '查看定额' },
+      )
+      return { ...state, matureFields, tips, notice: '模拟收获完成。' }
     }
-    if (action === 'quota') return { ...state, notice: '本月定额 15 当量，库存 10 当量。宗门已开始护仓，灵雀和散修只能取走多余灵草。' }
+    if (action === 'quota') return { ...state, notice: `本月定额 15 当量，库存 ${15 - state.matureFields.length * 5} 当量。宗门已开始护仓，灵雀和散修只能取走多余灵草。` }
     if (action === 'commission' && state.tips.some(t => t.action === '查看花会')) {
       return { ...state, scene: 'library', notice: '一河灯火 · 宵光花和霜月草各 2 株。可换主题，接取后可跨月筹备。' }
     }

@@ -961,6 +961,65 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(saved.commissions.active.id).toBe('fair-55-dawn')
   })
 
+  test('月末合收后对比预填，保留霜月草跨月筹办', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      Object.assign(g, { day: 1710, rngState: 2, realm: 9, cultivation: 3324, milestoneShown: true, gongfa: 5, ap: 2 })
+      g.tribulation.status = 'done'
+      g.storyArts = ['night', 'moon', 'crane', 'seasons', 'river']
+      g.storyReplies = [...g.storyArts, ...g.storyArts]
+      for (const id of Object.keys(g.codex)) Object.assign(g.codex[id], { unlocked: true, harvested: 20, mutants: 1 })
+      g.commissions.active = {
+        id: 'fair-55-lantern', herb: 'xiaoguang', count: 2, extra: { herb: 'shuangyue', count: 2 },
+        reward: { kind: 'dew', fair: 'lantern', amount: 8, month: 55 },
+      }
+      g.inventory.shuangyue = 1
+      for (const f of g.fields.slice(0, 2)) {
+        Object.assign(f, { status: 'mature', herb: 'ninglu', progress: 6, dry: 0, halved: false, curYield: 3 })
+      }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true })
+    const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
+    await clickButton(button('继续修行'))
+    const tasks = page.getByRole('region', { name: '当前要事' })
+    await expect(tasks).toContainText('今天收 1、2 号田，共需 2 点行动力')
+    await clickButton(button('收获 · 1 行动力').first())
+    await expect(tasks).toContainText('现在可收 2 号田的凝露花补足')
+    await clickButton(button('收获 · 1 行动力'))
+    await expect(tasks).not.toContainText('定额还差')
+    await clickButton(button('准备好了，结算定额'))
+    const quota = page.getByRole('region', { name: '宗门定额，第 57 月' })
+    const standard = button(/自动预填/)
+    const keep = button(/保留花材/)
+    await expect(standard).toContainText('占用花材 霜月草 1 株')
+    await expect(keep).toContainText('多缴 1 当量')
+    await expect(keep).toContainText('凝露花 ×8')
+    const before = await saved()
+    await clickButton(standard)
+    await expect(quota).toContainText('将用掉委托材料 霜月草 1 株')
+    await clickButton(keep)
+    await expect(keep).toHaveAttribute('aria-pressed', 'true')
+    await expect(quota).not.toContainText('将用掉委托材料')
+    await clickButton(button('减少凝露花缴纳数量'))
+    await expect(keep).toHaveAttribute('aria-pressed', 'false')
+    await expect(button('确认缴纳')).toBeDisabled()
+    expect((await saved()).inventory).toEqual(before.inventory)
+    await clickButton(keep)
+    await expect(quota).toContainText('超额 1 当量')
+    expect(await quota.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await clickButton(button('确认缴纳'))
+    const after = await saved()
+    expect(after.inventory).toMatchObject({ ninglu: 0, shuangyue: 1 })
+    expect(after.commissions.active.id).toBe('fair-55-lantern')
+    expect(after.month.ledger.at(-1).detail).toBe('足额缴纳（凝露花×8，折算 16 当量）')
+    expect(after.day).toBe(1711)
+  })
+
   test('花会筹款从播种到按需出售，误卖花材或定额都可取消', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await startNewGame(page, 'skip')

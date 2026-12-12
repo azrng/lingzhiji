@@ -124,7 +124,7 @@ describe('隔离口径（market-events.md §4.3）', () => {
     s.inventory.ninglu = 15
     expect(applyAction(s, { type: 'QUOTA_RESOLVE', pay: true, plan: { ninglu: 15 } }).ok).toBe(true)
     // 折算 = floor(9/4) × 15 = 30（表价口径）；若误乘 1.8 会是 60
-    expect(s.month.ledger.at(-1)!.detail).toContain('折算 30 株')
+    expect(s.month.ledger.at(-1)!.detail).toBe('足额缴纳（凝露花×15，折算 30 当量）')
     expect(convertRate(HERB_BY_ID.ninglu)).toBe(2)
   })
 

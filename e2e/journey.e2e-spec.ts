@@ -967,10 +967,10 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(saved.commissions.active.id).toBe('fair-55-dawn')
   })
 
-  async function prepareLanternFair(page: Page, forBrew = false) {
+  async function prepareLanternFair(page: Page, fullyStocked = false) {
     await page.setViewportSize({ width: 320, height: 640 })
     await startNewGame(page, 'skip')
-    await page.evaluate(({ key, forBrew }) => {
+    await page.evaluate(({ key, fullyStocked }) => {
       const data = JSON.parse(localStorage.getItem(key)!)
       const g = data.game
       Object.assign(g, { day: 1710, rngState: 2, realm: 9, cultivation: 3324, milestoneShown: true, gongfa: 5, ap: 2 })
@@ -983,7 +983,7 @@ test.describe('灵植记 · 玩家旅程', () => {
         reward: { kind: 'dew', fair: 'lantern', amount: 8, month: 55 },
       }
       g.inventory.shuangyue = 1
-      if (forBrew) {
+      if (fullyStocked) {
         Object.assign(g.inventory, { qingling: 15, shuangyue: 2, xiaoguang: 2 })
         Object.assign(g.resources, { stones: 1200, qi: 2 })
       }
@@ -991,13 +991,58 @@ test.describe('灵植记 · 玩家旅程', () => {
         Object.assign(f, { status: 'mature', herb: 'ninglu', progress: 6, dry: 0, halved: false, curYield: 3 })
       }
       localStorage.setItem(key, JSON.stringify(data))
-    }, { key: SAVE_KEY, forBrew })
+    }, { key: SAVE_KEY, fullyStocked })
     await page.reload()
     const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true })
     const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
     await clickButton(button('继续修行'))
     return { button, saved }
   }
+
+  test('坊市与田间补种共用花会费用确认，取消后继续在原田操作', async ({ page }) => {
+    const { button, saved } = await prepareLanternFair(page, true)
+    const confirm = page.getByRole('alertdialog', { name: '确认购买' })
+    const original = await saved()
+    await clickButton(button('坊市场景'))
+    const market = page.getByRole('region', { name: '坊市场景' })
+    const buy = (name: string) => market.getByRole('group', { name, exact: true }).getByRole('button', { name: '购买' })
+    await expect(market).toContainText('留花后定额 15/15')
+    await clickButton(buy('凝露花种'))
+    await expect(confirm).toContainText('需 11 灵石，余 1189 灵石')
+    await expect(confirm).toContainText('「一河灯火」还差 11 灵石')
+    await expect(button('取消')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(buy('凝露花种')).toBeFocused()
+    await clickButton(buy('聚灵符'))
+    await expect(confirm).toContainText('「一河灯火」还差 80 灵石')
+    await clickButton(button('取消'))
+    expect(await saved()).toEqual(original)
+
+    await clickButton(button('灵田场景'))
+    await clickButton(button('3 号灵田，选择种子'))
+    const row = page.getByRole('group', { name: '凝露花播种方案' })
+    const seed = row.getByRole('button', { name: '购买种子 · 11 灵石' })
+    await clickButton(seed)
+    await expect(confirm).toContainText('需 11 灵石，余 1189 灵石')
+    await page.keyboard.press('Escape')
+    await expect(seed).toBeFocused()
+    expect(await saved()).toEqual(original)
+    await clickButton(seed)
+    await clickButton(button('仍要购买'))
+    const plant = row.getByRole('button', { name: '播种', exact: true })
+    await expect(plant).toBeFocused()
+    const bought = await saved()
+    expect(bought.seeds.ninglu).toBe(1)
+    expect(bought.resources.stones).toBe(1189)
+    expect(bought.fields[2].status).toBe('empty')
+    await clickButton(plant)
+    expect((await saved()).fields[2]).toMatchObject({ status: 'growing', herb: 'ninglu' })
+    await clickButton(button('坊市场景'))
+    await expect(market).toContainText('「一河灯火」还差 11 灵石')
+    await clickButton(buy('聚灵符'))
+    await expect(button('明日生效')).toBeDisabled()
+    expect((await saved()).resources.stones).toBe(1109)
+  })
 
   test('月末开炉留花预览可取消，确认只扣一次，补收后跨月领取', async ({ page }) => {
     const { button, saved } = await prepareLanternFair(page, true)
@@ -1263,6 +1308,29 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(button('交付')).toBeDisabled()
     await expect(buy).toBeDisabled()
     await expect(page.getByText(/补买并送达还差 1 灵石/)).toBeVisible()
+    // 同一份预算在坊市允许玩家主动动用。取消无消耗，补卷筹款只需一株，不能卖掉随信寄出的玄参。
+    const before = await game()
+    await clickButton(button('坊市场景'))
+    const market = page.getByRole('region', { name: '坊市场景' })
+    const confirm = page.getByRole('alertdialog', { name: '确认购买' })
+    await expect(market).toContainText('补买并送达还差 1 灵石')
+    const scroll = market.getByRole('group', { name: '功法残卷' }).getByRole('button', { name: '购买' })
+    await clickButton(scroll)
+    await expect(confirm).toContainText('余 199 灵石。回信还差 1 灵石')
+    await clickButton(button('取消'))
+    await clickButton(button('出售'))
+    await clickButton(market.getByRole('group', { name: '出售玄参' }).getByRole('button', { name: '出售 ×1' }))
+    await expect(page.getByRole('alertdialog')).toContainText('将用掉委托材料 玄参 1 株')
+    await clickButton(button('取消'))
+    await clickButton(button('青灵草数量设为最大'))
+    await clickButton(button('青灵草数量设为筹款所需 1 株'))
+    expect(await game()).toEqual(before)
+    await expect(market.getByRole('group', { name: '出售青灵草', exact: true })).toContainText('补卷筹款 · 售后费用已足')
+    await clickButton(market.getByRole('group', { name: '出售青灵草', exact: true }).getByRole('button', { name: '出售 ×1' }))
+    await expect(market).toContainText('可补买残卷并留足送达费')
+    expect(await game()).toMatchObject({ resources: { stones: 323 }, inventory: { qingling: 17, xuanshen: 1, xiaoguang: 1 } })
+    await clickButton(market.getByRole('group', { name: '坊市交易类型' }).getByRole('button', { name: '购买' }))
+    await expect(market).toContainText('购后余 203 灵石，够付送达费')
     // 带着原单进入下月，刚好能付残卷和送达费用。
     await page.evaluate(key => {
       const data = JSON.parse(localStorage.getItem(key)!)

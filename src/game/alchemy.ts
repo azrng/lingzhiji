@@ -1,9 +1,9 @@
 // 炼丹坊（DES-LINGZHIJI-ALCHEMY-001）：引擎侧实现（存档 v10）。开炼校验序固定
 // （境界→炉位空→材料→灵石→灵气），任一失败零消耗；成丹即服不入库存，领取时比对 doneDay 生效。
 // 炉位不随日终结算推进（endDay 无炉位管线）：入定批量推进 s.day 天然使 doneDay 相对提前。
-import { ELIXIR_BY_ID, HERB_BY_ID, LETTER_COST, QUOTA_TARGET, type ElixirDef } from './constants'
+import { ELIXIR_BY_ID, HERB_BY_ID, QUOTA_TARGET, type ElixirDef } from './constants'
 import { commissionUse, monthOf, quotaProtected, quotaReserve } from './economy'
-import { fairDetails } from './storyLetters'
+import { spendingPreview } from './storyLetters'
 import { addLog } from './log'
 import { foundationLevel, gainCultivation } from './progression'
 import type { AlchemyState, ElixirId, GameState, HerbId, ReasonCode } from './types'
@@ -55,15 +55,9 @@ export function brewPreview(s: GameState, id: ElixirId) {
   const before = quotaReserve(s).usable
   const after = quotaReserve({ ...s, inventory }).usable
   const used = commissionUse(s, def.herbs)
-  const active = s.commissions.active
-  const fair = active && fairDetails(s, active)
-  const price = fair?.price ?? (active?.reward.kind === 'qi' ? LETTER_COST.stones : 0)
-  const stones = s.resources.stones - def.stones
-  const feeGap = Math.max(0, price - stones)
-  const feeName = fair ? `「${fair.title}」` : '回信'
+  const { stones, feeGap, feeName, feeRisk } = spendingPreview(s, def.stones)
   // 首月免罚。其余月份在从足额变为不足、或护仓期继续消耗不足的储备时提醒。
   const quotaRisk = monthOf(s.day) > 1 && after < QUOTA_TARGET && (before >= QUOTA_TARGET || quotaProtected(s.day))
-  const feeRisk = feeGap > 0 && s.resources.stones >= price
   return {
     after, before, used, stones, feeGap, feeName,
     confirm: !!used || feeRisk || quotaRisk,

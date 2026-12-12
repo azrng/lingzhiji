@@ -1,7 +1,64 @@
 // 经济单测：折算取整方向、欠缴与收田、应急领种谓词（PRD §9/§10/§16.6）
 import { describe, expect, it } from 'vitest'
 import { autofillQuotaPlan, availableStock, commissionUse, convertRate, quotaPrefills, saleSurplus, seedPrice } from '../economy'
+import { letterFunding, letterOffer, spendingPreview } from '../storyLetters'
 import { applyAction, dispatch, createInitialState } from '../engine'
+
+describe('坊市筹款与交付预算', () => {
+  function waitingLetter() {
+    const g = createInitialState(1)
+    g.day = 31
+    g.storyArts = ['night', 'moon', 'crane', 'seasons', 'river']
+    g.commissions.active = letterOffer(g)
+    Object.assign(g.inventory, { qingling: 18, xiaoguang: 1, xuanshen: 1 })
+    return g
+  }
+
+  it('补卷缺口与送信费用分开，心得够了立即撤下补卷建议', () => {
+    const g = waitingLetter()
+    g.resources.stones = 319
+    const before = structuredClone(g)
+    expect(letterFunding(g)).toMatchObject({
+      feeGap: 0, insightGap: 8, scrollGap: 1, goal: '补卷筹款', sale: { id: 'qingling', count: 1, value: 4 },
+    })
+    expect(spendingPreview(g, 120)).toMatchObject({ feeRisk: true, stones: 199, feeGap: 1 })
+    expect(g).toEqual(before)
+    g.resources.insight = 8
+    expect(letterFunding(g)).toMatchObject({ feeGap: 0, insightGap: 0, scrollGap: 0, sale: null })
+    g.resources.stones = 320
+    expect(spendingPreview(g, 120)).toMatchObject({ feeRisk: false, stones: 200, feeGap: 0 })
+  })
+
+  it('先筹送信费，跨月行情变化后重算数量，不出售预留材料或最后 15 当量', () => {
+    const g = waitingLetter()
+    g.resources.stones = 191
+    expect(letterFunding(g)).toMatchObject({ feeGap: 9, goal: '送信筹款', sale: { id: 'qingling', count: 3 } })
+    g.day = 61
+    g.market.current = 'sectPurchase'
+    const sale = letterFunding(g)!.sale!
+    expect(sale).toMatchObject({ id: 'qingling', count: 2, value: 12 })
+    expect(applyAction(g, { type: 'SELL_HERB', herb: sale.id, count: sale.count }).ok).toBe(true)
+    expect(letterFunding(g)).toMatchObject({ feeGap: 0, goal: '补卷筹款', sale: { id: 'qingling', count: 1 } })
+    g.inventory.qingling--
+    expect(letterFunding(g)?.sale).toBeNull()
+    expect(g.inventory).toMatchObject({ xiaoguang: 1, xuanshen: 1 })
+  })
+
+  it('购种用折后实价。费用原本不足时只展示新差额，普通委托不扣留灵石', () => {
+    const g = waitingLetter()
+    g.realm = 5
+    g.resources.stones = 211
+    const price = seedPrice(g, 'ninglu')
+    expect(spendingPreview(g, price)).toMatchObject({ feeGap: 0, feeRisk: false, stones: 200 })
+    g.resources.stones = 210
+    expect(spendingPreview(g, price)).toMatchObject({ feeGap: 1, feeRisk: true, stones: 199 })
+    g.resources.stones = 199
+    expect(spendingPreview(g, price)).toMatchObject({ feeGap: 12, feeRisk: false })
+    g.commissions.active = { id: 'one', herb: 'qingling', count: 5, reward: { kind: 'stones', amount: 40 } }
+    expect(spendingPreview(g, price)).toMatchObject({ feeGap: 0, feeRisk: false })
+    expect(letterFunding(g)).toBeNull()
+  })
+})
 
 describe('取整方向（economy.md）', () => {
   it('定额折算 ⌊售价÷4⌋ 向下取整', () => {

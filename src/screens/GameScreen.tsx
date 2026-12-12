@@ -154,10 +154,10 @@ export default function GameScreen() {
   }, [effectiveScene])
   // 灵田：操作条排在要事与田块之前，首屏即可浇灌 / 吐纳 / 加速；要事条目增减不改变操作条的位置
   const sceneBody = effectiveScene === 'field' ? (
-    <><JourneyPanel /><FieldGrid /></>
+    <><JourneyPanel /><FieldGrid key={loadRevision} /></>
   ) : effectiveScene === 'market' ? (
     <SceneFrame id="market" label="坊市" sub="灵物往来：种子与灵草，在这里各得其所。">
-      <MarketContent />
+      <MarketContent key={loadRevision} />
     </SceneFrame>
   ) : effectiveScene === 'hall' ? (
     <SceneFrame id="hall" label="宗门大殿" sub="执事在此核对每月定额">

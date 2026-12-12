@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: scenes
 status: approved
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 relations:
   - doc/requirements/lingzhiji/scenes.md
   - doc/design/lingzhiji/roadmap-assets.md
@@ -18,7 +18,7 @@ relations:
 >
 > 2026-12-07 T91 自测收口，进入游戏或切换场景时回到页面顶部，顶栏 DOM 按桌面视觉顺序排列。历史验证见提交 `54fe629` 中的 `tasks/T91.md`。窄屏提示遮挡问题随后由 T94 修复。
 >
-> 2026-12-12 T106 共用确认框通过 React Portal 挂到页面根部，避免受场景滤镜和裁切影响。蒙层覆盖视口，横屏可在弹窗内滚动，沿用原有焦点约束和取消后焦点恢复。适用于花会、坊市出售、放弃定额、存档导入与覆盖。
+> 2026-12-12 T106 共用确认框通过 React Portal 挂到页面根部，避免受场景滤镜和裁切影响。蒙层覆盖视口，横屏可在弹窗内滚动，沿用原有焦点约束和取消后焦点恢复。适用于花会、坊市买卖、田间补种、开炉、放弃定额、存档导入与覆盖。存档冲突提示同样挂到页面根部，优先于待确认的操作。
 >
 > 2026-12-12 T94 复现并修复了窄屏结算提示遮挡导航和操作条的问题，详情见 §2.1。
 

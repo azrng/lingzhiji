@@ -1,10 +1,10 @@
-import { CSSProperties, ReactNode, useState } from 'react'
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
 import { commissionGaps, fairCropPlan } from '../game/commissions'
 import { dewCapacity } from '../game/storyLetters'
-import { seedPrice } from '../game/economy'
+import PurchaseButton from './PurchaseButton'
 import type { HerbId } from '../game/types'
 import { effDays, fieldEstimate, firstMutationRemaining, harvestStatus, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation } from '../game/farming'
 import { qiSources, REASON_TEXT } from './reasonText'
@@ -225,6 +225,16 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
 function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
+  // 买种后购买按钮会消失，让键盘操作接着落到同一行。暂时不能播种时也能读到原因。
+  const [bought, setBought] = useState<HerbId | null>(null)
+  const boughtRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = boughtRow.current
+    if (!row) return
+    const plant = row.querySelector<HTMLButtonElement>('button:enabled')
+    ;(plant ?? row).focus({ preventScroll: true })
+    row.scrollIntoView({ block: 'nearest' })
+  }, [bought])
   // 与图鉴一致，尚未发现的杂交种留待收获时揭晓。
   const field = g.fields.find(f => f.id === fid)!
   const visible = HERBS.filter(h => !h.hybrid || g.codex[h.id].unlocked || g.seeds[h.id] > 0)
@@ -273,7 +283,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     const unlocked = g.realm >= h.realm
     const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : sAdj === 0 ? '反季免减产' : '反季 −1'
     return (
-      <div key={h.id} role="group" aria-label={`${h.name}播种方案`}>
+      <div key={h.id} role="group" aria-label={`${h.name}播种方案`} tabIndex={-1} ref={bought === h.id ? boughtRow : undefined}>
         <div className="flex flex-wrap items-start gap-3 bg-gray-100 rounded-xl px-3 py-3 sm:items-center">
           <HerbSprite herb={h} size={40} />
           <div className="flex-1 min-w-0">
@@ -324,9 +334,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
         {reason && <div className="text-xs text-warning-500 mt-1 ml-2">{reason}</div>}
         {!h.hybrid && g.realm >= h.realm && g.seeds[h.id] < 1 && (
           <div className="mt-2 ml-2 flex flex-wrap items-center gap-2">
-            <Btn variant="secondary" className="!min-h-11" disabled={g.resources.stones < seedPrice(g, h.id)}
-              onClick={() => act({ type: 'BUY_SEED', herb: h.id })}>购买种子 · {seedPrice(g, h.id)} 灵石</Btn>
-            {g.resources.stones < seedPrice(g, h.id) && <span className="text-xs text-warning-500">灵石不足</span>}
+            <PurchaseButton action={{ type: 'BUY_SEED', herb: h.id }} onSeedBought={() => setBought(h.id)} />
           </div>
         )}
       </div>

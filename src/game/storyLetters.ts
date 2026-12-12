@@ -76,6 +76,10 @@ export function letterOffer(s: GameState, month = monthOf(s.day)): CommissionOff
   }
 }
 
+function scrollAndDeliveryGap(s: GameState) {
+  return Math.max(0, SCROLL_PRICE + LETTER_COST.stones - s.resources.stones)
+}
+
 export function letterDetails(s: GameState, offer: CommissionOffer) {
   if (offer.reward.kind !== 'qi') return null
   const { art, amount } = offer.reward
@@ -97,7 +101,7 @@ export function letterDetails(s: GameState, offer: CommissionOffer) {
     sender, title: `${sender} · ${entry ? (s.storyReplies.includes(art) ? '再信' : '初信') : '回访'}`,
     request: entry?.request ?? visit, reply: entry?.reply,
     missingInsight: s.resources.insight < LETTER_COST.insight,
-    scrollGap: Math.max(0, SCROLL_PRICE + LETTER_COST.stones - s.resources.stones),
+    scrollGap: scrollAndDeliveryGap(s),
     cost: `${LETTER_COST.stones} 灵石、${LETTER_COST.insight} 心得`, missing, fields, qi, dew,
     benefit: gains.filter(Boolean).join(' · '),
   }
@@ -215,14 +219,41 @@ function fundingHint(best: ReturnType<typeof fundingSale>, need: number) {
   return `留足已备花材和定额，按现价卖${best.name} ${best.count} 株可得 ${best.value} 灵石${gap > 0 ? `，还差 ${gap} 灵石` : ''}。`
 }
 
+function fairTerms(s: GameState, fair: FairId) {
+  const repeat = s.storyFairs.includes(fair)
+  const first = s.storyFairs.length === 0
+  const price = first ? FAIR_COST.first : repeat ? FAIR_COST.repeat : FAIR_COST.newTheme
+  return { repeat, first, price }
+}
+
+// 种子、残卷、符箓和开炉共用同一笔送达费。心得还可通过功课或炼丹获得，不强行扣留残卷钱。
+export function spendingPreview(s: GameState, cost: number) {
+  const reward = s.commissions.active?.reward
+  const price = reward?.kind === 'dew' ? fairTerms(s, reward.fair).price : reward?.kind === 'qi' ? LETTER_COST.stones : 0
+  const feeName = reward?.kind === 'dew' ? `「${FAIRS[reward.fair].title}」` : '回信'
+  const stones = s.resources.stones - cost
+  const feeGap = price ? Math.max(0, price - stones) : 0
+  return { stones, feeName, feeGap, feeRisk: feeGap > 0 && s.resources.stones >= price }
+}
+
+// 先筹送达费。费用够了但还缺心得时，单独标明可选的补卷方案，避免把两笔缺口相加。
+export function letterFunding(s: GameState) {
+  const active = s.commissions.active
+  if (active?.reward.kind !== 'qi') return null
+  const { feeGap } = spendingPreview(s, 0)
+  const insightGap = Math.max(0, LETTER_COST.insight - s.resources.insight)
+  const scrollGap = insightGap ? scrollAndDeliveryGap(s) : 0
+  const goal = feeGap ? '送信筹款' : '补卷筹款'
+  const need = feeGap || scrollGap
+  return { feeGap, insightGap, scrollGap, goal, sale: need ? fundingSale(s, active, need) : null }
+}
+
 export function fairDetails(s: GameState, offer: CommissionOffer) {
   if (offer.reward.kind !== 'dew') return null
   const { fair } = offer.reward
   const { title, request, text, reunion } = FAIRS[fair]
-  const repeat = s.storyFairs.includes(fair)
-  const first = s.storyFairs.length === 0
+  const { repeat, first, price } = fairTerms(s, fair)
   const finale = !repeat && s.storyFairs.length + 1 === FAIR_IDS.length
-  const price = first ? FAIR_COST.first : repeat ? FAIR_COST.repeat : FAIR_COST.newTheme
   const balance = s.resources.stones - price
   const sale = balance < 0 ? fundingSale(s, offer, -balance) : null
   const dew = FAIR_DEW - s.letterDew

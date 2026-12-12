@@ -5,11 +5,12 @@ import { addLog } from './log'
 import type { GameState } from './types'
 
 // 现实日索引：日切凌晨 4 点（3:59 属前一现实日，4:00 起算新一日），整数单调递增。
-// 用「now − 4h 的本地日历日」序号实现，DST 偏移由本地日历组件天然吸收。
+// 先按当地钟面判断是否已到 4 点，避免夏令时换钟日的日切提前或推迟。
 export function realDayIndex(nowMs: number): number {
-  const shifted = new Date(nowMs - DAY_CUT_HOUR * 3_600_000)
+  const local = new Date(nowMs)
+  const date = local.getDate() - (local.getHours() < DAY_CUT_HOUR ? 1 : 0)
   // Date.UTC 按本地年月日合成 UTC 零点，再折算天数：与本地时区偏移解耦
-  return Math.floor(Date.UTC(shifted.getFullYear(), shifted.getMonth(), shifted.getDate()) / 86_400_000)
+  return Math.floor(Date.UTC(local.getFullYear(), local.getMonth(), date) / 86_400_000)
 }
 
 export function currentRealDay(): number {

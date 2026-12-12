@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
-import { currentRealDay } from '../game/clock'
+import { useMemo } from 'react'
 import { reviewQuota } from '../game/constants'
 import { dueWordsForLib } from '../game/quiz'
 import { dueCount } from '../game/srs'
@@ -21,13 +20,13 @@ const TABS: { id: LibraryTab; label: string; desc: string }[] = [
   { id: 'gongfa', label: '功法', desc: '查看功法加成；攒足心得与贡献可进阶' },
 ]
 
-export default function LibraryScene() {
+export default function LibraryScene({ today }: { today: number }) {
   const tab = useUiStore((s) => s.libraryTab)
   const setTab = useUiStore((s) => s.setLibraryTab)
 
   return (
     <SceneFrame id="library" label="藏经阁" sub="功课与委托之所">
-      <LibraryLearning />
+      <LibraryLearning today={today} />
       <div role="group" aria-label="藏经阁功能页签" className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-3 py-2.5 mt-3 flex items-center gap-2 flex-wrap">
         {TABS.map((t) => (
           <button
@@ -52,23 +51,9 @@ export default function LibraryScene() {
   )
 }
 
-function LibraryLearning() {
+function LibraryLearning({ today }: { today: number }) {
   const g = useGameStore((s) => s.game)
   const setQuizOpen = useUiStore((s) => s.setQuizOpen)
-  const [observedDay, setObservedDay] = useState(currentRealDay)
-  useEffect(() => {
-    const refreshDay = () => setObservedDay(currentRealDay())
-    const timer = window.setInterval(refreshDay, 15_000)
-    document.addEventListener('visibilitychange', refreshDay)
-    window.addEventListener('focus', refreshDay)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', refreshDay)
-      window.removeEventListener('focus', refreshDay)
-    }
-  }, [])
-
-  const today = Math.max(observedDay, g.realDay.today)
   const { cards, libs } = g.learning
   const records = useMemo(() => {
     const read = (lib: LibId) => ({

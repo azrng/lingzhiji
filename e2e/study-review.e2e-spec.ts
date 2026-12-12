@@ -86,3 +86,96 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
   expect(save.game.learning.libs.cet4.attempts).toBe(3)
   expect(save.game.learning.libs.cet6).toMatchObject({ attempts: 1, distinctWords: ['abide'], sessions: 0 })
 })
+
+test('键盘可在答题弹层内载入另一标签页刚作答的进度', async ({ page, context }) => {
+  await page.goto('/lingzhiji/')
+  await page.getByRole('button', { name: '以此形象开始修行' }).click()
+  await page.getByRole('button', { name: '跳过指引' }).click()
+  await page.evaluate((key) => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    const today = save.game.realDay.today
+    save.game.learning.cards.abide = { due: today, stability: 3, difficulty: 5, state: 2, lapses: 0, last: today - 4 }
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await page.reload()
+  await page.getByRole('button', { name: '继续修行', exact: true }).click()
+  await page.getByRole('button', { name: '藏经阁场景' }).click()
+  await page.getByRole('button', { name: '英语六级' }).click()
+  await page.getByRole('button', { name: '复习到期词' }).click()
+
+  const other = await context.newPage()
+  try {
+    await other.goto('/lingzhiji/')
+    await other.getByRole('button', { name: '继续修行', exact: true }).click()
+    await other.getByRole('button', { name: '藏经阁场景' }).click()
+    await other.getByRole('button', { name: '继续复习' }).click()
+    const otherReview = other.getByRole('dialog', { name: '到期词复习' })
+    await otherReview.getByRole('button', { name: 'v. 忍受；遵守', exact: true }).click()
+    await expect(otherReview.getByRole('status')).toContainText('正确')
+    const latest = await other.evaluate((key) => localStorage.getItem(key), SAVE_KEY)
+
+    const review = page.getByRole('dialog', { name: '到期词复习' })
+    await expect(review.getByRole('alert')).toContainText('其他标签页更新了存档')
+    await review.getByRole('button', { name: '关闭到期词复习' }).focus()
+    await page.keyboard.press('Tab')
+    const load = review.getByRole('button', { name: '载入最新存档' })
+    await expect(load).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(load).toHaveCount(0)
+    await expect(review.getByRole('status')).toContainText('正确')
+    await expect(review.getByRole('button', { name: '查看结果' })).toBeFocused()
+    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(latest)
+  } finally {
+    await other.close()
+  }
+})
+
+test.describe('现实日切换', () => {
+  test.use({ timezoneId: 'America/New_York' })
+
+  test('夏令时换钟日仍在当地 4 点刷新到期词、任务奖励和在途提示', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-03-08T03:59:55-04:00'))
+    await page.goto('/lingzhiji/')
+    await page.getByRole('button', { name: '以此形象开始修行' }).click()
+    await page.getByRole('button', { name: '跳过指引' }).click()
+    const startDay = await page.evaluate((key) => {
+      const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+      const { game } = save
+      const today = game.realDay.today
+      game.quizDaily.done = true
+      game.quizDaily.hintsUsedToday = 3
+      game.learning.cards.ability = { due: today, stability: 3, difficulty: 5, state: 2, lapses: 0, last: today - 4 }
+      game.learning.cards.able = { ...game.learning.cards.ability, due: today + 1 }
+      localStorage.setItem(key, JSON.stringify(save))
+      return today
+    }, SAVE_KEY)
+    await page.reload()
+    await page.getByRole('button', { name: '继续修行', exact: true }).click()
+    await page.getByRole('button', { name: '藏经阁场景' }).click()
+    const records = page.getByRole('region', { name: '学习记录' })
+    await expect(records.getByText(/今日到期\s*1\s*词/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /任务堂 · 今日奖励已领/ })).toBeVisible()
+    await records.getByRole('button', { name: '复习到期词' }).click()
+    const review = page.getByRole('dialog', { name: '到期词复习' })
+    await expect(review.getByRole('button', { name: '今日提示已用完' })).toBeDisabled()
+    const savedBefore = await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)
+
+    await page.clock.setFixedTime(new Date('2026-03-08T04:00:01-04:00'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const hint = review.getByRole('button', { name: /提示（剩 3）/ })
+    await expect(hint).toBeEnabled()
+    await review.getByRole('button', { name: '关闭到期词复习' }).click()
+    await expect(records.getByText(/今日到期\s*2\s*词/)).toBeVisible()
+    await expect(page.getByText('今日可领奖励', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /任务堂 · 今日可领奖励.*今日到期 2 词/ })).toBeVisible()
+    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(savedBefore)
+
+    await records.getByRole('button', { name: '继续复习' }).click()
+    await hint.click()
+    await expect(review.getByRole('button', { name: '已用提示' })).toBeDisabled()
+    expect(await page.evaluate((key) => {
+      const { game }: SaveData = JSON.parse(localStorage.getItem(key)!)
+      return { today: game.realDay.today, used: game.quizDaily.hintsUsedToday, rewarded: game.quizDaily.done }
+    }, SAVE_KEY)).toEqual({ today: startDay + 1, used: 1, rewarded: false })
+  })
+})

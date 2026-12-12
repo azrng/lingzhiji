@@ -20,7 +20,7 @@ const TABS: { id: SceneId; label: string; icon?: string }[] = [
   { id: 'cave', label: '洞府', icon: 'icon-nav-cave.webp' },
 ]
 
-export default function SceneNav() {
+export default function SceneNav({ today }: { today: number }) {
   const scene = useUiStore((s) => s.scene)
   const setScene = useUiStore((s) => s.setScene)
   const setQuizOpen = useUiStore((s) => s.setQuizOpen)
@@ -32,7 +32,8 @@ export default function SceneNav() {
   // 丹成可领徽记（T72，DES-LINGZHIJI-ALCHEMY-001 §3.3 口径）：成丹才亮在洞府页签上，炼制中不亮
   const brewing = g.alchemy.brewing
   const alchemyDone = brewing !== null && g.day >= brewing.doneDay
-  const due = dueCount(g.learning.cards, g.realDay.today)
+  const rewarded = g.quizDaily.done && today === g.realDay.today
+  const due = dueCount(g.learning.cards, today)
   // quota 强制大殿（scenes.md §2.2）：高亮也跟着落在大殿，避免「高亮灵田、人在大殿」的错位
   const active: SceneId = quota ? 'hall' : scene
 
@@ -71,14 +72,14 @@ export default function SceneNav() {
       </div>
       {quota && <span className="basis-full text-xs text-warning-500 sm:basis-auto sm:ml-1">月末定额清点中 · 请在大殿完成结算</span>}
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <Btn className="!min-h-11 !px-4 w-full sm:w-auto" disabled={quota} variant={g.quizDaily.done ? 'secondary' : 'primary'}
+        <Btn className="!min-h-11 !px-4 w-full sm:w-auto" disabled={quota} variant={rewarded ? 'secondary' : 'primary'}
           onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true })
             setQuizOpen(true)
           }}
           title="10 道背词题：合格 +3 灵气 +5 贡献 +8 心得（满分心得再 +4）；资源奖励每个现实日一次，加练只更新复习计划">
-          任务堂 {g.quizDaily.done ? '· 今日奖励已领 ✓' : '· 今日可领奖励'}
-          {!g.quizDaily.done && due > 0 && (
+          任务堂 {rewarded ? '· 今日奖励已领 ✓' : '· 今日可领奖励'}
+          {!rewarded && due > 0 && (
             <span className="ml-2 text-xs bg-warning-50 text-warning-500 border border-warning-200 rounded-full px-2 py-0.5">
               📖 今日到期 {due} 词
             </span>

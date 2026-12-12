@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: real-day
 status: approved
-last_updated: 2026-12-06
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -33,7 +33,8 @@ relations:
 ### 3.1 现实时钟（新增 `src/game/clock.ts`）
 
 - 现实时间**只在本模块与应用层出现**，引擎其余部分零时间依赖（dispatch 签名不变）：store 在每次 dispatch 前调用 `syncRealDay(state, nowMs)`，同步结果写入状态，引擎内部只读状态中的现实日字段
-- `realDayIndex(nowMs)`：日切凌晨 4 点（照顾夜猫子，Habitica custom day start 模式），返回现实日索引（整数，单调递增）
+- `realDayIndex(nowMs)` 以当地钟面凌晨 4 点切换日索引，夏令时换钟日也按当地 4 点切换。
+- 藏经阁、任务堂导航与答题界面共用显示用的现实日。切回前台时立即刷新，页面保持打开时每 15 秒检查一次。到期词、奖励资格和提示次数随显示日期更新，实际跨日结算与存档随下一次游戏操作执行。
 - `syncRealDay(state, nowMs): { state, notices }`（纯函数，测试注入固定时间）：
   - `today > state.realDay.today`：跨入新现实日 → 发晨露、重置任务堂每日状态（奖励锚 `quizDaily.done` 与答题提示次数 `quizDaily.hintsUsedToday`，见 time-decouple.md §3.4 / [quiz-hint.md](quiz-hint.md)；当日游戏日计数已随 T49 删除）、执行连胜漏签检查（§3.4），更新 `realDay.today`
   - `today <= state.realDay.today`（含时钟倒流）：**不做任何事**——不发奖、不重置、不报错，所有判定继续基于已存档的 `realDay.today`；倒流后修回正常时间，再次跨日才进入下一现实日。防误改不防作弊，单机作弊只坑自己
@@ -137,7 +138,7 @@ TopBar 徽标（道心入口，常年显示）：
 | 场景 | 行为 |
 |---|---|
 | 跨日首次行动 / 刷新进入 | sync 自动执行：晨露入账 + toast；跨多日时同时处理漏签（先冻结后断签） |
-| 页面开着跨过凌晨 4 点 | 下一次任意 dispatch 触发 sync，当场进入新现实日（正在测验中不打断，晨露与测验互不影响） |
+| 页面开着跨过凌晨 4 点 | 藏经阁与任务堂刷新到期词、奖励资格和提示次数。下一次游戏操作执行跨日结算，进行中的会话可继续作答。 |
 | 系统时钟倒流 | 不回退不发奖不报错，按已存档的 `realDay.today` 继续；修回后正常跨日 |
 | 连续多日未玩 | 漏签 ≤ 冻结数 → 自动消耗保连胜；超出 → 连胜归零、进度无损、护道符保留 |
 | 同现实日多次完成测验 | 打卡只记一次；资源奖励每现实日 1 次（T49 起 quizDaily.done 由跨日 sync 重置，加练只更新复习计划与统计） |

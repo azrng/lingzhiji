@@ -60,7 +60,7 @@ export function QuizTesting({
   useEffect(() => {
     if (q.kind === 'listen' && chosen === null) onSpeak(q.word)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.idx])
+  }, [session.idx, q.word, q.kind])
   useEffect(() => {
     if (chosen !== null && q.kind !== 'listen' && autoRead) onSpeak(q.word)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,7 +80,7 @@ export function QuizTesting({
       : (chosen === null ? optionsRef.current : nextRef.current)?.querySelector<HTMLButtonElement>('button:not([disabled])')
     const timer = window.setTimeout(() => next?.focus(), 0)
     return () => window.clearTimeout(timer)
-  }, [session.idx, chosen])
+  }, [session.idx, q.word, q.kind, chosen])
   // 用提示同样延后交还焦点：按钮点完即灰显，焦点留在禁用按钮上会丢到 body；
   // 排除项要等本次渲染提交后才带 disabled，所以首个可选项也在延后回调里现查
   const applyHint = () => {

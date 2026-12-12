@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import type { MouseEvent } from 'react'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { LogIcon, Sprite } from './ui'
@@ -44,19 +45,27 @@ export function EventToasts() {
   )
 }
 
-export function TabBanner() {
+export function TabBanner({ embedded = false }: { embedded?: boolean }) {
   const show = useGameStore((s) => s.tabBanner)
   const hide = useGameStore((s) => s.hideTabBanner)
   const reload = useGameStore((s) => s.reloadFromDisk)
   if (!show) return null
+
+  const resolve = (event: MouseEvent<HTMLButtonElement>, action: () => void) => {
+    const closeButton = event.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('button')
+    action()
+    // 嵌入答题界面的横幅收起后，焦点返回弹层，避免落到背后的页面。
+    if (!useGameStore.getState().tabBanner) closeButton?.focus()
+  }
+
   return (
-    <div className="fixed top-0 inset-x-0 z-[70] bg-warning-50 border-b border-warning-200 text-sm text-gray-700 px-4 py-2.5 flex items-center gap-3">
-      <span>⚠ 检测到其他标签页更新了存档</span>
-      <div className="ml-auto flex gap-2">
-        <button onClick={reload} className="text-xs bg-primary-500 text-gray-50 rounded-lg px-3 py-1.5">
+    <div className={`flex flex-wrap items-center gap-2 border-warning-200 bg-warning-50 px-4 py-2.5 text-sm text-gray-700 ${embedded ? 'mb-4 rounded-xl border' : 'fixed inset-x-0 top-0 z-[70] border-b'}`}>
+      <span role="alert">⚠ 检测到其他标签页更新了存档</span>
+      <div className="ml-auto flex flex-wrap gap-2">
+        <button onClick={(event) => resolve(event, reload)} className="min-h-11 rounded-lg bg-primary-500 px-3 text-xs text-gray-50">
           载入最新存档
         </button>
-        <button onClick={hide} className="text-xs border border-gray-300 rounded-lg px-3 py-1.5">
+        <button onClick={(event) => resolve(event, hide)} className="min-h-11 rounded-lg border border-gray-300 px-3 text-xs">
           留在此页继续（之后会覆盖）
         </button>
       </div>

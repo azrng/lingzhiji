@@ -31,7 +31,7 @@ relations:
 
 ### 3.1 读写封装（`src/game/save.ts`）
 
-- localStorage 唯一读写点（UI 与 store 禁止直用，对齐 frontend-AGENTS.md 无后端数据口径）；键名常量 `lingzhiji.save.v1`——**键名与结构版本解耦**，结构升级不改键（避免玩家丢档），当前结构版本 SAVE_VERSION = 14
+- localStorage 唯一读写点（UI 与 store 禁止直用，对齐 frontend-AGENTS.md 无后端数据口径）；键名常量 `lingzhiji.save.v1`——**键名与结构版本解耦**，结构升级不改键（避免玩家丢档），当前结构版本 SAVE_VERSION = 15
 - 接口：`persist(state)` / `load(): Result<GameState>` / `exportCode(): string` / `importCode(code): Result<GameState>`
 - 保存失败（隐私模式 / 容量满）：捕获后返回失败，UI toast「存档保存失败，进度暂存于本页」，游戏状态留在内存继续游玩
 
@@ -81,7 +81,7 @@ relations:
 ### 3.6 多标签页（PRD §18 P1 在此明确）
 
 - 从启动页开始新修行或导入时，写入前会再次核对玩家确认过的存档。若其间有其他标签页更新，保留新存档并提示重新操作。
-- 监听 `storage` 事件（同键他页写入）：检测到时顶部显示常驻横幅
+- 监听 `storage` 事件（同键他页写入）。检测到后显示常驻横幅，答题时横幅进入弹层的键盘导航顺序。
 - 横幅动作：[载入最新存档]（丢弃本页内存态，重载）｜[留在此页继续]（收起横幅，本页后续操作将覆盖他页存档）
 - 不做锁与合并（KISS：单机游戏，横幅 + 明确后果提示已满足验收）
 

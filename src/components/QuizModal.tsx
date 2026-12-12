@@ -8,15 +8,16 @@ import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
+import { TabBanner } from './EventToast'
 import { QuizFrame, QuizReviewResult, QuizTesting, QuizWrongWords } from './QuizView'
 import { Btn } from './ui'
 
 // 任务堂：全屏弹层，四相位 入口 → 先学（新词）→ 测验 → 结果（quiz.md + srs-audio.md）
 // 题面渲染按题型分流（srs-audio.md §3.4）：w2c 词→释义；c2w 释义→词；listen 听音→词；spell 拼写
 // 作答前可用每日限次提示（quiz-hint.md）：选择题排除一项、拼写露首字母；渡劫界面不开放
-export default function QuizModal() {
+export default function QuizModal({ today }: { today: number }) {
   const session = useGameStore((s) => s.game.quizDaily.session)
-  const done = useGameStore((s) => s.game.quizDaily.done)
+  const done = useGameStore((s) => s.game.quizDaily.done && s.game.realDay.today === today)
   const setQuizOpen = useUiStore((s) => s.setQuizOpen)
   // 任务堂 BGM：进入切学习曲，离开回灵田曲（audio-impl.md §3.3）；卸载回调同时覆盖中断恢复路径
   useEffect(() => {
@@ -26,15 +27,16 @@ export default function QuizModal() {
 
   return (
     <QuizFrame review={session?.mode === 'review'} onClose={() => setQuizOpen(false)}>
-      {!session && <Entry done={done} />}
+      <TabBanner embedded />
+      {!session && <Entry done={done} today={today} />}
       {session?.phase === 'learning' && <Learning />}
-      {session?.phase === 'testing' && <Testing />}
-      {session?.phase === 'result' && <Result />}
+      {session?.phase === 'testing' && <Testing today={today} />}
+      {session?.phase === 'result' && <Result done={done} />}
     </QuizFrame>
   )
 }
 
-function Entry({ done }: { done: boolean }) {
+function Entry({ done, today }: { done: boolean; today: number }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const quota = reviewQuota(g.realm)
@@ -81,7 +83,7 @@ function Entry({ done }: { done: boolean }) {
         <div className="text-sm text-gray-700 mt-5">每次学习 {QUIZ_SIZE} 词，优先复习最多 {quota} 词；词量不足时补入其他可用单词。</div>
         {/* 复习概览（srs-audio.md 口径）：错词池已退役（v4 由 FSRS 卡调度），此处展示到期数 */}
         <div className="text-sm text-gray-700 mt-3">
-          复习计划：今日到期 <b className="text-primary-600">{dueCount(g.learning.cards, g.realDay.today)}</b> 词 · 累计学过 {Object.keys(g.learning.cards).length} 词，到期词会自动排进每场功课。
+          复习计划：今日到期 <b className="text-primary-600">{dueCount(g.learning.cards, today)}</b> 词 · 累计学过 {Object.keys(g.learning.cards).length} 词，到期词会自动排进每场功课。
         </div>
       </div>
       <div className="flex justify-center">
@@ -130,13 +132,12 @@ function Learning() {
   )
 }
 
-function Testing() {
+function Testing({ today }: { today: number }) {
   const session = useGameStore((s) => s.game.quizDaily.session)!
   const act = useGameStore((s) => s.act)
-  const hintsUsedToday = useGameStore((s) => s.game.quizDaily.hintsUsedToday)
+  const hintsUsedToday = useGameStore((s) => s.game.realDay.today === today ? s.game.quizDaily.hintsUsedToday : 0)
   const word = normalize(session.questions[session.idx].word)
   const card = useGameStore((s) => s.game.learning.cards[word])
-  const today = useGameStore((s) => s.game.realDay.today)
   return (
     <QuizTesting
       session={session}
@@ -153,7 +154,7 @@ function Testing() {
   )
 }
 
-function Result() {
+function Result({ done }: { done: boolean }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const setQuizOpen = useUiStore((s) => s.setQuizOpen)
@@ -173,7 +174,7 @@ function Result() {
   }
   const pass = score >= QUIZ_PASS
   // 结果相位时 quizDaily.done 是「确认前」状态：true = 本现实日已领过奖励，本场不再发资源
-  const rewarded = !g.quizDaily.done
+  const rewarded = !done
   return (
     <div className="flex flex-col gap-5">
       <div className="text-center py-6 rounded-2xl bg-primary-50 border border-primary-100">
@@ -191,9 +192,9 @@ function Result() {
       <div className="flex justify-center">
         <Btn className="!px-10 !py-3" onClick={() => {
           // 打卡本身不产生日志（quiz.ts checkinStreak），按同一条件判断首次打卡并配音效（audio-impl.md §3.4）
-          const firstCheckin = g.streak.lastCheckinDay !== g.realDay.today
+          const previousCheckin = g.streak.lastCheckinDay
           const result = act({ type: 'QUIZ_CONFIRM' })
-          if (result.ok && firstCheckin) playSfx('checkin')
+          if (result.ok && useGameStore.getState().game.streak.lastCheckinDay !== previousCheckin) playSfx('checkin')
           setQuizOpen(false)
         }}>确认结果，领取奖励</Btn>
       </div>

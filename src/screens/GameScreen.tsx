@@ -23,6 +23,7 @@ import JourneyPanel from '../components/JourneyPanel'
 import { EventToasts, TabBanner } from '../components/EventToast'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
+import { currentRealDay } from '../game/clock'
 import { HERBS, QUOTA_TARGET, seasonOf } from '../game/constants'
 import { convertRate, monthOf } from '../game/economy'
 
@@ -48,6 +49,22 @@ export default function GameScreen() {
   // 是否有弹窗开着 / 是否离开灵田：计时因此冻结，顶栏据此显示暂停提示（否则冻结的倒计时看起来像还在走）
   const [modalBlocking, setModalBlocking] = useState(false)
   const [scenePause, setScenePause] = useState(false)
+  const [observedDay, setObservedDay] = useState(currentRealDay)
+
+  // 同步各入口的显示。晨露、打卡与持久化仍由下一次存档动作结算。
+  useEffect(() => {
+    const refreshDay = () => setObservedDay(currentRealDay())
+    const timer = window.setInterval(refreshDay, 15_000)
+    document.addEventListener('visibilitychange', refreshDay)
+    window.addEventListener('focus', refreshDay)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshDay)
+      window.removeEventListener('focus', refreshDay)
+    }
+  }, [])
+  const today = Math.max(observedDay, game.realDay.today)
+  const showQuiz = phase !== 'quota' && quizOpen
 
   // 只计算前台可操作的时间；弹窗、非灵田场景和切换标签期间不补算，避免玩家错过日结或月末准备。
   // 已「暂且搁下」的待决机缘同样暂停（挂起态不清除会一直挡加速时光，此处口径保持一致），
@@ -144,7 +161,7 @@ export default function GameScreen() {
       {phase === 'quota' ? <QuotaPanel /> : <HallSummary />}
     </SceneFrame>
   ) : effectiveScene === 'library' ? (
-    <LibraryScene />
+    <LibraryScene today={today} />
   ) : (
     <CaveScene />
   )
@@ -154,7 +171,7 @@ export default function GameScreen() {
     <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
         <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} scenePause={scenePause} />
-        <SceneNav />
+        <SceneNav today={today} />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-5 min-w-0">
             {effectiveScene === 'field' && <ActionPanel />}
@@ -168,7 +185,7 @@ export default function GameScreen() {
       </div>
 
       {/* 弹层：全屏层（任务堂）独占；坊市 / 洞府 / 藏经阁已场景化（T71/T72/T73），月末定额在大殿面板结算 */}
-      {phase !== 'quota' && quizOpen && <QuizModal />}
+      {showQuiz && <QuizModal today={today} />}
       {phase !== 'quota' && settingsOpen && <SettingsModal />}
       {/* 入定挂起抉择卡（v10）：day 相自动弹出、z-60 模态；quota 相不弹（定额优先）；入定出关面板打开时延迟弹出
          （T66 走查：先让玩家看清出关摘要，回到灵田后卡再弹）；「搁下」按 id 记忆不重复打扰 */}
@@ -183,7 +200,7 @@ export default function GameScreen() {
         </div>
       )}
       <BreakthroughFlash />
-      <TabBanner />
+      {!showQuiz && <TabBanner />}
       <DebugPanel />
     </div>
   )

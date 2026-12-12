@@ -127,7 +127,7 @@ describe('藏经阁到期词复习', () => {
     const { mode: _mode, ...session } = lesson.quizDaily.session!
     const v14 = { version: 14, savedAt: now, game: { ...lesson, quizDaily: { ...lesson.quizDaily, session } } }
     const migrated = applyMigrations(v14 as SaveData)
-    expect(migrated).toEqual({ version: 15, savedAt: now, game: lesson })
+    expect(migrated).toEqual({ version: 16, savedAt: now, game: lesson })
     expect(validate(migrated.game)).toBeNull()
     expect(applyMigrations({ version: 14, savedAt: now, game }).game.quizDaily.session).toBeNull()
   })

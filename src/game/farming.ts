@@ -1,6 +1,6 @@
 // 灵田种植（farming.md + farming-depth.md）：全部函数在 engine 已克隆的 draft 上就地修改，返回失败原因或 null
 import { DAILY_AP, FIELD_CAP, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
-import { monthOf } from './economy'
+import { monthOf, sellPrice } from './economy'
 import { addLog } from './log'
 import { gainCultivation, qiCap } from './progression'
 import type { Rng } from './rng'
@@ -46,9 +46,10 @@ export function shadeAdj(fields: Field[], fieldId: number, herb: HerbId): number
   return neighborFields(fields, fieldId).some((n) => n.herb && TALL.includes(n.herb)) ? 1 : 0
 }
 
-// 驱虫护邻：目标田相邻有生长中/成熟的赤髓参（§3.3，事件结算时判定）
-export function wardedByNeighbor(fields: Field[], fieldId: number): boolean {
-  return neighborFields(fields, fieldId).some((n) => n.herb === 'chisui' && (n.status === 'growing' || n.status === 'mature'))
+// 驱虫护邻：目标田相邻有生长中/成熟的驱虫灵草（§3.3，事件结算时判定）
+export function insectWard(fields: Field[], fieldId: number): HerbId | undefined {
+  return neighborFields(fields, fieldId).find((n) =>
+    (n.status === 'growing' || n.status === 'mature') && n.herb && HERB_BY_ID[n.herb].insectWard)?.herb
 }
 
 // 灵草入账收口（herb-codex.md §3.3，T56）：任何库存增加统一走此入口并置图鉴解锁（口径「获得过」）
@@ -73,6 +74,7 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   // 产量三源修正（farming-depth.md §3.2）：地力 + 物候 + 邻作，播种时快照，最低 1
   const sAdj = seasonAdj(herb, monthOf(s.day))
   const aAdj = shadeAdj(s.fields, fieldId, herb)
+  field.shadeBoost = aAdj > 0
   field.curYield = Math.max(1, def.yield + fertilityAdj(field.fertility) + sAdj + aAdj)
   field.dry = 0
   field.halved = false
@@ -141,13 +143,14 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   let fertDelta = def.nitrogen && field.lastCrop !== undefined && field.lastCrop !== field.herb ? 1 : 0
   if (field.lastCrop === field.herb && !def.nitrogen) fertDelta -= def.deepRoot ? 0 : 1
   const nextFert = Math.min(2, Math.max(0, field.fertility + fertDelta))
+  // 突破会改变定向行情，按收获后能实际卖出的单价估值。
+  gainCultivation(s, expGain)
   addLog(s, {
     kind: 'action',
     icon: '🌾',
     title: `收获 · ${def.name}`,
-    text: `+${got} 株，修为 +${expGain}，市值 ≈${got * def.sell} 灵石${mutants ? `，✨ 异变灵株 +${mutants}` : ''}${prime ? '，灵性涌现 +1 上品' : ''}${nextFert !== field.fertility ? `，地力${nextFert > field.fertility ? '提升' : '下降'}` : ''}`,
+    text: `+${got} 株，修为 +${expGain}，市值 ≈${got * sellPrice(s, def.id)} 灵石${mutants ? `，✨ 异变灵株 +${mutants}` : ''}${prime ? '，灵性涌现 +1 上品' : ''}${nextFert !== field.fertility ? `，地力${nextFert > field.fertility ? '提升' : '下降'}` : ''}`,
   })
-  gainCultivation(s, expGain)
   // 清茬但保留田属性（fertility / lastCrop 是田的属性，§5）；lastCrop 更新为本茬
   s.fields[s.fields.indexOf(field)] = { id: field.id, status: 'empty', fertility: nextFert, lastCrop: field.herb }
   return null
@@ -167,7 +170,7 @@ export function irrigate(s: GameState): ReasonCode | null {
       f.status = 'mature'
     }
   }
-  addLog(s, { kind: 'action', icon: '🔮', title: '灵气灌注', text: `生长中田 +${per} 天${s.pendingTomorrow.infusionDouble ? '（灵泉翻倍）' : ''}` })
+  addLog(s, { kind: 'action', icon: '🔮', title: '灵气灌注', text: `生长中田 +${per} 天${s.pendingTomorrow.infusionDouble ? '（灌注翻倍）' : ''}` })
   return null
 }
 

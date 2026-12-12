@@ -4,6 +4,7 @@ import { QUOTA_TARGET, HERBS } from '../game/constants'
 import { quotaConverted } from '../game/engine'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
+import { REASON_TEXT } from './reasonText'
 import { Btn, ConfirmOverlay, HerbSprite } from './ui'
 
 // 月末定额面板（economy.md §3.3）：按折算值选择整数株，足额才能缴纳；放弃按规则处罚。
@@ -19,7 +20,7 @@ export default function QuotaPanel() {
   const month = monthOf(g.day)
 
   const converted = quotaConverted(plan)
-  // 不超额能凑到的最大折算（T88）：预填只取不超额的部分；须用高阶灵草超额补足时把决定留给玩家
+  const [error, setError] = useState<string | null>(null)
   const autoPlan = autofillQuotaPlan(g.inventory)
   const autoConverted = quotaConverted(autoPlan)
   const ownedTotal = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
@@ -27,16 +28,24 @@ export default function QuotaPanel() {
   const firstMonth = month === 1
 
   const step = (id: string, d: number) => {
+    setError(null)
     const inv = g.inventory[id as keyof typeof g.inventory] ?? 0
     setPlan((p) => ({ ...p, [id]: Math.min(inv, Math.max(0, (p[id] ?? 0) + d)) }))
   }
 
-  // 自动预填：只取不超额的部分（算法在 economy.autofillQuotaPlan，单测覆盖）
-  const autofill = () => setPlan(autoPlan)
+  const autofill = () => {
+    setError(null)
+    setPlan(autoPlan)
+  }
 
   // 结算（缴或不缴都推进）后回灵田：大殿的月末仪式完成
   const resolve = (pay: boolean) => {
-    act({ type: 'QUOTA_RESOLVE', pay, plan })
+    const result = act({ type: 'QUOTA_RESOLVE', pay, plan })
+    if (!result.ok) {
+      setConfirmSkip(false)
+      setError(REASON_TEXT[result.reason ?? 'NOT_ELIGIBLE'] ?? '请重新核对缴纳数量')
+      return
+    }
     setScene('field')
   }
 
@@ -76,13 +85,12 @@ export default function QuotaPanel() {
 
           {HERBS.some((h) => g.inventory[h.id] > 0) && (
             <>
-              <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left min-h-11">按折算值从低到高自动预填 →</button>
-              {autoConverted < QUOTA_TARGET && (
-                <div className="text-xs text-gray-500">
-                  {ownedTotal < QUOTA_TARGET
-                    ? `现有库存合计 ${ownedTotal} 株当量，还差 ${QUOTA_TARGET - ownedTotal} 株当量。`
-                    : `已按不超额的方式预估可缴 ${autoConverted} 株当量；可手动调整，超额不找零。`}
-                </div>
+              <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left min-h-11">自动预填 · {autoConverted === QUOTA_TARGET ? '正好缴足' : `折算 ${autoConverted} 株`} →</button>
+              {autoConverted > QUOTA_TARGET && (
+                <div className="text-xs text-warning-500">无法刚好缴足，最少超额 {autoConverted - QUOTA_TARGET} 株，不找零。可手动调整后再确认。</div>
+              )}
+              {ownedTotal < QUOTA_TARGET && (
+                <div className="text-xs text-gray-500">现有库存合计 {ownedTotal} 株当量，还差 {QUOTA_TARGET - ownedTotal} 株当量。</div>
               )}
             </>
           )}
@@ -92,6 +100,7 @@ export default function QuotaPanel() {
             <span className="ml-2">{ok ? (converted > QUOTA_TARGET ? `超额 ${converted - QUOTA_TARGET} 株，不找零` : '已足额') : `还差 ${QUOTA_TARGET - converted} 株`}</span>
           </div>
 
+          {error && <p role="alert" className="text-sm text-error-500">{error}</p>}
           {firstMonth ? (
             <div className="text-xs text-success-500 bg-success-50 border border-success-200 rounded-lg p-3">
               首月为适应期：未缴足不扣作物、不处罚、不计入连续欠缴；按期缴纳仍得贡献 +10

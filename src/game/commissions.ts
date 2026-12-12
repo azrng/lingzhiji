@@ -110,6 +110,7 @@ export function abandon(s: GameState): ReasonCode | null {
   const offer = s.commissions.active
   if (!offer) return 'NOT_ELIGIBLE'
   s.commissions.active = null
+  s.commissions.acceptedThisMonth = true
   addLog(s, { kind: 'action', icon: '🍂', title: '放弃委托', text: `${offerText(offer)}委托已放弃，本月不可再接` })
   return null
 }

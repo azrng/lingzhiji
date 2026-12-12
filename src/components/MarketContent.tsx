@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { convertRate, eventMultOf, monthOf, seedPrice } from '../game/economy'
+import { charmUsed, convertRate, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
 import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, QUOTA_TARGET, REALM_NAMES, seasonOf, topRealmHerb } from '../game/constants'
 import type { HerbId } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -111,10 +111,11 @@ export default function MarketContent() {
             </div>
             <Btn className="!py-1.5" disabled={g.resources.stones < 120} onClick={() => act({ type: 'BUY_SCROLL' })}>购买</Btn>
           </div>
-          {/* 珍品架（T64，T61 P0-a 轻量版）：灵石消耗端——策略符箓不限购，效果日限天然防囤积 */}
+          {/* 珍品架（T64，T61 P0-a 轻量版）：灵石消耗端——策略符箓每日限用一次 */}
           <div className="mt-2 text-xs tracking-widest text-gold-ink">— 珍品架 —</div>
           {(Object.keys(CHARMS) as (keyof typeof CHARMS)[]).map((kind) => {
             const c = CHARMS[kind]
+            const used = charmUsed(g, kind)
             return (
               <div key={kind} className="flex items-center gap-3 bg-gold-pale rounded-xl px-3 py-2.5 border border-gold/40">
                 <span className="text-2xl select-none" aria-hidden>🧧</span>
@@ -122,7 +123,9 @@ export default function MarketContent() {
                   <div className="text-sm font-medium text-gray-800">{c.name}</div>
                   <div className="text-xs text-gray-500">{c.price} 灵石 · {c.desc}</div>
                 </div>
-                <Btn className="!py-1.5" disabled={g.resources.stones < c.price} onClick={() => act({ type: 'BUY_CHARM', kind })}>购买</Btn>
+                <Btn className="!py-1.5" disabled={used || g.resources.stones < c.price} onClick={() => act({ type: 'BUY_CHARM', kind })}>
+                  {used ? (kind === 'infusion' ? '明日生效' : '今日已浇灌') : '购买'}
+                </Btn>
               </div>
             )
           })}
@@ -138,7 +141,7 @@ export default function MarketContent() {
           )}
           {HERBS.filter((h) => g.inventory[h.id] > 0).map((h) => {
             const m = eventMultOf(g, h.id)
-            const unit = Math.max(1, Math.floor(h.sell * m))
+            const unit = sellPrice(g, h.id)
             const stock = g.inventory[h.id]
             const q = Math.min(sellQty[h.id] ?? 1, stock)
             const setQ = (n: number) => setSellQty((s) => ({ ...s, [h.id]: Math.max(1, Math.min(stock, n)) }))

@@ -139,6 +139,19 @@ describe('syncRealDay：连胜漏签检查', () => {
     expect(r.state.log.some((l) => l.title === '护道符护住了道心' || l.title === '道心之火熄了')).toBe(false)
   })
 
+  it('只登录未打卡也算漏签，已结算的日期不重复消耗护道符', () => {
+    const s = streakState(5, 2)
+    const first = syncRealDay(s, at(2026, 11, 11, 12)).state
+    const second = syncRealDay(mustEndDay(first), at(2026, 11, 12, 12)).state
+    expect(second.streak).toMatchObject({ count: 5, freezes: 1 })
+    const third = syncRealDay(second, at(2026, 11, 13, 12)).state
+    expect(third.streak).toMatchObject({ count: 5, freezes: 0 })
+    const fourth = syncRealDay(third, at(2026, 11, 14, 12)).state
+    expect(fourth.streak.count).toBe(0)
+    const fifth = syncRealDay(fourth, at(2026, 11, 16, 12)).state
+    expect(fifth.log.filter((l) => l.title === '道心之火熄了')).toHaveLength(1)
+  })
+
   it('跨多日但从未打卡（新档）：跳过漏签检查，不发断签日志、不消耗符', () => {
     const s = baseState() // count 0 / freezes 0 / lastCheckinDay -1
     const r = syncRealDay(s, at(2026, 11, 20, 12)) // 漏签 9 天，但从未点火

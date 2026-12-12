@@ -1,9 +1,9 @@
 // 平衡模拟器（PRD §14 / §16.9）：六策略 × N 局，统计筑基游戏日/现实日分布、逐月欠缴率、
 // 功法达成率、错词池规模与资源曲线；每局记录随机种子保证可复现。
 // 运行：npm run sim（默认 500 局）；npm run sim -- --quick（50 局快验）；npm run sim -- --quick 20（快验并指定局数）
-import { createInitialState, applyAction } from '../src/game/engine'
+import { createInitialState, applyAction, quotaConverted } from '../src/game/engine'
 import { syncRealDay } from '../src/game/clock'
-import { convertRate, seedPrice } from '../src/game/economy'
+import { autofillQuotaPlan, convertRate, seedPrice } from '../src/game/economy'
 import { ELIXIRS, FIELD_CAP, GONGFA_COST, HERB_BY_ID, HERBS, QUOTA_TARGET, REDEEM_COST } from '../src/game/constants'
 import { createRng } from '../src/game/rng'
 import type { GameAction, GameState, HerbId } from '../src/game/types'
@@ -215,20 +215,11 @@ function simDay(s: GameState, strat: Strategy, rng: ReturnType<typeof createRng>
       if (act({ type: 'TUNA' }).ok) progressed = true
     }
   }
-  // 结束当天；月末按规则缴纳（先用青灵草，再按折算低→高整数株缴足，不足欠缴）
+  // 与清点面板使用相同的整数株组合，避免模拟器额外损耗库存。
   act({ type: 'END_DAY' })
   if (s.phase === 'quota') {
-    const plan: Partial<Record<HerbId, number>> = {}
-    let converted = 0
-    for (const h of [...HERBS].sort((a, b) => convertRate(a) - convertRate(b))) {
-      const take = Math.min(s.inventory[h.id], Math.ceil((QUOTA_TARGET - converted) / convertRate(h)))
-      if (take > 0) {
-        plan[h.id] = take
-        converted += take * convertRate(h)
-      }
-      if (converted >= QUOTA_TARGET) break
-    }
-    const pay = converted >= QUOTA_TARGET
+    const plan = autofillQuotaPlan(s.inventory)
+    const pay = quotaConverted(plan) >= QUOTA_TARGET
     act({ type: 'QUOTA_RESOLVE', pay, plan })
   }
   return { shortage, recovered }

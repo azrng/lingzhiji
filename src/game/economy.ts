@@ -39,13 +39,18 @@ export function buyScroll(s: GameState): ReasonCode | null {
   return null
 }
 
-// 珍品架（T64，T61 P0-a 轻量版）：灵石中价消耗端——策略道具不限购，效果日限天然防囤积
+// 日终才把聚灵符转为生效中的翻倍，避免和当天灵泉混用同一个开关。
+export function charmUsed(s: GameState, kind: CharmKind): boolean {
+  return kind === 'infusion' ? !!s.pendingTomorrow.infusionCharm : s.wateredToday
+}
+
 export function buyCharm(s: GameState, kind: CharmKind): ReasonCode | null {
+  if (charmUsed(s, kind)) return 'NOT_ELIGIBLE'
   const charm = CHARMS[kind]
   if (s.resources.stones < charm.price) return 'NO_STONES'
   s.resources.stones -= charm.price
   if (kind === 'infusion') {
-    s.pendingTomorrow.infusionDouble = true
+    s.pendingTomorrow.infusionCharm = true
     addLog(s, { kind: 'action', icon: '🧧', title: '使用聚灵符', text: `−${charm.price} 灵石，明日灌注效果翻倍` })
   } else {
     for (const f of s.fields) if (f.status === 'growing') f.dry = 0
@@ -70,9 +75,13 @@ export function eventMultOf(s: GameState, herb: HerbId): number {
 }
 
 // 出售：单价 = 表价 × 当月行情系数，向下取整且最低 1（economy.md §3.2）
+export function sellPrice(s: GameState, herb: HerbId): number {
+  return Math.max(1, Math.floor(HERB_BY_ID[herb].sell * eventMultOf(s, herb)))
+}
+
 export function sellHerb(s: GameState, herb: HerbId, count: number): ReasonCode | null {
   if (!Number.isInteger(count) || count < 1 || s.inventory[herb] < count) return 'NO_HERB'
-  const unit = Math.max(1, Math.floor(HERB_BY_ID[herb].sell * eventMultOf(s, herb)))
+  const unit = sellPrice(s, herb)
   s.inventory[herb] -= count
   s.resources.stones += unit * count
   addLog(s, { kind: 'action', icon: '💰', title: `出售 ${HERB_BY_ID[herb].name} ×${count}`, text: `+${unit * count} 灵石（单价 ${unit}）` })
@@ -122,26 +131,32 @@ export function confiscateField(s: GameState, rng: Rng): boolean {
   return true
 }
 
-// 月末定额自动预填（economy.md §3.3，T88）：按折算值从低到高取整数株，只取不会超额的部分。
-// 补足剩余额度若必须超额（如只剩高阶灵草，一株就超出剩余额度），不替玩家多缴——超额不找零，
-// 留出差额由玩家自己决定；纯函数便于单测，定额面板直接调用
+// 每个可达当量只保留第一种方案，优先用低折算灵草。已足额的方案无需继续加株。
 export function autofillQuotaPlan(
   inventory: GameState['inventory'],
   target: number = QUOTA_TARGET,
 ): Partial<Record<HerbId, number>> {
-  let need = target
-  const plan: Partial<Record<HerbId, number>> = {}
-  // 复制后排序：HERBS 常量表的原顺序被图集与列表依赖，不能就地排
-  const byRate = [...HERBS].sort((a, b) => convertRate(a) - convertRate(b))
-  for (const herb of byRate) {
-    // 向下取整：剩 3 当量时宁可不取折算 2 的第二株（会超额 1），也不多缴
-    const take = Math.min(inventory[herb.id], Math.floor(need / convertRate(herb)))
-    if (take > 0) {
-      plan[herb.id] = take
-      need -= take * convertRate(herb)
+  type Plan = Partial<Record<HerbId, number>>
+  const plans: Plan[] = [{}]
+  let over = Infinity
+  let below = 0
+  for (const herb of [...HERBS].sort((a, b) => convertRate(a) - convertRate(b))) {
+    const rate = convertRate(herb)
+    const stock = Math.min(inventory[herb.id], Math.ceil(target / rate))
+    for (let n = 0; n < stock; n++) {
+      // 倒序遍历，避免同一株在本轮重复使用。
+      for (let value = target - 1; value >= 0; value--) {
+        const plan = plans[value]
+        const next = value + rate
+        if (!plan || plans[next]) continue
+        plans[next] = { ...plan, [herb.id]: (plan[herb.id] ?? 0) + 1 }
+        if (next === target) return plans[next]
+        if (next > target) over = Math.min(over, next)
+        else below = Math.max(below, next)
+      }
     }
   }
-  return plan
+  return plans[over] ?? plans[below]
 }
 
 // 月末定额结算（economy.md §3.3）：pay=true 时按 plan 缴纳（需足额），否则按欠缴规则处罚

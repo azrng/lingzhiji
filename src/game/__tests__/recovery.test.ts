@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { realDayIndex } from '../clock'
-import { createInitialState } from '../engine'
+import { LOG_MAX } from '../constants'
+import { applyAction, createInitialState } from '../engine'
 import { exportCode, importCode, load, SAVE_KEY, SAVE_VERSION } from '../save'
 import type { GameState } from '../types'
 import { useGameStore } from '../../stores/useGameStore'
@@ -92,9 +93,81 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     })
   }
 
-  it('SAVE_VERSION 升至 15，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
-    expect(SAVE_VERSION).toBe(15)
+  it('SAVE_VERSION 升至 16，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
+    expect(SAVE_VERSION).toBe(16)
     expect(SAVE_KEY).toBe('lingzhiji.save.v1')
+  })
+
+  it('日志满时单日入定保留最新 50 条，刷新和导码均可恢复', () => {
+    const game = createInitialState(37)
+    for (let day = 1; day <= 27; day++) {
+      expect(applyAction(game, { type: 'TUNA' }).ok).toBe(true)
+      expect(applyAction(game, { type: 'END_DAY' }).ok).toBe(true)
+    }
+    expect(game.log).toHaveLength(LOG_MAX)
+    expect(applyAction(game, { type: 'MEDITATE', days: 1 }).ok).toBe(true)
+    expect(game.day).toBe(29)
+    expect(game.log[0].title).toBe('入定 1 天')
+    expect(game.log).toHaveLength(LOG_MAX)
+    expect(importCode(exportCode(game)).state).toEqual(game)
+
+    const old = { version: 15, savedAt: 10, game: { ...game, log: [...game.log, game.log[49]] } }
+    stubStorage({ [SAVE_KEY]: JSON.stringify(old) })
+    expect(load().state).toEqual(game)
+    expect(importCode(encode(old)).state).toEqual(game)
+    old.game.log[50] = { ...game.log[49], day: -1 }
+    expect(importCode(encode(old)).reason).toBe('BAD_SHAPE')
+  })
+
+  it.each([[30667, 'masterCave'], [1766, 'youngBeast']] as const)('入定种子 %i 不再预掷待决机缘 %s，旧档去除重复项', (seed, id) => {
+    const game = createInitialState(seed)
+    expect(applyAction(game, { type: 'MEDITATE', days: 2 }).ok).toBe(true)
+    expect(game.encounter.pendingChoice).toBe(id)
+    expect(game.encounter.queued).not.toBe(id)
+    game.encounter.queued = id
+    expect(importCode(exportCode(game)).reason).toBe('BAD_SHAPE')
+    const restored = importCode(encode({ version: 15, savedAt: 10, game })).state!
+    expect(restored.encounter.queued).toBeNull()
+    expect(applyAction(restored, { type: 'ENCOUNTER_CHOOSE', option: 0 }).ok).toBe(true)
+    expect(applyAction(restored, { type: 'END_DAY' }).ok).toBe(true)
+    expect(restored.encounter.pendingChoice).toBeNull()
+    expect(restored.encounter.cooldowns[id]).toBeGreaterThan(restored.day)
+  })
+
+  it('迁移当日已购符和完整的里程碑记录，无法判断日期时保留成就', () => {
+    const game = createInitialState(37)
+    const today = game.realDay.today
+    game.pendingTomorrow = { infusionDouble: true }
+    game.log.unshift({ day: game.day, kind: 'action', title: '使用聚灵符', text: '明日灌注效果翻倍' })
+    Object.assign(game.streak, {
+      count: 7, best: 7, checkins: 7, lastCheckinDay: today, milestones: [7],
+      history: Array.from({ length: 7 }, (_, i) => today - 6 + i),
+    })
+    const read = () => importCode(encode({ version: 15, savedAt: 10, game })).state!
+    expect(read().pendingTomorrow).toEqual({ infusionCharm: true })
+    expect(read().streak.milestoneDays).toEqual([today])
+    game.streak.count = 1
+    expect(read().streak.milestones).toEqual([7])
+    expect(read().streak.milestoneDays).toBeUndefined()
+  })
+
+  it('旧反选题已排除拼写变体时保留次数，改为排除错误选项', () => {
+    const game = createInitialState(37)
+    game.quizDaily.hintsUsedToday = 1
+    game.quizDaily.session = {
+      mode: 'review', lib: 'cet4', idx: 0, phase: 'testing', answers: [null], hints: ['grey'],
+      questions: [{ kind: 'c2w', word: 'gray', meaning: '灰色', from: 'review', opts: ['gray', 'grey', 'love', 'hand'] }],
+    }
+    const restored = importCode(encode({ version: 15, savedAt: 10, game })).state!
+    expect(restored.quizDaily).toMatchObject({ hintsUsedToday: 1, session: { hints: ['love'], answers: [null] } })
+  })
+
+  it('残缺旧档不能中断恢复页面', () => {
+    for (const data of [{ version: 4, game: { fields: [null] } }, { version: 13 }]) {
+      stubStorage({ [SAVE_KEY]: JSON.stringify(data) })
+      expect(load().reason).toBe('BAD_SHAPE')
+      expect(importCode(encode(data)).reason).toBe('BAD_SHAPE')
+    }
   })
 
   it('load：v1 结构 → 迁移补默认字段 → 校验通过，连胜从 0 起算', () => {

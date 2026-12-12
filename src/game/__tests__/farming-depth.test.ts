@@ -114,27 +114,29 @@ describe('邻作（farming-depth.md §3.3）', () => {
     s.fields[0] = { id: 1, status: 'growing', herb: 'chisui', progress: 1, curYield: 3, dry: 0, halved: false, fertility: 1 }
     s = dispatch(s, { type: 'PLANT', fieldId: 2, herb: 'ziyun' }).state
     expect(s.fields[1].curYield).toBe(5) // 3 + 当令 1 + 喜阴 1
+    s.fields[0] = { id: 1, status: 'empty', fertility: 1 }
+    expect(s.fields[1].shadeBoost).toBe(true)
     // 无高秆邻作时只有当令
     s.seeds.ziyun = 1
     s = dispatch(s, { type: 'PLANT', fieldId: 3, herb: 'ziyun' }).state
     expect(s.fields[2].curYield).toBe(4) // 3 + 当令 1（3 号田邻 2 号紫云芝，非高秆）
   })
 
-  it('驱虫：虫害目标田相邻赤髓参 → 产量无损且日志附注', () => {
+  it.each([['chisui', '赤髓参'], ['jinling', '金铃藤']] as const)('驱虫邻田 %s 保护产量并记录 %s', (herb, name) => {
     const s = started(16)
-    s.fields[0] = { id: 1, status: 'growing', herb: 'chisui', progress: 1, curYield: 3, dry: 0, halved: false, fertility: 1 }
+    s.fields[0] = { id: 1, status: 'growing', herb, progress: 1, curYield: 3, dry: 0, halved: false, fertility: 1 }
     s.fields[1] = { id: 2, status: 'growing', herb: 'qingling', progress: 1, curYield: 6, dry: 0, halved: false, fertility: 1 }
     const pest = EVENTS.find((e) => e.id === 'pest')!
     const before = s.fields.map((f) => f.curYield!)
     for (let seed = 0; seed < 500; seed++) {
       const clone = structuredClone(s)
       applyEvent(clone, pest, createRng(seed))
-      if (clone.log[0].text.includes('赤髓参灵气所护')) {
+      if (clone.log[0].text.includes(name + '灵气所护')) {
         expect(clone.fields[1].curYield).toBe(before[1]) // 受护不减
-        expect(clone.fields[0].curYield).toBe(before[0]) // 赤髓参自己不受自己护
+        expect(clone.fields[0].curYield).toBe(before[0]) // 驱虫灵草不保护自身
         return
       }
-      // 未受护路径：被选中的目标田产量 −1（赤髓参自身或无邻护的田）
+      // 未受护路径：被选中的目标田产量 −1（驱虫灵草自身或无邻护的田）
       expect(clone.fields.some((f, i) => f.curYield === before[i] - 1)).toBe(true)
     }
     throw new Error('500 个种子内未出现受护日志：驱虫护邻未生效')

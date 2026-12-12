@@ -90,7 +90,8 @@ export default function StudyRecords({ records, initialLib, session, onReview }:
   )
 }
 
-export function LibraryLessonCard({ rewarded, due, quota, onOpen }: {
+export function LibraryLessonCard({ rewarded, lib, due, quota, onOpen }: {
+  lib: LibId
   rewarded: boolean
   due: number
   quota: number
@@ -109,7 +110,7 @@ export function LibraryLessonCard({ rewarded, due, quota, onOpen }: {
           <span className="text-xs text-gray-500 ml-2">（仍可加练，只更新复习计划）</span>
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          合格：灵气 +3 · 贡献 +5 · 心得 +8（满分心得再 +4）；复习计划：今日到期 <b className="text-primary-600">{due}</b> 词 · 单场复习配额 {quota} 词
+          合格：灵气 +3 · 贡献 +5 · 心得 +8（满分心得再 +4）；{libraries[lib]}今日到期 <b className="text-primary-600">{due}</b> 词 · 单场复习配额 {quota} 词
         </p>
       </div>
       <Btn className="!min-h-11 !px-4" variant={rewarded ? 'secondary' : 'primary'}

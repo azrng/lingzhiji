@@ -45,6 +45,7 @@ export interface Field {
   lastCrop?: HerbId // 上茬作物（连作判定；收获时更新，田属性不随清茬重置）
   herb?: HerbId
   progress?: number // 生长进度（天）
+  shadeBoost?: boolean // 播种时已计入的遮阴加成，邻田换茬不改变本茬产量
   curYield?: number // 当茬当前产量
   dry?: number // 连续缺水天数
   halved?: boolean // 本茬是否已因缺水减产
@@ -220,6 +221,7 @@ export interface StreakState {
   lastCheckinDay: number // 最近打卡的现实日索引（= 今天则已打卡）；-1 表示从未打卡
   checkins: number // 累计打卡次数（护道符发放依据）
   freezes: number // 护道符余量（0-2）
+  milestoneDays?: number[] // 里程碑实际发放的现实日索引，旧档可能不完整
   milestones: number[] // 已发放的里程碑天数（7/30/100/365，防重复）
   history: number[] // 打卡现实日索引（升序，环形保留最近 370 条，日历热力图数据源）
 }
@@ -231,7 +233,10 @@ export interface GameState {
   ap: number
   wateredToday: boolean
   tunaUsedToday: boolean
-  pendingTomorrow: { infusionDouble?: boolean }
+  pendingTomorrow: {
+    infusionDouble?: boolean // 上次日终已结算的灌注翻倍，持续到本次日终
+    infusionCharm?: boolean // 今天已购买，日终才转成翻倍效果
+  }
   resources: Resources
   cultivation: number // 累计修为，只增不减
   realm: number // 0-8 练气一至九层，9 筑基

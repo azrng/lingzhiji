@@ -78,7 +78,7 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
   await expect(records.getByText('100%', { exact: true })).toHaveCount(2)
 
   const save: SaveData = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY)
-  expect(save.version).toBe(15)
+  expect(save.version).toBe(16)
   expect(save.game.characterId).toBe(oldSave.character)
   expect(save.game.resources).toEqual(oldSave.resources)
   expect(save.game.streak).toEqual(oldSave.streak)
@@ -160,6 +160,7 @@ test.describe('现实日切换', () => {
       const today = game.realDay.today
       game.quizDaily.done = true
       game.quizDaily.hintsUsedToday = 3
+      Object.assign(game.streak, { count: 1, best: 1, checkins: 1, lastCheckinDay: today, history: [today] })
       game.learning.cards.ability = { due: today, stability: 3, difficulty: 5, state: 2, lapses: 0, last: today - 4 }
       game.learning.cards.able = { ...game.learning.cards.ability, due: today + 1 }
       localStorage.setItem(key, JSON.stringify(save))
@@ -171,6 +172,7 @@ test.describe('现实日切换', () => {
     const records = page.getByRole('region', { name: '学习记录' })
     await expect(records.getByText(/今日到期\s*1\s*词/)).toBeVisible()
     await expect(page.getByRole('button', { name: /任务堂 · 今日奖励已领/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /道心/ })).toHaveAttribute('title', /今日已打卡/)
     await records.getByRole('button', { name: '复习到期词' }).click()
     const review = page.getByRole('dialog', { name: '到期词复习' })
     await expect(review.getByRole('button', { name: '今日提示已用完' })).toBeDisabled()
@@ -184,6 +186,11 @@ test.describe('现实日切换', () => {
     await expect(records.getByText(/今日到期\s*2\s*词/)).toBeVisible()
     await expect(page.getByText('今日可领奖励', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /任务堂 · 今日可领奖励.*今日到期 2 词/ })).toBeVisible()
+    const streak = page.getByRole('button', { name: /道心/ })
+    await expect(streak).toHaveAttribute('title', /今日未打卡/)
+    await streak.click()
+    await expect(page.getByRole('dialog').getByText(/今日未打卡/)).toBeVisible()
+    await page.keyboard.press('Escape')
     expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(savedBefore)
 
     await records.getByRole('button', { name: '继续复习' }).click()

@@ -31,7 +31,7 @@ relations:
 
 ### 3.1 读写封装（`src/game/save.ts`）
 
-- localStorage 唯一读写点（UI 与 store 禁止直用，对齐 frontend-AGENTS.md 无后端数据口径）；键名常量 `lingzhiji.save.v1`——**键名与结构版本解耦**，结构升级不改键（避免玩家丢档），当前结构版本 SAVE_VERSION = 15
+- localStorage 唯一读写点（UI 与 store 禁止直用，对齐 frontend-AGENTS.md 无后端数据口径）；键名常量 `lingzhiji.save.v1`——**键名与结构版本解耦**，结构升级不改键（避免玩家丢档），当前结构版本 SAVE_VERSION = 16
 - `persist` 可接收本页确认过的存档原文，写入前再次比对。成功返回已写入的原文与保存时间，失败区分存档已有更新和存储不可写。`load` 返回校验过的游戏状态与读取时的原文。导入和导出继续使用 Base64 导码。
 - 保存失败（隐私模式 / 容量满）：捕获后返回失败，UI toast「存档保存失败，进度暂存于本页」，游戏状态留在内存继续游玩
 
@@ -57,6 +57,8 @@ relations:
 - **v12 → v13（玩家流程衔接）**：补首轮引导状态，旧档默认关闭引导，其他资源、学习和经营数据保留；字段与校验以 `src/game/types.ts`、`src/game/save.ts` 为准。
 - **v13 → v14（2026-12-06 任务堂答题提示，已落地，DES-LINGZHIJI-QUIZ-HINT-001）**：补 `quizDaily.hintsUsedToday = 0`（本现实日已用提示次数，跨现实日由 `clock.syncRealDay` 随 `quizDaily.done` 一并清零；旧档当日从 0 起算不追溯）；进行中的测验会话补 `hints`（逐题提示标记，长度 10、全 `null` = 未用），无会话时 `session` 保持 null，其他数据原样。导入校验覆盖：`hintsUsedToday` 为 0–3 整数；`hints` 长度 10、元素为 `null` 或字符串——选择题元素必须是该题选项且不是正确答案（判对复用 `quiz.isCorrectChoice`，与作答计分同口径），spell 元素必须为 `''`（见 quiz-hint.md「存档」）
 - **v14 → v15（2026-12-12，DES-LINGZHIJI-STUDY-REVIEW-001）** 为现有会话补 `mode: 'lesson'`，保留题面、作答、提示与阶段。新专项 `mode: 'review'` 的题量为 1–10，仅含复习词，可处于作答或结果阶段。提示和作答数组与实际题量等长。无会话时 `session` 保持 `null`，存档键沿用 `lingzhiji.save.v1`。
+- **v15 → v16（2026-12-12，T98）** 沿用原存档键。读取存档和导入备份时，旧版入定产生的 51 条日志经逐条校验后保留最新 50 条。移除和待决、已领取或冷却中的机缘重复的队列项。旧题提示若排除了正确拼写变体，改排除另一项，保留提示次数和答案。
+- 新增可选字段 `pendingTomorrow.infusionCharm`（次日聚灵符）、`fields[].shadeBoost`（本茬已计入遮阴）和 `streak.milestoneDays`（实际领奖日）。旧档根据当天的购符日志恢复次日加成。只有完整打卡历史且从未断签时才回填里程碑日期。旧田没有播种快照时保留原产量，等下次播种再记录相生标记。
 - 后续结构变更继续在 `migrations: ((old) => new)[]` 顺序迁移链追加；迁移只在新版本代码中新增，旧档读入即升格后入库——该链是 M2+ 内容扩展的标准通道
 - 二期境界扩展等按 PRD §5.2 要求保留已有修为、种植、资源与学习记录，不得清空进度
 

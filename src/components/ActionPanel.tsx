@@ -54,7 +54,7 @@ export default function ActionPanel() {
         </Btn>
         <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'IRRIGATE' }))} disabled={g.resources.qi < 1 || noGrowing}
           title={noGrowing ? REASON_TEXT.NO_CROP : g.resources.qi < 1 ? REASON_TEXT.NO_QI : '消耗 1 灵气，加速生长中灵田'}>
-          灌注 <span className="text-xs opacity-70">1 灵气</span>
+          灌注 <span className="text-xs opacity-70">1 灵气{g.pendingTomorrow.infusionDouble && ' · 翻倍'}</span>
         </Btn>
         <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'TUNA' }))} disabled={g.tunaUsedToday || g.ap < 1}
           title={g.tunaUsedToday ? '今日已修炼' : g.ap < 1 ? REASON_TEXT.NO_AP : '消耗 1 行动力，修为 +1'}>

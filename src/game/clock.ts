@@ -23,6 +23,15 @@ export function indexToDate(idx: number): Date {
   return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), 12, 0, 0, 0)
 }
 
+// 上次同步以前的缺口已结算，只有上次同步当天打过卡，才可从新跨过的日期中扣除一天。
+export function streakAt(s: GameState, today: number) {
+  const { count, freezes, lastCheckinDay } = s.streak
+  const missed = count && lastCheckinDay !== -1
+    ? Math.max(0, today - s.realDay.today - Number(lastCheckinDay === s.realDay.today))
+    : 0
+  return missed > freezes ? { missed, count: 0, freezes } : { missed, count, freezes: freezes - missed }
+}
+
 // 跨现实日同步（纯函数，测试注入固定 nowMs）：
 // - 跨入新现实日：发晨露、重置当日游戏日计数、连胜漏签检查、更新 today
 // - today <= 已存档值（含时钟倒流）：完全不动——不发奖、不重置、不报错，防误改不防作弊
@@ -39,13 +48,11 @@ export function syncRealDay(state: GameState, nowMs: number): { state: GameState
     title: '晨露凝而复聚',
     text: `新的一日，灵田晨露带来 灵石 +${MORNING_GIFT.stones} · 心得 +${MORNING_GIFT.insight}`,
   })
-  // 连胜漏签检查（real-day.md §3.4）：漏签天数 = today − 旧 today − 1（跨过的完整未玩日）
-  // 从未打卡（lastCheckinDay === -1）跳过：0 连胜无火可熄，避免新档收到误导性断签日志
-  const missed = today - s.realDay.today - 1
-  if (missed > 0 && s.streak.lastCheckinDay !== -1) {
-    if (missed <= s.streak.freezes) {
-      // 漏签 ≤ 符余量：自动消耗等量符保连胜（静默自动生效，无需玩家操作）
-      s.streak.freezes -= missed
+  const { missed, count, freezes } = streakAt(s, today)
+  if (missed > 0) {
+    s.streak.count = count
+    s.streak.freezes = freezes
+    if (count > 0) {
       addLog(s, {
         kind: 'settle',
         icon: '🧿',
@@ -54,7 +61,6 @@ export function syncRealDay(state: GameState, nowMs: number): { state: GameState
       })
     } else {
       // 超出符余量：连胜归零，符保留不清，进度无损
-      s.streak.count = 0
       addLog(s, {
         kind: 'settle',
         neg: true,

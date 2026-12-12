@@ -80,27 +80,58 @@ export function speechAvailable(): boolean {
   return typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined'
 }
 
+let voiceRequest = 0
+let remoteVoice: HTMLAudioElement | undefined
+
+// 部分浏览器接受了合成请求却不发声，须等待播放事件并给两种渠道都设超时。
+async function started(play: Promise<boolean>, cancel: () => void): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([play, new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(false)
+        cancel()
+      }, 2000)
+    })])
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function speak(word: string): Promise<boolean> {
   if (!prefs.voice || !word.trim()) return false
-  if (speechAvailable()) {
-    const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en'))
-    if (voices.length > 0) {
-      const utter = new SpeechSynthesisUtterance(word)
-      utter.lang = 'en-US'
-      utter.voice = voices[0]
-      utter.rate = 0.9 // 学习场景稍慢
-      window.speechSynthesis.cancel() // 连续作答时不叠音
-      window.speechSynthesis.speak(utter)
-      return true
+  const request = ++voiceRequest
+  remoteVoice?.pause()
+  try {
+    if (speechAvailable()) {
+      const synth = window.speechSynthesis
+      synth.cancel()
+      const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('en'))
+      if (voice) {
+        const utter = new SpeechSynthesisUtterance(word)
+        utter.lang = 'en-US'
+        utter.voice = voice
+        utter.rate = 0.9
+        const play = new Promise<boolean>((resolve) => {
+          utter.onstart = utter.onend = () => resolve(true)
+          utter.onerror = () => resolve(false)
+          synth.speak(utter)
+        })
+        if (await started(play, () => { if (request === voiceRequest) synth.cancel() })) return true
+      }
     }
+  } catch {
+    // 语音接口存在但不可用时继续尝试在线发音。
   }
-  // 有道 dictvoice 兜底：new Audio().play() 需手势解锁，本函数只从点击处理器/已解锁页调用
+  if (request !== voiceRequest || !prefs.voice) return false
   try {
     const audio = new Audio(`https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(word.trim())}&type=1`)
-    await audio.play()
-    return true
+    remoteVoice = audio
+    return await started(audio.play().then(() => true), () => audio.pause())
   } catch {
-    return false // 自动播放被挡或网络不可用：静默（听音题有「再听一次」按钮可重试）
+    return false
   }
 }
 

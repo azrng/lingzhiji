@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { dispatch, createInitialState } from '../engine'
 import { dueCount, dueInDays, dueWords, grade, leastStable } from '../srs'
 import { buildQuestion, pickKind, QUESTION_TYPES } from '../question-types'
+import { isCorrectChoice } from '../quiz'
+import { entryOf, spellingPrompt } from '../wordbank'
 import { createRng } from '../rng'
 import type { FsrsCardLite, GameState } from '../types'
 
@@ -84,6 +86,29 @@ describe('题型注册表（srs-audio.md §3.4）', () => {
       expect(['w2c', 'c2w']).toContain(pickKind(rng, 3, 'review'))
       expect(['w2c', 'c2w', 'listen', 'spell']).toContain(pickKind(rng, 50, 'review'))
     }
+  })
+})
+
+describe('相同释义与拼写变体', () => {
+  it('反选、听音不混入同音变体，拼写接受另一种写法', () => {
+    const gray = entryOf('cet4', 'gray')!
+    for (const kind of ['c2w', 'listen'] as const) {
+      const q = buildQuestion(createRng(2045), gray, 'cet4', kind, 'review')!
+      expect(q.opts).not.toContain('grey')
+      expect(q.opts).toHaveLength(4)
+    }
+    const spell = buildQuestion(createRng(1), gray, 'cet4', 'spell', 'review')!
+    expect(isCorrectChoice(spell, ' Grey ')).toBe(true)
+    expect(isCorrectChoice(spell, 'great')).toBe(false)
+    expect(spellingPrompt(spell)).toBe(gray.meaning)
+  })
+
+  it('同义词仍各自计分，释义相同时显示区别线索', () => {
+    const begin = entryOf('cet4', 'begin')!
+    const q = buildQuestion(createRng(1), begin, 'cet4', 'spell', 'review')!
+    expect(spellingPrompt(q)).toContain('5 个字母')
+    expect(isCorrectChoice(q, 'originate')).toBe(false)
+    expect(spellingPrompt(entryOf('cet6', 'section')!)).toContain('第 2 个字母为 e')
   })
 })
 

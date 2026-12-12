@@ -146,17 +146,48 @@ function meaningParts(entry: WordEntry): Set<string> {
   return parts
 }
 
+// 仅合并已核对的拼写变体，复习卡仍使用原词，避免改变旧档的学习记录。
+const spellings = new Map<string, string>()
+for (const [a, b] of [
+  ['gray', 'grey'], ['fulfil', 'fulfill'], ['sulfur', 'sulphur'], ['airplane', 'aeroplane'],
+  ['aesthetic', 'esthetic'], ['center', 'centre'], ['color', 'colour'], ['favor', 'favour'],
+  ['favorable', 'favourable'], ['flavor', 'flavour'], ['honor', 'honour'], ['marvelous', 'marvellous'],
+  ['meter', 'metre'], ['neighborhood', 'neighbourhood'], ['odor', 'odour'], ['offense', 'offence'],
+]) spellings.set(b, a)
+
+export function sameSpelling(left: string, right: string): boolean {
+  const a = normalize(left)
+  const b = normalize(right)
+  return (spellings.get(a) ?? a) === (spellings.get(b) ?? b)
+}
+
+// 释义完全相同的不同词，用字母数或区别字母说明目标，不把近义词直接判为同一单词。
+export function spellingPrompt({ word, meaning }: Pick<WordEntry, 'word' | 'meaning'>): string {
+  const others = Object.values(LIBS).flatMap((bank) =>
+    bank.filter((w) => w.meaning === meaning && !sameSpelling(word, w.word)))
+  if (!others.length) return meaning
+  const sameLength = others.filter((w) => w.word.length === word.length)
+  const index = sameLength.length
+    ? [...word].findIndex((c, i) => i > 0 && sameLength.every((w) => w.word[i] !== c))
+    : -1
+  const letter = index === -1 ? '' : `，第 ${index + 1} 个字母为 ${word[index]}`
+  return `${meaning}（${word.length} 个字母${letter}）`
+}
+
+export function confusable(entry: WordEntry, candidate: WordEntry): boolean {
+  return sameSpelling(entry.word, candidate.word) || candidate.meaning === entry.meaning ||
+    candidate.group.some((g) => entry.group.includes(g)) ||
+    [...meaningParts(candidate)].some((part) => meaningParts(entry).has(part))
+}
+
 // 干扰项：从当前词库抽取，跳过本词与同一非空近义组（PRD §8.1）；
 // 凑不齐 3 个合法干扰项返回 null，调用方按「词库问题」处理，不出歧义题
 export function buildOptions(rng: Rng, entry: WordEntry, lib: LibId): string[] | null {
   const bank = LIBS[lib]
-  const answerParts = meaningParts(entry)
   const seen = new Set<string>([entry.meaning])
   const picked: string[] = []
   const addCandidate = (w: WordEntry) => {
-    if (normalize(w.word) === normalize(entry.word) || seen.has(w.meaning) ||
-      (entry.group.length && w.group.some((g) => entry.group.includes(g))) ||
-      [...meaningParts(w)].some((part) => answerParts.has(part))) return
+    if (seen.has(w.meaning) || confusable(entry, w)) return
     seen.add(w.meaning)
     picked.push(w.meaning)
   }

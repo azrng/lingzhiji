@@ -1,6 +1,6 @@
 // 引擎（core-loop.md）：初始状态、动作分发与日结算五步管线。
 // dispatch 克隆状态后交各模块就地修改，永不抛异常，失败返回 reason（architecture.md §5）。
-import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
+import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, LOG_MAX, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
 import { realDayIndex } from './clock'
 import * as alchemy from './alchemy'
 import * as commissions from './commissions'
@@ -80,8 +80,9 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       const growing = s.fields.filter((f) => f.status === 'growing')
       const t = eff.randomField && growing.length ? pick(rng, growing) : null
       if (!t) return '田里没有生长中的灵草'
-      // 驱虫护邻（farming-depth.md §3.3）：负向产量事件的目标田相邻有赤髓参 → 产量无损，日志附注
-      if (eff.delta < 0 && farming.wardedByNeighbor(s.fields, t.id)) return '赤髓参灵气所护，产量无损'
+      // 驱虫护邻（farming-depth.md §3.3）：负向产量事件的目标田相邻有驱虫灵草 → 产量无损，日志附注
+      const ward = eff.delta < 0 && farming.insectWard(s.fields, t.id)
+      if (ward) return `${HERB_BY_ID[ward].name}灵气所护，产量无损`
       t.curYield = Math.max(0, t.curYield! + eff.delta)
       return ''
     }
@@ -197,7 +198,7 @@ export function rollEncounter(s: GameState, rng: Rng): EncounterDef | null {
   const { common, special, legendary } = ENCOUNTER_P
   const tier = roll < common ? 'common' : roll < common + special ? 'special' : roll < common + special + legendary ? 'legendary' : null
   if (!tier) return null
-  const pool = ENCOUNTERS.filter((e) => e.tier === tier && !s.encounter.seenOnce.includes(e.id) && (s.encounter.cooldowns[e.id] ?? 0) <= s.day)
+  const pool = ENCOUNTERS.filter((e) => e.tier === tier && e.id !== s.encounter.pendingChoice && !s.encounter.seenOnce.includes(e.id) && (s.encounter.cooldowns[e.id] ?? 0) <= s.day)
   return pool.length ? pick(rng, pool) : null
 }
 
@@ -233,7 +234,7 @@ interface EndDayTrace {
 // 已占位或普通档照常自动；手动 END_DAY 不挂，不把日常变任务，encounter-choices.md §3.2）
 function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false, fromMeditation = false): ReasonCode | null {
   // 当日效果到此结束；本次事件产生的效果需要保留到下一日。
-  s.pendingTomorrow = {}
+  s.pendingTomorrow = s.pendingTomorrow.infusionCharm ? { infusionDouble: true } : {}
   // 1. 随机事件：30% 触发 1 个，按当月灵潮调制后的权重抽取（core-loop.md §3.4）
   if (rng.next() < EVENT_CHANCE) {
     const ev = drawEvent(rng, monthOf(s.day))
@@ -418,7 +419,7 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
   const hintEntry: LogEntry[] = lastHint
     ? [{ day: state.day, kind: 'action', icon: '🔮', title: '明日预告', text: lastHint }]
     : []
-  state.log = [...[summary, ...hintEntry], ...kept, ...survivors]
+  state.log = [summary, ...hintEntry, ...kept, ...survivors].slice(0, LOG_MAX)
   return {
     advancedDays: perDay.length,
     stoppedAtMonthEnd: stopped,

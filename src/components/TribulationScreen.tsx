@@ -4,7 +4,7 @@ import { loadPrefs, setBgmScene, speak } from '../audio'
 import { TRIB_HEARTS, TRIB_QUESTIONS, TRIB_SECONDS } from '../game/constants'
 import { isCorrectChoice } from '../game/quiz'
 import type { QuizQuestion } from '../game/types'
-import { entryOf, normalize } from '../game/wordbank'
+import { entryOf, normalize, spellingPrompt } from '../game/wordbank'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { Btn, useModalFocus } from './ui'
@@ -197,7 +197,7 @@ export default function TribulationScreen() {
           {/* 题卡：拓片纸纹铺底，答对金色脉冲（沿 QuizModal 题卡样式） */}
           <div className={`relative mt-5 rounded-2xl bg-gray-50/95 border border-gold/40 px-5 py-8 text-center overflow-hidden${fb?.correct ? ' fx-flash-gold' : ''}`}>
             <div className="text-xs text-primary-700 tracking-widest mb-3">劫雷考校 · 拼出对应的英文词</div>
-            <div className="font-serif text-3xl text-info-600 break-words">{q.meaning}</div>
+            <div className="font-serif text-3xl text-info-600 break-words">{spellingPrompt(q)}</div>
             <div className="mt-3 flex items-center justify-center gap-2">
               <button
                 type="button"

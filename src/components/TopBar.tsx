@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { streakAt } from '../game/clock'
 import { dayInMonth, monthOf } from '../game/economy'
 import { QI_CAP, REALM_EXP, REALM_NAMES, seasonDefOf } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
@@ -10,7 +11,7 @@ import { Pips, Sprite } from './ui'
 
 // 顶部状态栏：日期、境界与修为进度、资源、道心入口、设置入口
 // modalBlocking / scenePause：有弹窗开着或处于灵田之外的场景时自动计时冻结（由 App 的计时器判定后传入）
-export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { secondsLeft: number; modalBlocking: boolean; scenePause: boolean }) {
+export default function TopBar({ today, secondsLeft, modalBlocking, scenePause }: { today: number; secondsLeft: number; modalBlocking: boolean; scenePause: boolean }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const setTribScreen = useUiStore((s) => s.setTribScreen)
@@ -21,7 +22,7 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
   const timePaused = useUiStore((s) => s.timePaused)
   const setTimePaused = useUiStore((s) => s.setTimePaused)
   const [calendarOpen, setCalendarOpen] = useState(false)
-  const checkedToday = g.streak.lastCheckinDay === g.realDay.today
+  const checkedToday = g.streak.lastCheckinDay === today
   const monthDay = dayInMonth(g.day)
   const quota = g.phase === 'quota'
   let clockText = monthDay === 30 ? `月末 · 请准备定额，约 ${secondsLeft} 秒后结算` : `约 ${secondsLeft} 秒后自动进入下一日`
@@ -102,7 +103,7 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
         >
           {/* 道心烛火图标（roadmap-assets.md #11）：替换原 emoji 🕯 兜底 */}
           <img src={assetUrl('icon-daoxin-candle.webp')} alt="" aria-hidden width={18} height={18} className="flex-none" />
-          <span>道心 {g.streak.count}</span>
+          <span>道心 {streakAt(g, today).count}</span>
           <span aria-label={checkedToday ? '今日已打卡' : '今日未打卡'}>{checkedToday ? '✓' : '⚠'}</span>
         </button>
         <button
@@ -117,7 +118,7 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
           设置
         </button>
       </div>
-      {calendarOpen && <CalendarModal onClose={() => setCalendarOpen(false)} />}
+      {calendarOpen && <CalendarModal today={today} onClose={() => setCalendarOpen(false)} />}
     </header>
   )
 }

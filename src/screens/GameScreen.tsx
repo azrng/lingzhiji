@@ -32,6 +32,7 @@ export { useGameStore }
 
 export default function GameScreen() {
   const game = useGameStore((s) => s.game)
+  const loadRevision = useGameStore((s) => s.loadRevision)
   const phase = game.phase
   const milestonePending = game.realm >= 9 && !game.milestoneShown
   const tutorialDone = game.tutorialDone
@@ -160,7 +161,7 @@ export default function GameScreen() {
     </SceneFrame>
   ) : effectiveScene === 'hall' ? (
     <SceneFrame id="hall" label="宗门大殿" sub="执事在此核对每月定额">
-      {phase === 'quota' ? <QuotaPanel /> : <HallSummary />}
+      {phase === 'quota' ? <QuotaPanel key={loadRevision} /> : <HallSummary />}
     </SceneFrame>
   ) : effectiveScene === 'library' ? (
     <LibraryScene today={today} />
@@ -172,7 +173,7 @@ export default function GameScreen() {
     // data-season 驱动 theme.css 物候三季底图切换（roadmap-assets.md #23，T78）；seasonOf 自带跨年取模
     <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
-        <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} scenePause={scenePause} />
+        <TopBar today={today} secondsLeft={secondsLeft} modalBlocking={modalBlocking} scenePause={scenePause} />
         <SceneNav today={today} />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-5 min-w-0">

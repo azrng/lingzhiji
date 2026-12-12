@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: encounter-choices
 status: approved
-last_updated: 2026-11-21
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/encounter-choices.md
   - doc/design/lingzhiji/encounters.md
@@ -52,7 +52,7 @@ runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关�
 ```
 
 - 手动 END_DAY 路径不挂（endDay 不知道调用方——加参数 `fromMeditation`，入定管线传 true）
-- 冷却/限次：选择结算时置位（复用 applyEncounter 的置位逻辑，抽出 `settleEncounterChoice(s, def, effect, rng)`）
+- 挂起时立即从新奇遇候选中排除同一机缘。玩家选择后才开始计算冷却，传说机缘同时标记为已领取。
 
 ### 3.3 选项表（初版文案，12 条）
 

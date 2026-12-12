@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { assetUrl } from '../assetUrl'
+import { spellingPrompt } from '../game/wordbank'
 import type { QuizQuestion, QuizSession } from '../game/types'
 import { Btn, useModalFocus } from './ui'
 
@@ -29,6 +30,38 @@ export function QuizFrame({ review = false, onClose, children }: {
   )
 }
 
+type Speak = (word: string) => Promise<boolean>
+
+function ListenPrompt({ question, answered, onSpeak }: {
+  question: QuizQuestion
+  answered: boolean
+  onSpeak: Speak
+}) {
+  const [fallback, setFallback] = useState(false)
+  const request = useRef(0)
+  const play = async () => {
+    const id = ++request.current
+    const played = await onSpeak(question.word)
+    if (!played && id === request.current) setFallback(true)
+  }
+  useEffect(() => {
+    if (!answered) void play()
+    return () => { request.current++ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answered, question.word])
+  return (
+    <>
+      <div className="text-xs text-primary-700 tracking-widest mb-3" aria-live="polite">
+        {fallback ? '听音辨词 · 发音不可用，请根据释义选词' : '听音辨词 · 聆听灵音选词'}
+      </div>
+      {fallback && <div className="mb-3 font-serif text-3xl text-info-600 break-words">{question.meaning}</div>}
+      <button type="button" onClick={() => void play()}
+        className="min-h-16 min-w-16 rounded-full border-2 border-primary-300 text-3xl hover:bg-primary-100"
+        title="再听一次">🔊</button>
+    </>
+  )
+}
+
 export function QuizTesting({
   session, phonetic, reviewDays, hintsLeft, autoRead, isCorrect, onAnswer, onHint, onNext, onSpeak,
 }: {
@@ -41,7 +74,7 @@ export function QuizTesting({
   onAnswer: (choice: string) => void
   onHint: () => void
   onNext: () => void
-  onSpeak: (word: string) => void
+  onSpeak: Speak
 }) {
   const questionCount = session.questions.length
   const q = session.questions[session.idx]
@@ -56,11 +89,6 @@ export function QuizTesting({
   const reviewHint = reviewDays === undefined ? null : (
     <span className="ml-2 text-xs text-gray-600">📚 下次复习：{reviewDays === 0 ? '今日' : `${reviewDays} 天后`}</span>
   )
-  // 听音辨词进题自动朗读，其余题型按设置在答题后朗读。
-  useEffect(() => {
-    if (q.kind === 'listen' && chosen === null) onSpeak(q.word)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.idx, q.word, q.kind])
   useEffect(() => {
     if (chosen !== null && q.kind !== 'listen' && autoRead) onSpeak(q.word)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,22 +142,12 @@ export function QuizTesting({
       )
     }
     if (q.kind === 'listen') {
-      return (
-        <>
-          <div className="text-xs text-primary-700 tracking-widest mb-3">听音辨词 · 聆听灵音选词</div>
-          <button
-            type="button"
-            onClick={() => onSpeak(q.word)}
-            className="min-h-16 min-w-16 rounded-full border-2 border-primary-300 text-3xl hover:bg-primary-100"
-            title="再听一次"
-          >🔊</button>
-        </>
-      )
+      return <ListenPrompt key={q.word} question={q} answered={chosen !== null} onSpeak={onSpeak} />
     }
     return (
       <>
         <div className="text-xs text-primary-700 tracking-widest mb-3">灵种拼写 · 拼出对应的英文词</div>
-        <div className="font-serif text-2xl text-info-600 break-words">{q.meaning}</div>
+        <div className="font-serif text-2xl text-info-600 break-words">{spellingPrompt(q)}</div>
         <div className="mt-3 flex items-center justify-center gap-2">
           <button type="button" onClick={() => onSpeak(q.word)} className="min-h-9 min-w-9 rounded-lg border border-primary-200 hover:bg-primary-100" title="听发音">🔊</button>
           {/* 提示只显露首字母、不代填输入框（quiz-hint.md）：字母从题面现算，不入档 */}

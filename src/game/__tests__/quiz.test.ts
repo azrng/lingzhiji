@@ -22,7 +22,8 @@ const { MOCK_BANK } = vi.hoisted(() => ({
   ],
 }))
 
-vi.mock('../wordbank', () => {
+vi.mock('../wordbank', async (importOriginal) => {
+  const { confusable, sameSpelling } = await importOriginal<typeof wordbankMod>()
   // 完整替换词库模块：真实模块的 entryOf/buildOptions 闭包绑定原词库，spread 无法替换
   const normalize = (w: string) => w.trim().toLowerCase()
   const indexLibs = {
@@ -31,7 +32,7 @@ vi.mock('../wordbank', () => {
   }
   return {
     LIBS: { cet4: MOCK_BANK, cet6: MOCK_BANK.slice(0, 5) },
-    normalize,
+    normalize, confusable, sameSpelling,
     entryOf: (lib: 'cet4' | 'cet6', norm: string) => indexLibs[lib].get(norm) ?? null,
     buildOptions: (rng: { next: () => number }, entry: { word: string; meaning: string }) => {
       const pool = MOCK_BANK.filter((w) => w.meaning !== entry.meaning)
@@ -301,6 +302,8 @@ describe('道心打卡（real-day.md §3.4）', () => {
     const stones = s.resources.stones
     s = finishAllWrong(s)
     expect(s.streak.milestones).toEqual([7])
+    const awarded = s.realDay.today
+    expect(s.streak.milestoneDays).toEqual([awarded])
     expect(s.resources.stones).toBe(stones + 30)
     expect(s.log.some((l) => l.kind === 'breakthrough' && l.title.includes('道心 7 天'))).toBe(true)
     // 断签后连胜归零再练回 7：不重复发放
@@ -312,6 +315,7 @@ describe('道心打卡（real-day.md §3.4）', () => {
     s = finishAllWrong(s)
     expect(s.streak.count).toBe(7)
     expect(s.streak.milestones).toEqual([7])
+    expect(s.streak.milestoneDays).toEqual([awarded])
     expect(s.resources.stones).toBe(stones2)
   })
 

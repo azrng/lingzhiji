@@ -162,6 +162,16 @@ describe('灵植堂委托 · 放弃与跨月', () => {
     expect(applyAction(s, { type: 'COMMISSION_ABANDON' }).reason).toBe('NOT_ELIGIBLE')
   })
 
+  it('跨月后放弃占用当月接取资格', () => {
+    const s = month2Start(17)
+    expect(applyAction(s, { type: 'COMMISSION_ACCEPT', offerId: s.commissions.offers[0].id }).ok).toBe(true)
+    nextMonth(s)
+    expect(applyAction(s, { type: 'COMMISSION_ABANDON' }).ok).toBe(true)
+    expect(applyAction(s, { type: 'COMMISSION_ACCEPT', offerId: s.commissions.offers[0].id }).reason).toBe('NOT_ELIGIBLE')
+    nextMonth(s)
+    expect(s.commissions.acceptedThisMonth).toBe(false)
+  })
+
   it('跨月：活跃委托保留、选项换新、资格重置；active 占位仍不可接新单', () => {
     const s = month2Start(17)
     const offer = s.commissions.offers[0]

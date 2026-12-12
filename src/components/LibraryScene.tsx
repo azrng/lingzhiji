@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { reviewQuota } from '../game/constants'
 import { dueWordsForLib } from '../game/quiz'
-import { dueCount } from '../game/srs'
 import type { LibId } from '../game/types'
 import { LIBS } from '../game/wordbank'
 import { useGameStore } from '../stores/useGameStore'
@@ -80,7 +79,7 @@ function LibraryLearning({ today }: { today: number }) {
 
   return (
     <>
-      <LibraryLessonCard rewarded={g.quizDaily.done && today === g.realDay.today} due={dueCount(cards, today)}
+      <LibraryLessonCard rewarded={g.quizDaily.done && today === g.realDay.today} lib={g.learning.currentLib} due={records[g.learning.currentLib].due}
         quota={reviewQuota(g.realm)} onOpen={() => setQuizOpen(true)} />
       <StudyRecords records={records} initialLib={session?.lib ?? g.learning.currentLib} session={session} onReview={openReview} />
     </>

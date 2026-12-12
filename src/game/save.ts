@@ -5,11 +5,11 @@ import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, H
 import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
 import { grade } from './srs'
-import type { GameState, HerbId, ReasonCode } from './types'
+import type { EncounterId, GameState, HerbId, ReasonCode } from './types'
 import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 15
+export const SAVE_VERSION = 16
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -63,6 +63,10 @@ const isStr = (v: unknown) => typeof v === 'string'
 const isBool = (v: unknown) => typeof v === 'boolean'
 const isHerbId = (v: unknown) => isStr(v) && Object.hasOwn(HERB_BY_ID, v)
 
+function validLogEntry(l: GameState['log'][number]): boolean {
+  return typeof l === 'object' && l !== null && nonNegInt(l.day) && isStr(l.title) && isStr(l.text)
+}
+
 function validField(f: unknown): boolean {
   if (typeof f !== 'object' || f === null) return false
   const x = f as Record<string, unknown>
@@ -70,6 +74,7 @@ function validField(f: unknown): boolean {
   // 地力与茬口（farming-depth.md §3.2，随存档 v3）：所有状态必备地力、茬口可空
   if (!nonNegInt(x.fertility) || (x.fertility as number) > 2) return false
   if (x.lastCrop !== undefined && !isHerbId(x.lastCrop)) return false
+  if (x.shadeBoost !== undefined && !isBool(x.shadeBoost)) return false
   switch (x.status) {
     case 'empty':
       return true
@@ -156,6 +161,10 @@ function validOffer(o: unknown): boolean {
   )
 }
 
+function encounterSpent(game: GameState, id: EncounterId): boolean {
+  return game.encounter.seenOnce.includes(id) || (game.encounter.cooldowns[id] ?? 0) > game.day
+}
+
 export function validate(game: unknown): ReasonCode | null {
   if (typeof game !== 'object' || game === null) return 'BAD_SHAPE'
   const g = game as GameState
@@ -167,6 +176,7 @@ export function validate(game: unknown): ReasonCode | null {
     nonNegInt(g.ap) && g.ap <= DAILY_AP &&
     isBool(g.wateredToday) && isBool(g.tunaUsedToday) &&
     typeof g.pendingTomorrow === 'object' && g.pendingTomorrow !== null &&
+    (g.pendingTomorrow.infusionCharm === undefined || isBool(g.pendingTomorrow.infusionCharm)) &&
     (g.pendingTomorrow.infusionDouble === undefined || isBool(g.pendingTomorrow.infusionDouble)) &&
     typeof g.resources === 'object' && g.resources !== null &&
     nonNegInt(g.resources.stones) && nonNegInt(g.resources.contribution) &&
@@ -198,6 +208,8 @@ export function validate(game: unknown): ReasonCode | null {
     g.encounter.seenOnce.every((id) => (LEGENDARY_IDS as string[]).includes(id)) &&
     new Set(g.encounter.seenOnce).size === g.encounter.seenOnce.length &&
     (g.encounter.pendingChoice === null || (isStr(g.encounter.pendingChoice) && (CHOICE_ENCOUNTER_IDS as string[]).includes(g.encounter.pendingChoice))) &&
+    (g.encounter.pendingChoice === null || !encounterSpent(g, g.encounter.pendingChoice)) &&
+    (g.encounter.queued === null || (g.encounter.queued !== g.encounter.pendingChoice && !encounterSpent(g, g.encounter.queued))) &&
     // 市场事件状态（v8，market-events.md §3.2）：current/next 为 null 或事件 id 白名单
     typeof g.market === 'object' && g.market !== null &&
     (g.market.current === null || (isStr(g.market.current) && (MARKET_IDS as string[]).includes(g.market.current))) &&
@@ -248,6 +260,9 @@ export function validate(game: unknown): ReasonCode | null {
     nonNegInt(g.streak.freezes) && g.streak.freezes <= FREEZE_CAP &&
     Array.isArray(g.streak.milestones) && g.streak.milestones.every((m) => (STREAK_MILESTONES as number[]).includes(m)) &&
     new Set(g.streak.milestones).size === g.streak.milestones.length &&
+    (g.streak.milestoneDays === undefined || (Array.isArray(g.streak.milestoneDays) &&
+      g.streak.milestoneDays.length <= g.streak.milestones.length &&
+      g.streak.milestoneDays.every((v, i, days) => nonNegInt(v) && v <= g.realDay!.today && (i === 0 || v > days[i - 1])))) &&
     Array.isArray(g.streak.history) && g.streak.history.length <= STREAK_HISTORY_MAX &&
     g.streak.history.every((v) => nonNegInt(v)) &&
     g.streak.history.every((v, i) => i === 0 || v > g.streak!.history[i - 1]) &&
@@ -255,7 +270,7 @@ export function validate(game: unknown): ReasonCode | null {
     typeof g.firstJourney === 'object' && g.firstJourney !== null &&
     isBool(g.firstJourney.dismissed) && isBool(g.firstJourney.harvested) &&
     Array.isArray(g.log) && g.log.length <= LOG_MAX &&
-    g.log.every((l) => typeof l === 'object' && l !== null && nonNegInt(l.day) && isStr(l.title) && isStr(l.text)) &&
+    g.log.every(validLogEntry) &&
     nonNegInt(g.rngState)
   if (!ok) return 'BAD_SHAPE'
   // quiz 会话结构（存在时）
@@ -437,7 +452,7 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
     const OLD_DAYS: Record<string, number> = { qingling: 15, ninglu: 20, ziyun: 30, chisui: 35, longxue: 50, jiuye: 60 }
     const fields = Array.isArray(data.game?.fields)
       ? data.game.fields.map((f) => {
-          if (f.status !== 'growing' || !f.herb) return f
+          if (f?.status !== 'growing' || !f.herb) return f
           const oldDays = OLD_DAYS[f.herb]
           const newDays = HERB_BY_ID[f.herb]?.days
           if (!oldDays || !newDays || typeof f.progress !== 'number') return f
@@ -595,9 +610,9 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
       game: {
         ...data.game,
         quizDaily: {
-          ...data.game.quizDaily,
+          ...data.game?.quizDaily,
           hintsUsedToday: 0,
-          session: session ? { ...session, hints: Array(session.questions?.length ?? QUIZ_SIZE).fill(null) } : null,
+          session: session ? { ...session, hints: Array(QUIZ_SIZE).fill(null) } : null,
         },
       },
     }
@@ -615,6 +630,52 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
         quizDaily: { ...data.game.quizDaily, session: { ...session, mode: 'lesson' } },
       },
     }
+  },
+  // v15 → v16：只恢复已知的单日入定溢出，不掩盖内容损坏或更长的异常日志。
+  (data) => {
+    if (data.version !== 15) return data
+    const game = { ...data.game }
+    if (Array.isArray(game.log) && game.log.length === LOG_MAX + 1 && game.log.every(validLogEntry)) {
+      game.log = game.log.slice(0, LOG_MAX)
+    }
+    // 旧版把当天买符和灵泉共用一个开关。有购买记录才补明日效果，无法确认时保留原效果。
+    if (game.phase === 'day' && game.pendingTomorrow?.infusionDouble === true && Array.isArray(game.log) &&
+        game.log.some((l) => l?.day === game.day && l.title === '使用聚灵符')) {
+      game.pendingTomorrow = { infusionCharm: true }
+      if (game.log.some((l) => l?.day === game.day - 1 && l.title === '事件 · 灵泉涌出')) {
+        game.pendingTomorrow.infusionDouble = true
+      }
+    }
+    // 旧版可能在待决时再次预掷同一机缘，或已经兑现却仍在等待下一日。
+    const enc = game.encounter
+    if (enc && Array.isArray(enc.seenOnce) && enc.cooldowns) {
+      if (enc.queued && ENCOUNTER_IDS.includes(enc.queued) &&
+          (enc.queued === enc.pendingChoice || encounterSpent(game, enc.queued))) {
+        game.encounter = { ...enc, queued: null }
+      }
+      if (enc.pendingChoice && (CHOICE_ENCOUNTER_IDS as EncounterId[]).includes(enc.pendingChoice) && encounterSpent(game, enc.pendingChoice)) {
+        game.encounter = { ...game.encounter, pendingChoice: null }
+      }
+    }
+    // 旧题可能把 grey 当作 gray 的错误选项。已用提示改排除另一错误项，保留作答与次数。
+    const session = game.quizDaily?.session
+    if (Array.isArray(session?.hints) && Array.isArray(session.questions)) {
+      const hints = session.hints.map((hint, i) => {
+        const q = session.questions[i]
+        if (!q || (q.kind !== 'c2w' && q.kind !== 'listen') || !isStr(q.word) || !isStr(hint) ||
+            !Array.isArray(q.opts) || !q.opts.every(isStr) || !q.opts.includes(hint) ||
+            normalize(hint) === normalize(q.word) || !isCorrectChoice(q, hint)) return hint
+        return q.opts.find((o) => !isCorrectChoice(q, o) && o !== session.answers?.[i]) ?? hint
+      })
+      game.quizDaily = { ...game.quizDaily, session: { ...session, hints } }
+    }
+    // 只有连续打卡且完整保留了全部历史时，才能从旧档还原里程碑日期。
+    const st = game.streak
+    if (st && Array.isArray(st.milestones) && st.milestones.length && Array.isArray(st.history) &&
+        st.checkins === st.count && st.count === st.history.length && st.milestones.every((m) => m <= st.count)) {
+      game.streak = { ...st, milestoneDays: st.milestones.map((m) => st.history[m - 1]) }
+    }
+    return { ...data, version: 16, game }
   },
 ]
 

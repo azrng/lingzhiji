@@ -262,10 +262,10 @@ export const MUTATION_RATE = 0.03
 // 吐纳灵光一闪（T61 趣味走查 P1-c）：额外 +1 修为的概率
 export const TUNA_INSPIRED_CHANCE = 0.15
 
-// 坊市珍品架（T61 趣味走查 P0-a 轻量版，T64）：灵石高频消耗端——中价策略道具，不限购
+// 坊市珍品架（T61 趣味走查 P0-a 轻量版，T64）：灵石高频消耗端——中价策略道具，每种每日限用一次
 // （效果日限天然防囤积：聚灵符=明日灌注翻倍同灵泉事件；润土符=全田缺水计数清零并视同当日浇灌）
 export const CHARMS = {
-  infusion: { name: '聚灵符', price: 80, desc: '明日灌注效果翻倍（1 灵气 = +2 天）' },
+  infusion: { name: '聚灵符', price: 80, desc: '明日灌注效果翻倍（与灵泉不叠加）' },
   moisten: { name: '润土符', price: 60, desc: '全田缺水计数清零，今日视同已浇灌' },
 } as const
 export type CharmKind = keyof typeof CHARMS

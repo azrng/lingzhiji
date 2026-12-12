@@ -10,7 +10,7 @@ import { buildQuestion, pickKind } from './question-types'
 import { qiCap } from './progression'
 import { pick, shuffled, type Rng } from './rng'
 import { dueWords, grade, leastStable } from './srs'
-import { entryOf, LIBS, normalize } from './wordbank'
+import { entryOf, LIBS, normalize, sameSpelling } from './wordbank'
 import type { GameState, Learning, LibId, QuizQuestion, QuizSession, ReasonCode } from './types'
 
 export function dueWordsForLib(cards: Learning['cards'], today: number, lib: LibId): string[] {
@@ -104,7 +104,7 @@ export function learned(s: GameState): ReasonCode | null {
 // 引擎计分与 QuizModal 反馈共用本函数，避免两处口径漂移（M2 曾因两处各自判 meaning 出错）
 export function isCorrectChoice(q: QuizQuestion, chosen: string | null): boolean {
   if (q.kind === 'w2c') return chosen === q.meaning
-  return normalize(String(chosen ?? '')) === normalize(q.word)
+  return sameSpelling(chosen ?? '', q.word)
 }
 
 // 使用提示（DES-LINGZHIJI-QUIZ-HINT-001，随存档 v14）：本题未作答且未用过、当日次数未尽才生效。
@@ -259,6 +259,8 @@ function checkinStreak(s: GameState): void {
   const hit = STREAK_MILESTONES.find((m) => m === s.streak.count && !s.streak.milestones.includes(m))
   if (hit !== undefined) {
     s.streak.milestones.push(hit)
+    s.streak.milestoneDays ??= []
+    s.streak.milestoneDays.push(s.realDay.today)
     s.resources.stones += MILESTONE_REWARD[hit]
     addLog(s, {
       kind: 'breakthrough',

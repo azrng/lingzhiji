@@ -1,24 +1,17 @@
 import { FREEZE_CAP, FREEZE_GRANT_EVERY, MILESTONE_TITLES, QUIZ_SIZE, STREAK_MILESTONES } from '../game/constants'
-import { indexToDate, realDayIndex } from '../game/clock'
+import { indexToDate, realDayIndex, streakAt } from '../game/clock'
 import { assetUrl } from '../assetUrl'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, Modal } from './ui'
 
 // 修行日历弹层（real-day.md §4）：本月打卡热力图 + 道心统计。
 // 视觉全部由 primary/gold/gray/warning token 派生，不硬编码色值；emoji 兜底不引素材。
-export default function CalendarModal({ onClose }: { onClose: () => void }) {
+export default function CalendarModal({ today, onClose }: { today: number; onClose: () => void }) {
   const g = useGameStore((s) => s.game)
-  const today = g.realDay.today
+  const { count, freezes } = streakAt(g, today)
   const checkedToday = g.streak.lastCheckinDay === today
   const history = new Set(g.streak.history)
-  // 里程碑命中日：第 7/30/100/365 次打卡的现实日索引从 history 派生（升序数组第 m 项），
-  // 环形截断（370 条）后更早的里程碑日自然不再标亮；milestones 本身存天数，不做索引匹配
-  const milestoneDays = new Set(
-    g.streak.milestones.flatMap((m) => {
-      const idx = g.streak.history[m - 1]
-      return idx === undefined ? [] : [idx]
-    }),
-  )
+  const milestoneDays = new Set(g.streak.milestoneDays)
 
   // 当前现实日所在月：indexToDate 返回该现实日对应的本地日历日正午（避开日切 4 点与 DST 边界）
   const monthDate = indexToDate(today)
@@ -27,7 +20,7 @@ export default function CalendarModal({ onClose }: { onClose: () => void }) {
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   // 线框周序：一 二 三 四 五 六 日（周一为一周之首）
   const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7
-  const nextMilestone = STREAK_MILESTONES.find((m) => m > g.streak.count)
+  const nextMilestone = STREAK_MILESTONES.find((m) => m > count && !g.streak.milestones.includes(m))
   const bestMilestone = Math.max(0, ...g.streak.milestones)
   const empty = g.streak.history.length === 0
 
@@ -68,10 +61,10 @@ export default function CalendarModal({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-4">
         {/* 统计行：连胜 / 历史最高 / 护道符 */}
         <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-gray-700">
-          <span title="每个现实日完成一次任务堂（10 题，答错也算）即打卡；连胜达成里程碑可得称号">道心连胜 <b className="text-primary-600">{g.streak.count}</b> 🔥</span>
+          <span title="每个现实日完成一次任务堂（10 题，答错也算）即打卡；连胜达成里程碑可得称号">道心连胜 <b className="text-primary-600">{count}</b> 🔥</span>
           <span>历史最高 <b className="text-primary-600">{g.streak.best}</b></span>
           <span title={`上限 ${FREEZE_CAP} 枚：每累计打卡 ${FREEZE_GRANT_EVERY} 次自动 +1；漏签时自动消耗，保住连胜`}>
-            护道符 <b className="text-primary-600">{g.streak.freezes}/{FREEZE_CAP}</b>
+            护道符 <b className="text-primary-600">{freezes}/{FREEZE_CAP}</b>
             {/* 护道符图标（roadmap-assets.md #12）：替换原 emoji 🧿 兜底 */}
             <img src={assetUrl('icon-talisman.webp')} alt="" aria-hidden width={16} height={16} className="inline-block align-middle ml-0.5" />
           </span>
@@ -81,7 +74,7 @@ export default function CalendarModal({ onClose }: { onClose: () => void }) {
           <span>称号 <b className="text-warning-500">{bestMilestone > 0 ? MILESTONE_TITLES[bestMilestone] : '尚无'}</b></span>
           <span>
             {nextMilestone
-              ? <>下一里程碑 {nextMilestone} 天（还差 {nextMilestone - g.streak.count} 天）</>
+              ? <>下一里程碑 {nextMilestone} 天（还差 {nextMilestone - count} 天）</>
               : '已达成全部道心里程碑'}
           </span>
           <span>{checkedToday ? '今日已打卡 ✓' : '今日未打卡 ⚠ 完成 10 题即算，答错也算'}</span>

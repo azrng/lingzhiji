@@ -18,6 +18,7 @@ function freshLogEntries(before: LogEntry[], after: LogEntry[]): LogEntry[] {
 
 interface GameStore {
   game: GameState
+  loadRevision: number
   started: boolean
   saveConflict: boolean
   saveError: string | null
@@ -80,12 +81,13 @@ export const useGameStore = create<GameStore>((set, get) => {
       useUiStore.getState().pushToasts(freshLogEntries(loaded.state.log, state.log))
     }
     snapshot = raw
-    set({ game: state, started: true, saveConflict: false, saveError })
+    set({ game: state, started: true, saveConflict: false, saveError, loadRevision: get().loadRevision + 1 })
     return { ok: true }
   }
 
   return {
     game: createInitialState(1),
+    loadRevision: 0,
     started: false,
     saveConflict: false,
     saveError: null,

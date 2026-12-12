@@ -3,7 +3,7 @@ import { loadPrefs, playSfx, setBgmScene, speak } from '../audio'
 import { QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE } from '../game/constants'
 import { reviewQuota } from '../game/constants'
 import { canFormSession, entryOf, LIBS, normalize } from '../game/wordbank'
-import { isCorrectChoice } from '../game/quiz'
+import { dueWordsForLib, isCorrectChoice } from '../game/quiz'
 import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
@@ -81,7 +81,7 @@ function Entry({ done, today }: { done: boolean; today: number }) {
         <div className="text-sm text-gray-700 mt-5">每次学习 {QUIZ_SIZE} 词，优先复习最多 {quota} 词；词量不足时补入其他可用单词。</div>
         {/* 复习概览（srs-audio.md 口径）：错词池已退役（v4 由 FSRS 卡调度），此处展示到期数 */}
         <div className="text-sm text-gray-700 mt-3">
-          复习计划：今日到期 <b className="text-primary-600">{dueCount(g.learning.cards, today)}</b> 词 · 累计学过 {Object.keys(g.learning.cards).length} 词，到期词会自动排进每场功课。
+          当前词库今日到期 <b className="text-primary-600">{dueWordsForLib(g.learning.cards, today, lib).length}</b> 词 · 全部词库到期 {dueCount(g.learning.cards, today)} 词 · 累计学过 {Object.keys(g.learning.cards).length} 词
         </div>
       </div>
       <div className="flex justify-center">
@@ -147,7 +147,7 @@ function Testing({ today }: { today: number }) {
       onAnswer={(choice) => act({ type: 'QUIZ_ANSWER', choice })}
       onHint={() => act({ type: 'QUIZ_HINT' })}
       onNext={() => act({ type: 'QUIZ_NEXT' })}
-      onSpeak={(term) => { void speak(term) }}
+      onSpeak={speak}
     />
   )
 }

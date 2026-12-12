@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { SaveData } from '../src/game/save'
+
+const SAVE_KEY = 'lingzhiji.save.v1'
+
+async function start(page: Page) {
+  await page.goto('/lingzhiji/')
+  await page.getByRole('button', { name: '以此形象开始修行' }).click()
+  await page.getByRole('button', { name: '跳过指引' }).click()
+}
+
+async function resume(page: Page) {
+  await page.reload()
+  await page.getByRole('button', { name: '继续修行', exact: true }).click()
+}
+
+test('载入另一页的月末库存后清空预填和欠缴确认，按新库存结算', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await page.evaluate((key) => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    Object.assign(save.game, { phase: 'quota', day: 60 })
+    save.game.inventory.qingling = 15
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await resume(page)
+  const fill = page.getByRole('button', { name: /自动预填/ })
+  const submit = page.getByRole('button', { name: '确认缴纳' })
+  await fill.click()
+  await expect(submit).toBeEnabled()
+  await page.getByRole('button', { name: '本月不缴' }).click()
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  const other = await context.newPage()
+  await other.goto('/lingzhiji/')
+  await other.evaluate((key) => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    Object.assign(save.game.inventory, { qingling: 0, ninglu: 8 })
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await page.getByRole('button', { name: '载入最新存档' }).click()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(submit).toBeDisabled()
+  await expect(page.getByText(/最少超额 1 株/)).toBeVisible()
+  await fill.click()
+  await submit.click()
+  await expect(page.getByText('第 3 月 · 第 1 天')).toBeVisible()
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.inventory.ninglu, SAVE_KEY)).toBe(0)
+})
+
+test('当前词库无到期词时仍可看到其他词库的总数', async ({ page }) => {
+  await start(page)
+  await page.evaluate((key) => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    const today = save.game.realDay.today
+    save.game.learning.cards.abandonment = { due: today, stability: 3, difficulty: 5, state: 2, lapses: 0, last: today - 4 }
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await resume(page)
+  await page.getByRole('button', { name: /任务堂 ·/ }).click()
+  const quiz = page.getByRole('dialog', { name: '任务堂' })
+  await expect(quiz.getByText(/当前词库今日到期 0 词 · 全部词库到期 1 词/)).toBeVisible()
+  await quiz.getByRole('button', { name: /英语六级/ }).click()
+  await expect(quiz.getByText(/当前词库今日到期 1 词 · 全部词库到期 1 词/)).toBeVisible()
+})
+
+for (const voice of [false, true]) {
+  test(`听音题在${voice ? '本机和在线发音均失败' : '发音关闭'}时保留原题并显示释义`, async ({ page }) => {
+    await start(page)
+    await page.evaluate(({ key, voice }) => {
+      localStorage.setItem('lingzhiji.audio', JSON.stringify({ voice, sfx: false, bgm: false, autoRead: false }))
+      const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+      save.game.quizDaily.session = {
+        mode: 'review', lib: 'cet4', idx: 0, answers: [null], phase: 'testing', hints: [null],
+        questions: [{ word: 'river', meaning: 'n. 河流', from: 'review', kind: 'listen', opts: ['river', 'cloud', 'field', 'seed'] }],
+      }
+      localStorage.setItem(key, JSON.stringify(save))
+    }, { key: SAVE_KEY, voice })
+    await resume(page)
+    await page.evaluate(() => {
+      speechSynthesis.getVoices = () => []
+      HTMLMediaElement.prototype.play = async () => { throw new Error('无法播放') }
+    })
+    await page.getByRole('button', { name: /任务堂 ·/ }).click()
+    const quiz = page.getByRole('dialog', { name: '到期词复习' })
+    await expect(quiz.getByText('n. 河流')).toBeVisible()
+    await quiz.getByRole('button', { name: 'river' }).click()
+    await expect(quiz.getByRole('status')).toContainText('正确')
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.quizDaily.session.answers, SAVE_KEY)).toEqual(['river'])
+  })
+}
+
+test('生产首访后断网可续档，激活只清理游戏旧缓存', async ({ page, context }) => {
+  await page.goto('/lingzhiji/sw.js')
+  await page.evaluate(async () => {
+    await caches.open('other-app')
+    await caches.open('lingzhiji-v1')
+  })
+  await start(page)
+  test.skip(!await page.locator('script[src*="/assets/index-"]').count(), '开发环境不注册离线缓存')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await expect.poll(() => page.evaluate(async () => {
+    const cache = await caches.open('lingzhiji-v2')
+    const keys = (await cache.keys()).map((item) => item.url)
+    return ['index-', 'GameScreen-', 'words-cet4-', 'words-cet6-'].every((part) =>
+      keys.some((url) => url.includes(part) && url.endsWith('.js')))
+  })).toBe(true)
+  const names = await page.evaluate(() => caches.keys())
+  expect(names).toContain('other-app')
+  expect(names).not.toContain('lingzhiji-v1')
+  await context.setOffline(true)
+  await resume(page)
+  await expect(page.getByRole('button', { name: '灵田场景' })).toBeVisible()
+  await page.getByRole('button', { name: /任务堂 ·/ }).click()
+  await expect(page.getByRole('button', { name: '开始今日任务' })).toBeVisible()
+})

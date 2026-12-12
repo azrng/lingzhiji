@@ -3,7 +3,7 @@ import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES } from '../game/constants'
 import { monthOf, seedPrice } from '../game/economy'
-import { effDays, hybridForField, seasonAdj, shadeAdj } from '../game/farming'
+import { effDays, hybridForField, seasonAdj } from '../game/farming'
 import { QI_SOURCES_TEXT, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
@@ -202,8 +202,8 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
             上茬 {HERB_BY_ID[f.lastCrop].name}
           </span>
         )}
-        {f.status !== 'empty' && f.status !== 'confiscated' && f.herb && shadeAdj(g.fields, f.id, f.herb) > 0 && (
-          <span className="ml-1.5 rounded-md border border-gold px-1 text-[10px] text-gold-ink fx-glow-gold" title="喜阴灵草邻着高秆灵草（赤髓参/龙血藤/九叶莲），本茬预计产量 +1">相生</span>
+        {f.status !== 'empty' && f.status !== 'confiscated' && f.shadeBoost && (
+          <span className="ml-1.5 rounded-md border border-gold px-1 text-[10px] text-gold-ink fx-glow-gold" title="播种时邻着高秆灵草，本茬已计入产量 +1">相生</span>
         )}
         {hybrid && <span className="ml-1 rounded-md border border-gold px-1 text-xs text-gold-ink">{readyHybrid ? '可相融' : '相融待成熟'}</span>}
       </div>

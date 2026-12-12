@@ -260,8 +260,41 @@ describe('珍品架', () => {
     s.resources.stones = 100
     const r = dispatch(s, { type: 'BUY_CHARM', kind: 'infusion' })
     expect(r.ok).toBe(true)
-    expect(r.state!.pendingTomorrow.infusionDouble).toBe(true)
+    expect(r.state!.pendingTomorrow.infusionCharm).toBe(true)
     expect(r.state!.resources.stones).toBe(20)
+  })
+
+  it('聚灵符仅次日生效，重复购符和已浇灌后购润土符均不扣款', () => {
+    const game = createInitialState(1)
+    game.resources.stones = 500
+    game.resources.qi = 5
+    applyAction(game, { type: 'PLANT', fieldId: 1, herb: 'qingling' })
+    expect(applyAction(game, { type: 'BUY_CHARM', kind: 'infusion' }).ok).toBe(true)
+    expect(applyAction(game, { type: 'BUY_CHARM', kind: 'infusion' }).reason).toBe('NOT_ELIGIBLE')
+    applyAction(game, { type: 'WATER' })
+    expect(applyAction(game, { type: 'BUY_CHARM', kind: 'moisten' }).reason).toBe('NOT_ELIGIBLE')
+    expect(game.resources.stones).toBe(420)
+    applyAction(game, { type: 'IRRIGATE' })
+    expect(game.fields[0].progress).toBe(1)
+    applyAction(game, { type: 'END_DAY' })
+    applyAction(game, { type: 'IRRIGATE' })
+    expect(game.fields[0].progress).toBe(4)
+    applyAction(game, { type: 'END_DAY' })
+    expect(game.pendingTomorrow.infusionDouble).toBeUndefined()
+    expect(applyAction(game, { type: 'BUY_CHARM', kind: 'moisten' }).ok).toBe(true)
+    expect(applyAction(game, { type: 'BUY_CHARM', kind: 'moisten' }).reason).toBe('NOT_ELIGIBLE')
+  })
+
+  it('收获日志和实际出售均按当月行情逐株取整', () => {
+    const game = createInitialState(1)
+    game.market.current = 'rainySeason'
+    game.fields[0] = { id: 1, status: 'mature', herb: 'qingling', progress: 5, curYield: 6, dry: 0, halved: false, fertility: 1 }
+    expect(applyAction(game, { type: 'HARVEST', fieldId: 1 }).ok).toBe(true)
+    const count = game.inventory.qingling
+    expect(game.log[0].text).toContain(`市值 ≈${count * 3} 灵石`)
+    const before = game.resources.stones
+    expect(applyAction(game, { type: 'SELL_HERB', herb: 'qingling', count }).ok).toBe(true)
+    expect(game.resources.stones - before).toBe(count * 3)
   })
 
   it('润土符 60 灵石：全田 dry 清零并视同已浇灌；灵石不足拒绝且零副作用', () => {
@@ -287,7 +320,7 @@ describe('珍品架', () => {
   })
 })
 
-// 月末定额自动预填（T88）：只取不超额的部分，须高阶灵草补足时留给玩家决定
+// 自动预填只给出方案，由玩家确认缴纳。
 describe('月末定额自动预填（T88）', () => {
   // 只声明用到的草种，其余按初始 0 库存补齐成完整 inventory
   const inv = (partials: { qingling?: number; ninglu?: number; ziyun?: number; xuanshen?: number }) => {
@@ -299,19 +332,15 @@ describe('月末定额自动预填（T88）', () => {
     expect(autofillQuotaPlan(inv({ qingling: 20 }))).toEqual({ qingling: 15 })
   })
 
-  it('低折算不足时不取高阶补超额（旧算法 ceil 会取 1 株紫云芝超缴 3 当量）', () => {
-    // 青灵草折算 1 ×10，剩 5 当量；紫云芝折算 8，一株即超额 → 不取
-    expect(autofillQuotaPlan(inv({ qingling: 10, ziyun: 1 }))).toEqual({ qingling: 10 })
+  it('可以减少低价草，用高价草凑足定额', () => {
+    expect(autofillQuotaPlan(inv({ qingling: 10, ziyun: 1 }))).toEqual({ qingling: 7, ziyun: 1 })
+    expect(autofillQuotaPlan(inv({ qingling: 4, ninglu: 2, ziyun: 2 }))).toEqual({ qingling: 3, ninglu: 2, ziyun: 1 })
   })
 
-  it('走查实测场景：13 青灵草 + 2 玄参只用低折算凑 13，玄参由玩家决定', () => {
-    // 玄参折算 18，floor(15/18)=0 → 不取
-    expect(autofillQuotaPlan(inv({ qingling: 13, xuanshen: 2 }))).toEqual({ qingling: 13 })
-  })
-
-  it('跨草接力不超额：4 青灵草 + 2 凝露花凑 8，剩余 7 不硬凑', () => {
-    // 凝露花折算 2：floor(11/2)=5 但库存只有 2 → 取 2；剩 7 当量无更低折算可补
-    expect(autofillQuotaPlan(inv({ qingling: 4, ninglu: 2, ziyun: 2 }))).toEqual({ qingling: 4, ninglu: 2 })
+  it('无精确解时优先最小超额，不足时保留最大可缴额', () => {
+    expect(autofillQuotaPlan(inv({ qingling: 13, xuanshen: 2 }))).toEqual({ xuanshen: 1 })
+    expect(autofillQuotaPlan(inv({ ninglu: 8, xuanshen: 1 }))).toEqual({ ninglu: 8 })
+    expect(autofillQuotaPlan(inv({ qingling: 3, ninglu: 2 }))).toEqual({ qingling: 3, ninglu: 2 })
   })
 
   it('空仓库返回空方案', () => {

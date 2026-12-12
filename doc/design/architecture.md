@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-ARCH
 doc_type: design
 module: lingzhiji
 status: approved
-last_updated: 2026-11-15
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/lingzhiji/core-loop.md
@@ -130,9 +130,9 @@ UI dispatch(action) → store 调 engine 纯函数 → { ok, state?, logs?, reas
 ## 10. Service Worker（T60，2026-11-20）
 
 - `public/sw.js` 随 dist 部署；`main.tsx` 仅生产注册（dev 的 HMR 与 SW 缓存互斥），注册失败静默——SW 是增强不是依赖
-- 策略：导航请求 network-first（发版后首次重访即生效，离线回退缓存 → 断网可玩）；同源 GET 资源 stale-while-revalidate（重复访问秒开，非哈希文件名的素材发版后第二次载入自动换新，无需手工版本纪律）；跨域与非 GET 不接管
-- 缓存名 `lingzhiji-v{N}` 内嵌版本，activate 清旧缓存；改 SW 逻辑需升版本号
-- 已验收：preview 实测注册/激活、刷新后 shell+哈希资源入缓存（`lingzhiji-v1`）；e2e/dev 不受影响（PROD-only 注册）
+- 安装时缓存本站入口。首次选角和进入灵田时，`App` 通知工作线程补缓存页面已加载的静态资源，词库依旧在进入游戏时下载。导航优先联网，离线回退到缓存入口。项目范围内的静态资源优先读游戏缓存，后台刷新。
+- 本版使用 `lingzhiji-v2`。激活时仅清理游戏的旧版本缓存。同源其他应用的缓存保持不变。
+- 生产预览回归覆盖首次进入后断网刷新、继续修行和打开任务堂。未访问的场景素材和在线语音仍可能需要网络。
 
 ## 11. 验证方式
 

@@ -81,7 +81,7 @@ export default function SceneNav({ today }: { today: number }) {
           任务堂 {rewarded ? '· 今日奖励已领 ✓' : '· 今日可领奖励'}
           {!rewarded && due > 0 && (
             <span className="ml-2 text-xs bg-warning-50 text-warning-500 border border-warning-200 rounded-full px-2 py-0.5">
-              📖 今日到期 {due} 词
+              📖 全部词库今日到期 {due} 词
             </span>
           )}
         </Btn>

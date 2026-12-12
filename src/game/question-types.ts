@@ -1,7 +1,7 @@
 // 题型注册表（srs-audio.md §3.4）：数据驱动，新增题型只加表项。
 // 题型只改变「怎么考」：buildQuestion 的产物与现有 QuizQuestion 兼容（kind 区分渲染与校验），
 // 计分、奖励与 SRS 评级口径不变。解锁锚 = 该库累计完成任务场次（2026-11-17 拍板，不绑游戏境界）。
-import { buildOptions, LIBS, normalize, type WordEntry } from './wordbank'
+import { buildOptions, confusable, LIBS, normalize, type WordEntry } from './wordbank'
 import { pick, shuffled, type Rng } from './rng'
 import type { LibId, QuestionKind, QuizQuestion } from './types'
 
@@ -30,16 +30,16 @@ export function pickKind(rng: Rng, sessions: number, from: 'new' | 'review'): Qu
   return pick(rng, pool).id
 }
 
-// 单词干扰项（c2w / listen 用）：3 个其他词的拼写，排除本词与重名归一化词
+// 单词干扰项（c2w / listen 用）：过滤同音、近义和拼写变体，听音失败时同一组选项也可用于释义反选
 function buildWordOptions(rng: Rng, entry: WordEntry, lib: LibId): string[] | null {
-  const bank = LIB_WORDS[lib]
+  const bank = LIBS[lib]
   const seen = new Set([normalize(entry.word)])
   const picked: string[] = []
-  const take = (w: string) => {
-    const norm = normalize(w)
-    if (seen.has(norm)) return
+  const take = (w: WordEntry) => {
+    const norm = normalize(w.word)
+    if (seen.has(norm) || confusable(entry, w) || (entry.phonetic && w.phonetic === entry.phonetic)) return
     seen.add(norm)
-    picked.push(w)
+    picked.push(w.word)
   }
   for (let attempt = 0; attempt < 30 && picked.length < 3 && bank.length; attempt++) {
     take(bank[Math.floor(rng.next() * bank.length)])
@@ -50,12 +50,6 @@ function buildWordOptions(rng: Rng, entry: WordEntry, lib: LibId): string[] | nu
   }
   if (picked.length < 3) return null
   return shuffled(rng, [...picked, entry.word])
-}
-
-// 词库单词表（wordbank.LIBS 的 word 投影）
-const LIB_WORDS: Record<LibId, string[]> = {
-  cet4: LIBS.cet4.map((w) => w.word),
-  cet6: LIBS.cet6.map((w) => w.word),
 }
 
 // 按题型出题；返回 null = 当前词库凑不齐该题型的合法选项（调用方按词库问题处理）

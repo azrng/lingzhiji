@@ -92,6 +92,7 @@ export default function ActionPanel() {
                 ? '并相融' : plan.paired.length ? `，其中 ${plan.paired.join('、')} 号田可相融` : ''}。
             </p>}
             {plan.waiting.length > 0 && <p>{plan.waiting.join('、')} 号田先熟，等邻株成熟再收可相融。</p>}
+            {plan.quotaHint && <p className="text-gold-ink">推进后 · {plan.quotaHint}</p>}
             <p className="text-primary-700">
               {plan.qiGain > 0 && `本次聚灵 +${plan.qiGain} · `}
               {plan.overflow > 0 && <span className="text-warning-500">灵气上限溢出 {plan.overflow} 点。</span>}

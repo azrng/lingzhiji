@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { assetUrl } from '../assetUrl'
 import { FAIRS, FAIR_ENDING, FAIR_ENDING_TITLE, FAIR_IDS, dewCapacity, fairDetails, fairMissing, letterDetails, REPLY_TOTAL } from '../game/storyLetters'
 import { HERB_BY_ID, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_INSIGHT, SCROLL_PRICE } from '../game/constants'
-import { quotaConverted } from '../game/economy'
+import { quotaReserve } from '../game/economy'
 import { commissionGaps, craneGiftText, fairCropHint, fairGapHint, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, ConfirmOverlay, HerbSprite } from './ui'
@@ -67,7 +67,7 @@ export default function CommissionContent() {
   }, [rewardFlash])
 
   // 仓库折算合计（本月可缴能力）；交付预览 = 合计 − 目标草折算
-  const ownedTotal = quotaConverted(g.inventory)
+  const { total: ownedTotal, note: reserveNote } = quotaReserve(g)
   const active = snap.active
   const activeItems = active ? offerItems(active) : []
   const preview = active ? offerPreview(g, active) : null
@@ -128,6 +128,7 @@ export default function CommissionContent() {
         {/* 定额储备总览：交付委托会因扣库存而降低此值，预览在活跃区细说 */}
         <div className="bg-gold-pale border border-gold rounded-xl p-4 text-sm text-gold-ink">
           宗门定额储备 <b>{ownedTotal} / {snap.quotaTarget}</b> 株当量
+          {reserveNote && <div className="mt-1 text-xs">{reserveNote}</div>}
           <div className="text-xs mt-1">每月可接一份，交付会消耗储备。放弃后次月才能再接。</div>
         </div>
 

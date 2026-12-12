@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { autofillQuotaPlan, availableStock, commissionUse, convertRate, monthOf, sellPrice } from '../game/economy'
+import { autofillQuotaPlan, availableStock, commissionUse, convertRate, monthOf, quotaReserve, sellPrice } from '../game/economy'
 import { QUOTA_TARGET, HERBS } from '../game/constants'
 import { quotaConverted } from '../game/engine'
 import { useGameStore } from '../stores/useGameStore'
@@ -26,7 +26,11 @@ export default function QuotaPanel() {
   const used = commissionUse(g, plan)
   const planValue = HERBS.reduce((sum, h) => sum + (plan[h.id] ?? 0) * sellPrice(g, h.id), 0)
   const autoConverted = quotaConverted(autoPlan)
-  const ownedTotal = quotaConverted(g.inventory)
+  const { total: ownedTotal, usable, note } = quotaReserve(g)
+  // 只扣本次选择中原本可自由使用的部分，避免把动用的花材再扣一次。
+  const freeAfter = usable - HERBS.reduce(
+    (sum, h) => sum + Math.min(plan[h.id] ?? 0, free[h.id]) * convertRate(h), 0,
+  )
   const ok = converted >= QUOTA_TARGET
   const firstMonth = month === 1
 
@@ -61,7 +65,8 @@ export default function QuotaPanel() {
         <div className="px-6 py-5 overflow-y-auto flex flex-col gap-4">
           <div className="bg-gold-pale border border-gold rounded-xl p-4 text-sm text-gold-ink">
             本月需缴：<b>青灵草 ×{QUOTA_TARGET} 株</b>当量（可按折算以其他灵草代替）
-            <div className="text-xs mt-1">库存折算合计 {ownedTotal} 株 {ownedTotal >= QUOTA_TARGET ? '· 足额 ✓' : '· 不足'}</div>
+            <div className="text-xs mt-1">库存折算合计 {ownedTotal} 株 {ownedTotal < QUOTA_TARGET ? '· 不足' : usable < QUOTA_TARGET ? '· 缴足需动用花材' : '· 足额 ✓'}</div>
+            {note && <div className="mt-1 text-xs">{note}</div>}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -106,6 +111,7 @@ export default function QuotaPanel() {
 
           {converted > 0 && <div aria-live="polite" className="text-xs leading-5 text-gray-700">
             所选灵草按现价可卖 {planValue} 灵石 · 缴后还剩 {ownedTotal - converted} 当量
+            {note && <p className="text-gold-ink">扣除预留花材，缴后可用 {freeAfter} 当量。</p>}
             {used && <p className="text-warning-500">将用掉委托材料 {used}，交付前需补回。</p>}
           </div>}
           {error && <p role="alert" className="text-sm text-error-500">{error}</p>}

@@ -25,8 +25,8 @@ import SaveConflictDialog from '../components/SaveConflictDialog'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { currentRealDay } from '../game/clock'
-import { HERBS, QUOTA_TARGET, seasonOf } from '../game/constants'
-import { convertRate, monthOf } from '../game/economy'
+import { QUOTA_TARGET, seasonOf } from '../game/constants'
+import { monthOf, quotaReserve } from '../game/economy'
 
 export { useGameStore }
 
@@ -212,11 +212,12 @@ export default function GameScreen() {
 // 大殿平时态（scenes.md §2.2）：定额储备摘要与月末流程说明；结算面板只在 quota 相渲染
 function HallSummary() {
   const g = useGameStore((s) => s.game)
-  const owned = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
+  const { total, usable, note } = quotaReserve(g)
   return (
     <div className="bg-gray-50/95 border border-gray-200 rounded-2xl shadow-lg px-5 py-4 text-sm text-gray-700 space-y-2">
-      <p>宗门定额储备：<b className={owned >= QUOTA_TARGET ? 'text-success-500' : 'text-warning-500'}>{owned}</b> / {QUOTA_TARGET} 株当量{owned >= QUOTA_TARGET ? ' · 足额 ✓' : ''}</p>
-      <p className="text-xs text-gray-500">每月末（第 30 天）执事在此清点：缴足贡献 +10；不足则贡献 −20、灵石 −10，连续两月欠缴收回 1 块灵田（可花 100 贡献赎回）。折算口径同洞府仓库页。</p>
+      <p>宗门定额储备：<b className={usable >= QUOTA_TARGET ? 'text-success-500' : 'text-gold-ink'}>{total}</b> / {QUOTA_TARGET} 株当量{usable >= QUOTA_TARGET ? ' · 足额 ✓' : ''}</p>
+      {note && <p className="text-gold-ink">{note}</p>}
+      <p className="text-xs text-gray-500">第 30 天结算前记得先收获。缴足得 10 贡献，首月欠缴免罚。次月起欠缴扣 20 贡献、10 灵石，连续两月欠缴收回 1 块灵田（可花 100 贡献赎回）。</p>
     </div>
   )
 }

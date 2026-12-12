@@ -264,12 +264,15 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   return null
 }
 
+export const irrigationDays = (s: GameState) =>
+  (s.gongfa >= 5 ? 2 : 1) * (s.pendingTomorrow.infusionDouble ? 2 : 1)
+
 // 灵气灌注：0 AP，1 灵气，全部生长中田 +N 天（Lv5 +1、灵泉翻倍），达成熟立即停驻
 export function irrigate(s: GameState): ReasonCode | null {
   if (!s.fields.some((f) => f.status === 'growing')) return 'NO_CROP'
   if (s.resources.qi < 1) return 'NO_QI'
   s.resources.qi -= 1
-  const per = (s.gongfa >= 5 ? 2 : 1) * (s.pendingTomorrow.infusionDouble ? 2 : 1)
+  const per = irrigationDays(s)
   for (const f of s.fields) {
     if (f.status !== 'growing') continue
     f.progress! += per

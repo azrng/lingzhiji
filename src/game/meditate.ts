@@ -4,9 +4,10 @@
 // 原型阶段的 Fake 与三态演示已随接引擎移除；引擎态恒有效，原型「存档异常」态不再存在。
 // T54 修订：入定闭关灵泉阵护田（不缺水）+ 闭关纳灵（每满 3 天聚灵一次），预演随之去掉缺水风险行。
 import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET } from './constants'
-import { dayInMonth, monthOf, quotaConverted, quotaProtected } from './economy'
+import { dayInMonth, monthOf, quotaProtected, quotaReserve } from './economy'
 import { runMeditationBatch, type MeditateRunInfo } from './engine'
 import { effDays, harvestStatus } from './farming'
+import { quotaReminder } from './quotaAdvice'
 import { meditationQi, qiCap } from './progression'
 import { createRng } from './rng'
 import type { GameState } from './types'
@@ -99,8 +100,10 @@ export function accelerationPlan(g: GameState, mode: 'short' | 'harvest' = 'shor
     if (step.matured.length && (!wait || harvestStatus(state.fields).ready.length)) stops.push('灵草成熟')
     if (wait) {
       if (g.tribulation.status === 'none' && state.tribulation.status === 'pending') stops.push('雷云压顶')
-      if (!quotaProtected(state.day - 1) && quotaProtected(state.day) && quotaConverted(state.inventory) < QUOTA_TARGET) {
-        stops.push('月末将近，定额未足')
+      if (!quotaProtected(state.day - 1) && quotaProtected(state.day)) {
+        const { total, usable } = quotaReserve(state)
+        if (total < QUOTA_TARGET) stops.push('月末将近，定额未足')
+        else if (usable < QUOTA_TARGET) stops.push('月末将近，留花后定额未足')
       }
     }
     return stops.length > 0
@@ -114,7 +117,7 @@ export function accelerationPlan(g: GameState, mode: 'short' | 'harvest' = 'shor
   return {
     days, reason, remaining, monthDay: preview.newMonthDay,
     qiGain: preview.qiGain, capped: due > 0 && !preview.qiGain, overflow: due - preview.qiGain,
-    ready, waiting, paired,
+    ready, waiting, paired, quotaHint: quotaReminder(draft),
   }
 }
 

@@ -37,7 +37,7 @@ export const journeyPreviewService: JourneyPreviewService = {
     matureCount: preset === 'busy' ? 2 : preset === 'mature' ? 1 : 0,
     tips: preset === 'busy' ? [
       { id: 'mature', text: '2 块灵田已成熟，等待收获。', action: '查看灵田' },
-      { id: 'quota', text: '距月末 9 天，定额还差 5 当量。', action: '查看定额' },
+      { id: 'quota', text: '距月末 9 天，定额还差 5 当量。现在可收 1 号田的青灵草补足。', action: '查看定额' },
       { id: 'commission', text: '委托还差凝露花 2 株（田中预计 3 株）。', action: '查看委托' },
     ] : preset === 'fair' ? [
       { id: 'commission', text: '十封回信已收齐，可选两种杂交草筹办花会。花会小记 0/10。', action: '查看花会' },
@@ -65,7 +65,8 @@ export const journeyPreviewService: JourneyPreviewService = {
     if (action === 'harvest' && state.step === 3) return { ...state, step: 4, matureCount: 0, tips: [], notice: '已收获青灵草。月末定额需要留存灵草，也可前往坊市出售。' }
     if (action === 'harvest' && state.matureCount > 0) {
       const matureCount = state.matureCount - 1
-      const others = state.tips.filter((tip) => tip.id !== 'mature')
+      // 多项要事示例中收一田青灵草就能补齐缺少的 5 当量。
+      const others = state.tips.filter((tip) => tip.id !== 'mature' && tip.id !== 'quota')
       const tips = matureCount ? [{ id: 'mature', text: `${matureCount} 块灵田已成熟，等待收获。`, action: '查看灵田' }, ...others] : others
       return { ...state, matureCount, tips, notice: '模拟收获完成。' }
     }

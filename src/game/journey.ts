@@ -1,8 +1,9 @@
 import { commissionGaps, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
-import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
+import { dayInMonth, emergencyEligible, quotaConverted, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
 import { FAIR_IDS, fairDetails, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
+import { quotaReminder } from './quotaAdvice'
 import { meditationQi } from './progression'
 import type { GameState } from './types'
 
@@ -123,7 +124,8 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
   const tips: JourneyTip[] = []
   if (g.encounter.pendingChoice) tips.push({ id: 'encounter', text: '有一份机缘等待抉择，处理后时间继续流转。', action: '处理机缘' })
   const { ready, waiting, paired } = harvestStatus(g.fields)
-  const waitingText = waiting.length ? `${waiting.join('、')} 号田请等邻株成熟再收` : ''
+  const reminder = quotaReminder(g)
+  const waitingText = waiting.length ? `${waiting.join('、')} 号田${reminder ? '已熟，邻株成熟后可相融' : '请等邻株成熟再收'}` : ''
   const ordinary = ready.filter(id => !paired.includes(id))
   const readyText = [
     paired.length && `${paired.join('、')} 号田可相融`,
@@ -135,9 +137,7 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
   }
   const monthDay = dayInMonth(g.day)
   const quota = quotaConverted(g.inventory)
-  if (quotaProtected(g.day) && quota < QUOTA_TARGET) {
-    tips.push({ id: 'quota', text: `距月末 ${30 - monthDay} 天，定额还差 ${QUOTA_TARGET - quota} 当量。`, action: '查看定额' })
-  }
+  if (reminder) tips.push({ id: 'quota', text: reminder, action: '查看定额' })
 
   let firstJourney: FirstJourney | null = null
   let firstAction = ''

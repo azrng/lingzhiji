@@ -34,6 +34,16 @@ export function availableStock(s: GameState, active = s.commissions.active) {
   return free
 }
 
+// 花会可以跨月，单列不动用已备花材的储备。实际清点仍允许玩家分配全部库存。
+export function quotaReserve(s: GameState) {
+  const total = quotaConverted(s.inventory)
+  const usable = s.commissions.active?.reward.kind === 'dew' ? quotaConverted(availableStock(s)) : total
+  const note = usable < total
+    ? `留出已备花材后，定额储备 ${usable}/${QUOTA_TARGET} 当量${usable < QUOTA_TARGET ? `，还差 ${QUOTA_TARGET - usable} 当量` : ''}。`
+    : ''
+  return { total, usable, note }
+}
+
 // 只报这次操作会挪用的株数，委托原本就短缺的部分不重复计算。
 export function commissionUse(s: GameState, plan: Partial<Record<HerbId, number>>) {
   if (!s.commissions.active) return ''

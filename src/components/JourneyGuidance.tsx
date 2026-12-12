@@ -4,7 +4,7 @@ import type { FirstJourney, JourneyTip } from '../game/journey'
 interface JourneyGuidanceProps {
   firstJourney: FirstJourney | null
   tips: JourneyTip[]
-  onFirstAction: () => void
+  onFirstAction: (trigger: HTMLButtonElement) => void
   onSkip: () => void
   onTipAction: (id: string) => void
 }
@@ -24,7 +24,7 @@ export default function JourneyGuidance({ firstJourney, tips, onFirstAction, onS
               <h2 className="font-serif text-xl tracking-wide text-primary-900">{firstJourney.title}</h2>
               <p className="mt-2 text-sm leading-6 text-gray-700">{firstJourney.description}</p>
             </div>
-            <Btn className="min-h-11" onClick={onFirstAction}>{firstJourney.action}</Btn>
+            <Btn className="min-h-11" onClick={(event) => onFirstAction(event.currentTarget)}>{firstJourney.action}</Btn>
           </div>
         </section>
       )}

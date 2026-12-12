@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { assetUrl } from '../assetUrl'
 import { characters } from '../game/characters'
 import { SAVE_KEY } from '../game/save'
@@ -37,6 +37,23 @@ export default function StartScreen() {
     // 浏览器禁用存储时仍允许进入游戏，保存失败由游戏状态提示。
   }
   const selected = characters.find((character) => character.id === characterId) ?? characters[0]
+
+  // WebKit 的原生单选组在首尾不循环。保留原生控件，统一四个方向键的行为。
+  const moveCharacter = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const current = event.target
+    if (!(current instanceof HTMLInputElement) || current.name !== 'character') return
+    const previous = event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+    if (!previous && event.key !== 'ArrowRight' && event.key !== 'ArrowDown') return
+    const radios = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>('input[name="character"]'))
+    const index = radios.indexOf(current)
+    if (index < 0) return
+    event.preventDefault()
+    const next = radios[(index + (previous ? -1 : 1) + radios.length) % radios.length]
+    next.focus()
+    next.click()
+  }
+
   // 导入动作被开始覆盖确认与导入弹窗两处调用，提取为局部函数
   const doImport = () => {
     const result = importSaved(code)
@@ -82,7 +99,7 @@ export default function StartScreen() {
               </div>
               <span className="mb-1 text-xs tracking-wider text-gray-500">选择形象</span>
             </div>
-            <div role="radiogroup" aria-label="选择人物形象" className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <div role="radiogroup" aria-label="选择人物形象" onKeyDown={moveCharacter} className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
               {characters.map((character) => {
                 const active = character.id === selected.id
                 return (

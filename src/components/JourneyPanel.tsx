@@ -13,9 +13,13 @@ export default function JourneyPanel() {
   const setChoiceDismissedId = useUiStore((s) => s.setChoiceDismissedId)
   const { firstJourney, firstAction, tips } = journeyGuidance(g)
 
-  const navigate = (id: string) => {
+  const navigate = (id: string, trigger?: HTMLButtonElement) => {
     if (id === 'finish') { act({ type: 'JOURNEY_DISMISS' }); return }
-    if (id === 'quiz') { setQuizOpen(true); return }
+    if (id === 'quiz') {
+      trigger?.focus({ preventScroll: true })
+      setQuizOpen(true)
+      return
+    }
     if (id === 'encounter') { setChoiceDismissedId(null); return }
     if (id === 'market') { setScene('market'); return }
     if (id === 'quota') { setScene('hall'); return }
@@ -24,5 +28,5 @@ export default function JourneyPanel() {
     document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     document.getElementById(target)?.focus({ preventScroll: true })
   }
-  return <JourneyGuidance firstJourney={firstJourney} tips={tips} onFirstAction={() => navigate(firstAction)} onSkip={() => act({ type: 'JOURNEY_DISMISS' })} onTipAction={navigate} />
+  return <JourneyGuidance firstJourney={firstJourney} tips={tips} onFirstAction={(trigger) => navigate(firstAction, trigger)} onSkip={() => act({ type: 'JOURNEY_DISMISS' })} onTipAction={navigate} />
 }

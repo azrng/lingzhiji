@@ -68,7 +68,11 @@ function LessonOverview() {
           合格：灵气 +3 · 贡献 +5 · 心得 +8（满分心得再 +4）；复习计划：今日到期 <b className="text-primary-600">{due}</b> 词 · 单场复习配额 {reviewQuota(g.realm)} 词
         </p>
       </div>
-      <Btn className="!min-h-11 !px-4" variant={g.quizDaily.done ? 'secondary' : 'primary'} onClick={() => setQuizOpen(true)}
+      <Btn className="!min-h-11 !px-4" variant={g.quizDaily.done ? 'secondary' : 'primary'}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true })
+          setQuizOpen(true)
+        }}
         title="10 道背词题：合格 +3 灵气 +5 贡献 +8 心得（满分心得再 +4）；资源奖励每个现实日一次，加练只更新复习计划">
         进入任务堂
       </Btn>

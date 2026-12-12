@@ -71,7 +71,11 @@ export default function SceneNav() {
       </div>
       {quota && <span className="basis-full text-xs text-warning-500 sm:basis-auto sm:ml-1">月末定额清点中 · 请在大殿完成结算</span>}
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <Btn className="!min-h-11 !px-4 w-full sm:w-auto" disabled={quota} onClick={() => setQuizOpen(true)} variant={g.quizDaily.done ? 'secondary' : 'primary'}
+        <Btn className="!min-h-11 !px-4 w-full sm:w-auto" disabled={quota} variant={g.quizDaily.done ? 'secondary' : 'primary'}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true })
+            setQuizOpen(true)
+          }}
           title="10 道背词题：合格 +3 灵气 +5 贡献 +8 心得（满分心得再 +4）；资源奖励每个现实日一次，加练只更新复习计划">
           任务堂 {g.quizDaily.done ? '· 今日奖励已领 ✓' : '· 今日可领奖励'}
           {!g.quizDaily.done && due > 0 && (

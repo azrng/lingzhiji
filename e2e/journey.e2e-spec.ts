@@ -160,9 +160,16 @@ async function finishDailyQuiz(page: Page, mode: 'fullScore' | 'allWrong'): Prom
 test.describe('灵植记 · 玩家旅程', () => {
   test('完整一日：指引 → 满分答题 → 播种照料 → 加速时光推进进入次日', async ({ page }) => {
     await startNewGame(page, 'finish')
-    await expect(page.getByRole('region', { name: '首轮修行' }).getByText('先积攒灵气')).toBeVisible()
+    const firstJourney = page.getByRole('region', { name: '首轮修行' })
+    await expect(firstJourney.getByText('先积攒灵气')).toBeVisible()
     await expect(page.getByText('第 1 月 · 第 1 天')).toBeVisible()
     await expect(page.getByRole('button', { name: /道心 0 今日未打卡/ })).toBeVisible()
+
+    const journeyEntry = firstJourney.getByRole('button', { name: '前往任务堂' })
+    await journeyEntry.click()
+    await expect(page.getByRole('dialog', { name: '任务堂' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(journeyEntry).toBeFocused()
 
     // 任务堂满分：合格奖励灵气 +3、贡献 +5、心得 +8 + 满分加成 +4，并完成道心打卡
     await finishDailyQuiz(page, 'fullScore')
@@ -299,14 +306,33 @@ test.describe('灵植记 · 玩家旅程', () => {
     await first.press('ArrowLeft')
     await expect(page.getByRole('radio', { name: /药锄老翁/ })).toBeChecked()
     await page.keyboard.press('ArrowRight')
-    await first.press('ArrowRight')
+    await expect(first).toBeChecked()
+    await page.keyboard.press('ArrowUp')
+    await expect(page.getByRole('radio', { name: /药锄老翁/ })).toBeChecked()
+    await page.keyboard.press('ArrowDown')
+    await expect(first).toBeChecked()
+    await page.keyboard.press('ArrowRight')
     await expect(page.getByRole('radio', { name: /帅气师兄/ })).toBeChecked()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: '以此形象开始修行' })).toBeFocused()
-    await Promise.all([
-      page.waitForResponse(response => response.url().endsWith('/audio/bgm-field.mp3') && response.ok()),
-      page.keyboard.press('Enter'),
-    ])
+    // 原生媒体后端的音频请求不一定经过 Playwright 的网络事件，直接观察媒体播放结果。
+    const hasWebAudio = await page.evaluate(() => 'AudioContext' in window || 'webkitAudioContext' in window)
+    if (!hasWebAudio) {
+      await page.evaluate(() => {
+        const play = HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play = function () {
+          const playing = play.call(this)
+          if (this.src.endsWith('/audio/bgm-field.mp3')) {
+            void playing.then(() => { document.documentElement.dataset.fieldMusicPlaying = 'true' }, () => {})
+          }
+          return playing
+        }
+      })
+    }
+    const fieldMusic = hasWebAudio
+      ? page.waitForResponse(response => response.url().endsWith('/audio/bgm-field.mp3') && response.ok())
+      : expect(page.locator('html')).toHaveAttribute('data-field-music-playing', 'true')
+    await Promise.all([fieldMusic, page.keyboard.press('Enter')])
     await page.getByRole('button', { name: '跳过指引' }).click()
     await page.reload()
     await expect(page.getByRole('radio', { name: /帅气师兄/ })).toBeChecked()
@@ -567,6 +593,11 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(library).toBeVisible()
     await expect(library.getByText(/今日奖励已领 ✓/)).toBeVisible()
     await expect(library.getByText('灵植堂委托 · 第 1 月')).toBeVisible()
+    const studyEntry = library.getByRole('button', { name: '进入任务堂' })
+    await studyEntry.click()
+    await expect(page.getByRole('dialog', { name: '任务堂' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(studyEntry).toBeFocused()
     // 新档首月不出委托（引擎口径：第 2 月起），空态文案可见
     await expect(library.getByText('本月暂无可接委托 · 下月初刷新')).toBeVisible()
 

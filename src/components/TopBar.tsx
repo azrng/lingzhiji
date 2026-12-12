@@ -105,7 +105,15 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
           <span>道心 {g.streak.count}</span>
           <span aria-label={checkedToday ? '今日已打卡' : '今日未打卡'}>{checkedToday ? '✓' : '⚠'}</span>
         </button>
-        <button disabled={quota} onClick={() => setSettingsOpen(true)} title={quota ? '请先在大殿完成月末清点' : undefined} className="min-h-11 px-3 sm:px-4 py-2 rounded-xl text-sm font-medium bg-gray-50 text-gray-700 border border-gray-300 enabled:hover:bg-gray-150 disabled:bg-gray-150 disabled:text-gray-500 whitespace-nowrap">
+        <button
+          disabled={quota}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true })
+            setSettingsOpen(true)
+          }}
+          title={quota ? '请先在大殿完成月末清点' : undefined}
+          className="min-h-11 px-3 sm:px-4 py-2 rounded-xl text-sm font-medium bg-gray-50 text-gray-700 border border-gray-300 enabled:hover:bg-gray-150 disabled:bg-gray-150 disabled:text-gray-500 whitespace-nowrap"
+        >
           设置
         </button>
       </div>

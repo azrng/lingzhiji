@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: ui
 status: approved
-last_updated: 2026-11-15
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -137,6 +137,8 @@ relations:
 
 - 弹层互斥：全屏层（任务堂 / 筑基结算）独占；普通弹层同屏最多 1 个 + toast 不遮挡关闭与确认
 - 弹层焦点与键盘（`useModalFocus`）：弹层打开即聚焦首个可交互元素，Tab / Shift+Tab 圈定在弹层内，Esc 关闭可关闭弹层（定额结算、筑基结算等强制层不响应 Esc），关闭后焦点还原到触发元素；键盘事件仅由最上层弹层（`data-game-modal`）响应；弹层统一带 `role=dialog` / `aria-modal`
+- 点击设置或任一任务堂入口时明确记录入口焦点，使指针打开后也能用 Esc 关闭并从原按钮继续导航。
+- 开始页用原生单选控件选择形象。四个方向键在同组内循环切换，Tab 移到开局按钮。
 - 答题区键盘流：进入题目聚焦首个选项，作答后聚焦「下一题」，作答反馈以 `role=status` 播报（quiz.md）
 - `?debug=1` 调试面板：跳天 / 加资源，仅验证用，不进入常规 UI 流（core-loop.md）
 - 多标签页横幅、存档导出导入、月末弹窗中断恢复见 save.md / economy.md

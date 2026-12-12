@@ -4,6 +4,7 @@
 // 原型阶段的 Fake 与三态演示已随接引擎移除；引擎态恒有效，原型「存档异常」态不再存在。
 // T54 修订：入定闭关灵泉阵护田（不缺水）+ 闭关纳灵（每满 3 天聚灵一次），预演随之去掉缺水风险行。
 import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET } from './constants'
+import { commissionGaps, plannedPartners } from './commissions'
 import { dayInMonth, monthOf, quotaProtected, quotaReserve } from './economy'
 import { runMeditationBatch, type MeditateRunInfo } from './engine'
 import { effDays, harvestStatus } from './farming'
@@ -82,6 +83,8 @@ export function accelerationBlock(g: GameState) {
   if (dayInMonth(g.day) >= MONTH_DAYS - 1) return '已接近月末，请准备后继续'
   const { ready } = harvestStatus(g.fields)
   if (!ready.length) return null
+  const keep = plannedPartners(commissionGaps(g)).filter(p => ready.includes(p.partner))
+  if (keep.length) return `${keep.map(p => p.partner).join('、')} 号田已熟，可先补种相邻灵植${g.ap ? '或收获' : '，行动力恢复后也可收获'}`
   return g.ap ? `请先收获 ${ready.join('、')} 号田` : '请先进入次日恢复行动力，再收获成熟灵草'
 }
 

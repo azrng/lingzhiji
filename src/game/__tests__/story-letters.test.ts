@@ -4,6 +4,7 @@ import { ENCOUNTER_BY_ID, EVENTS, HERBS, MUTATION_STORIES } from '../constants'
 import { createRng } from '../rng'
 import { autofillQuotaPlan, availableStock, scrollUnneeded } from '../economy'
 import { applyAction, applyEncounter, applyEvent, createInitialState } from '../engine'
+import { accelerationBlock } from '../meditate'
 import { plantEstimate } from '../farming'
 import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate } from '../save'
 import { journeyGuidance } from '../journey'
@@ -296,6 +297,108 @@ describe('山中花会', () => {
     expect(hint()).toContain('等 1、2 号田都成熟')
     g.fields[1].status = 'mature'
     expect(hint()).toContain('1、2 号田都已成熟，收一株取种')
+  })
+
+  it('再信同时要父本时先留株补种，等相融再收，并尊重行动力', () => {
+    const g = master()
+    g.day = 211
+    g.storyReplies = [...g.storyArts]
+    expect(accept(g).ok).toBe(true)
+    Object.assign(g.fields[0], { herb: 'yuejian', status: 'mature', curYield: 4, progress: 5, dry: 0, halved: false })
+    const hints = () => commissionGaps(g).map(gap => fairGapHint(g, gap))
+    const tip = () => journeyGuidance(g).tips.find(t => t.id === 'commission')!.text
+    const before = structuredClone(g)
+    expect(hints()[0]).toContain('留住 1 号田，在 2 号田补种雪芯兰（买种需 27 灵石）')
+    expect(hints()[1]).toContain('1 号田已熟，可留作相融')
+    expect(tip()).toContain(hints()[0])
+    expect(accelerationBlock(g)).toContain('可先补种')
+    expect(g).toEqual(before)
+    g.resources.stones = 25
+    g.resources.qi = 1
+    expect(hints()[0]).toContain('买种还差 2 灵石，还缺 1 灵气')
+    g.seeds.xuexin = 1
+    g.resources.qi = 3
+    expect(tip()).toContain('已有种子')
+    expect(applyAction(g, { type: 'PLANT', fieldId: 2, herb: 'xuexin' }).ok).toBe(true)
+    expect(accelerationBlock(g)).toBeNull()
+    expect(hints()[0]).toContain('约 8 天后收一株取种')
+    expect(hints()[1]).toContain('等邻株成熟再收')
+    g.fields[1].status = 'mature'
+    g.ap = 0
+    expect(hints().every(text => text.includes('行动力恢复后'))).toBe(true)
+    expect(tip()).toContain('行动力恢复后')
+    g.ap = 1
+    expect(hints()[1]).toContain('1 号田可收')
+    expect(applyAction(g, { type: 'HARVEST', fieldId: 1 }).ok).toBe(true)
+    expect(g.seeds.shuangyue).toBe(3)
+    expect(hints()).toEqual(['有种子 3 粒待播'])
+    expect(tip()).toContain('已有霜月草种子 3 粒，播种还缺 1 灵气')
+    expect(tip()).not.toContain('取种')
+  })
+
+  it('两组花材先提示可配对的邻田，已配对后优先能取种的一组', () => {
+    const g = collector()
+    g.inventory.xiaoguang = g.inventory.shuangyue = 0
+    const lantern = fairOffers(g).find(o => o.reward.kind === 'dew' && o.reward.fair === 'lantern')!
+    expect(accept(g, lantern.id).ok).toBe(true)
+    Object.assign(g.fields[0], { herb: 'yuejian', status: 'growing', progress: 2 })
+    g.fields.push({ id: 4, status: 'empty', fertility: 1 })
+    const tip = () => journeyGuidance(g).tips.find(t => t.id === 'commission')!.text
+    expect(tip()).toContain('2 号田补种雪芯兰')
+    Object.assign(g.fields[1], { herb: 'xuexin', status: 'growing', progress: 7 })
+    expect(tip()).toContain('幽冥花与金铃藤')
+    Object.assign(g.fields[2], { herb: 'youming', status: 'growing', progress: 0 })
+    Object.assign(g.fields[3], { herb: 'jinling', status: 'growing', progress: 0 })
+    g.fields[0].status = g.fields[1].status = 'mature'
+    expect(tip()).toContain('1、2 号田都已成熟，收一株取种')
+    expect(commissionGaps(g).map(gap => gap.source?.kind)).toEqual(['paired', 'paired'])
+    expect(deliver(g).reason).toBe('NO_HERB')
+  })
+
+  it('两组共用一块空田时优先已有种子，能错开田号则同时保留两组', () => {
+    const g = collector()
+    g.inventory.xiaoguang = g.inventory.shuangyue = 0
+    const lantern = fairOffers(g).find(o => o.reward.kind === 'dew' && o.reward.fair === 'lantern')!
+    expect(accept(g, lantern.id).ok).toBe(true)
+    Object.assign(g.fields[0], { herb: 'youming', status: 'growing' })
+    Object.assign(g.fields[2], { herb: 'yuejian', status: 'growing' })
+    g.seeds.xuexin = 1
+    const hints = () => commissionGaps(g).map(gap => fairGapHint(g, gap))
+    const before = structuredClone(g)
+    expect(hints()[0]).toContain('备选 · 2 号田也可改种金铃藤')
+    expect(hints()[1]).toContain('2 号田补种雪芯兰（已有种子）')
+    expect(journeyGuidance(g).tips[0].text).toContain('补种雪芯兰')
+    expect(g).toEqual(before)
+    g.fields.push({ id: 4, status: 'empty', fertility: 1 })
+    expect(hints()[0]).toContain('2 号田补种金铃藤')
+    expect(hints()[1]).toContain('4 号田补种雪芯兰')
+    expect(hints().join('')).not.toContain('备选')
+    g.fields.pop()
+    expect(applyAction(g, { type: 'PLANT', fieldId: 2, herb: 'xuexin' }).ok).toBe(true)
+    expect(journeyGuidance(g).tips[0].text).toContain('等 2、3 号田都成熟')
+  })
+
+  it('同一配方多块田优先共同成熟最早的一对，减产、断邻、收获后即时重算', () => {
+    const g = collector()
+    g.inventory.shuangyue = 0
+    expect(accept(g, fairOffers(g)[0].id).ok).toBe(true)
+    Object.assign(g.fields[0], { herb: 'yuejian', status: 'growing', progress: 0 })
+    Object.assign(g.fields[1], { herb: 'xuexin', status: 'growing', progress: 6 })
+    Object.assign(g.fields[2], { herb: 'yuejian', status: 'growing', progress: 4 })
+    const gap = () => commissionGaps(g)[0]
+    expect(fairGapHint(g, gap())).toContain('等 2、3 号田都成熟，约 2 天')
+    g.fields[1] = { id: 2, status: 'confiscated', fertility: 1 }
+    expect(gap().source).toMatchObject({ kind: 'start', plots: [] })
+    g.fields[0] = { id: 1, status: 'empty', fertility: 1 }
+    g.fields[2] = { id: 3, status: 'empty', fertility: 1 }
+    g.fields.push({ id: 4, status: 'empty', fertility: 1 })
+    expect(gap().source).toMatchObject({ kind: 'start', plots: [3, 4] })
+    Object.assign(g.fields[0], { herb: 'shuangyue', status: 'growing', curYield: 2 })
+    expect(gap().source).toBeUndefined()
+    g.fields[0].curYield = 0
+    expect(gap().source?.kind).toBe('start')
+    g.seeds.shuangyue = 1
+    expect(gap().source).toBeUndefined()
   })
 
   it('筹办期间灵雀与散修只取多余的花，跨月护仓另留定额，放弃后解除预留', () => {

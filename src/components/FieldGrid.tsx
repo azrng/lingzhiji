@@ -2,7 +2,7 @@ import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
-import { commissionGaps, fairCropPlan } from '../game/commissions'
+import { commissionGaps, fairCropPlan, plannedPartners } from '../game/commissions'
 import { dewCapacity } from '../game/storyLetters'
 import PurchaseButton from './PurchaseButton'
 import type { HerbId } from '../game/types'
@@ -30,6 +30,7 @@ export default function FieldGrid() {
   const reclaimReason = hasConfiscated ? '请先赎回被收回的灵田' : g.ap < 2 ? REASON_TEXT.NO_AP : null
   const growing = g.fields.filter((field) => field.status === 'growing').length
   const { ready, waiting } = harvestStatus(g.fields)
+  const partners = plannedPartners(commissionGaps(g))
 
   return (
     <section id="journey-fields" tabIndex={-1} className="field-garden relative rounded-3xl border border-primary-200/80 p-3 sm:p-4">
@@ -46,7 +47,7 @@ export default function FieldGrid() {
       </p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {g.fields.map((f) => (
-          <FieldCard key={f.id} fid={f.id} onPlant={() => setPlanting(f.id)} />
+          <FieldCard key={f.id} fid={f.id} companion={partners.find(p => p.partner === f.id)} onPlant={() => setPlanting(f.id)} />
         ))}
         {g.fields.length < FIELD_CAP[g.realm] && (
           <button
@@ -77,7 +78,11 @@ export default function FieldGrid() {
   )
 }
 
-function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
+function FieldCard({ fid, companion, onPlant }: {
+  fid: number
+  companion?: ReturnType<typeof plannedPartners>[number]
+  onPlant: () => void
+}) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const f = g.fields.find((x) => x.id === fid)!
@@ -168,7 +173,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
             act({ type: 'HARVEST', fieldId: fid })
           }}
           disabled={g.ap < 1}
-          variant={waiting ? 'secondary' : 'gold'}
+          variant={waiting || companion ? 'secondary' : 'gold'}
           className="!py-1.5"
         >
           {waiting ? '提前收获，放弃相融' : '收获'} · 1 行动力
@@ -212,6 +217,11 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         {hybrid && <span className="ml-1 rounded-md border border-gold px-1 text-xs text-gold-ink">{readyHybrid ? '可相融' : '相融待成熟'}</span>}
       </div>
       <div className="flex flex-1 items-center">{body}</div>
+      {companion && (
+        <p className="mt-2 text-sm text-gold-ink bg-gold-pale rounded-lg py-2 px-2 text-center">
+          委托相融 · 可在 {companion.field} 号田补种{HERB_BY_ID[companion.id].name}
+        </p>
+      )}
       {hybrid && (
         <p className="mt-2 text-xs text-gold-ink bg-gold-pale rounded-lg py-2 px-2 text-center">
           {readyHybrid ? `与 ${readyHybrid.partnerId} 号田相融，收获可得${g.codex[readyHybrid.id].unlocked ? HERB_BY_ID[readyHybrid.id].name + '种子' : '新杂交种'} ×${hybridSeedCount(g, readyHybrid.id)}` : `与 ${hybrid.partnerId} 号田相邻，等两株成熟再收`}
@@ -241,19 +251,28 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const gaps = commissionGaps(g)
   const plan = fairCropPlan(g, field)
   const crop = plan?.kind === 'plant' ? plan : null
-  const parentFor = (id: HerbId) => gaps.find(item => item.parents?.includes(id))
+  const assigned = gaps.some(({ source }) => source?.kind === 'complete' && source.best.field === fid)
+  const parentFor = (id: HerbId) => gaps.find(({ source, parents }) => {
+    if (source?.kind === 'complete') {
+      if (assigned) return source.best.field === fid && source.best.id === id
+      return source.options.some(o => o.field === fid && o.id === id)
+    }
+    return !assigned && source?.kind === 'start' && source.plots.includes(fid) && parents?.includes(id)
+  })
   // 优先补齐委托和本田可以培育的异株，然后再看邻田搭配和现有种子。
   // 只在开弹窗那一刻定序——就地买种后行位置不变，买完直接点同一行的播种
   const [listed] = useState(() => {
     const unlocked = visible.filter((h) => g.realm >= h.realm)
     const rank = (h: (typeof HERBS)[number]) => {
       if (h.hybrid && !g.seeds[h.id]) return 6
-      const needed = parentFor(h.id) || gaps.some(item => item.herb === h.id && item.missing > item.expected)
+      const target = parentFor(h.id)
+      if (target?.source?.kind === 'complete' && target.source.alternative) return 1
+      const needed = target || gaps.some(item => item.herb === h.id && item.missing > item.expected)
       const pair = hybridPartner(g.fields, fid, h.id)
       if (needed) return pair ? 0 : 1
       if (crop?.herb === h.id) return 1
       if (seasonalMutation(g, field, h.id)) return 2
-      if (pair) return 3
+      if (pair && !gaps.some(item => item.herb === pair.id && item.source?.kind === 'paired')) return 3
       return g.seeds[h.id] ? 4 : 5
     }
     return unlocked.sort((a, b) => rank(a) - rank(b))
@@ -284,7 +303,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : sAdj === 0 ? '反季免减产' : '反季 −1'
     return (
       <div key={h.id} role="group" aria-label={`${h.name}播种方案`} tabIndex={-1} ref={bought === h.id ? boughtRow : undefined}>
-        <div className="flex flex-wrap items-start gap-3 bg-gray-100 rounded-xl px-3 py-3 sm:items-center">
+        <div className="flex flex-wrap items-start gap-2 min-[360px]:gap-3 bg-gray-100 rounded-xl px-2 min-[360px]:px-3 py-3 sm:items-center">
           <HerbSprite herb={h} size={40} />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2">
@@ -309,7 +328,9 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
               {unlocked && gap && <div className="text-primary-800">
                 委托还差 {gap.missing} 株{gap.expected > 0 && ` · 田中预计 ${gap.expected} 株`}
               </div>}
-              {unlocked && target && <div className="text-primary-800">委托 · 取{HERB_BY_ID[target.herb].name}种</div>}
+              {unlocked && target && <div className="font-medium text-primary-800">
+                {target.source?.kind === 'complete' && target.source.alternative ? '备选' : '委托'} · 取{HERB_BY_ID[target.herb].name}种
+              </div>}
               {unlocked && estimate.shade > 0 && <div>高秆相生 +1</div>}
               {unlocked && estimate.fertility !== field.fertility && (
                 <div className={estimate.fertility > field.fertility ? 'text-primary-800' : 'text-warning-500'}>

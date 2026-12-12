@@ -1,4 +1,4 @@
-import { commissionGaps, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
+import { commissionGaps, plannedPartners, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
@@ -72,31 +72,49 @@ function mutationGoal(g: GameState): JourneyTip | null {
   return { id: 'market', text: text + `种价 ${seedPrice(g, next.id)} 灵石。`, action: '前往坊市' }
 }
 
-function commissionTip(g: GameState): JourneyTip | null {
+// 两种花都缺时，先取现成的种或补齐单株。没有相邻空位时，优先看已经配好的那组。
+function plantingHint(g: GameState, gaps: ReturnType<typeof commissionGaps>) {
+  const sow = gaps.find(gap => gap.missing > gap.expected && gap.seeds && HERB_BY_ID[gap.herb].hybrid)
+  const next = gaps.find(gap => gap.source?.kind === 'paired' && !gap.source.days && g.ap)
+    ?? gaps.find(gap => gap.source?.kind === 'complete' && !gap.source.alternative)
+    ?? (g.fields.some(f => f.status === 'empty') ? sow : null)
+    ?? gaps.find(gap => gap.source?.kind === 'start' && gap.source.plots.length)
+    ?? gaps.find(gap => gap.source?.kind === 'paired')
+    ?? sow
+    ?? gaps.find(gap => gap.source)
+  if (!next) return ''
+  const { herb, source, hint } = next
+  const name = HERB_BY_ID[herb].name
+  if (!source) {
+    const qiGap = plantingQi(g, herb) - g.resources.qi
+    const when = qiGap > 0 ? `播种还缺 ${qiGap} 灵气` : g.fields.some(f => f.status === 'empty') ? '可在空田播种' : '等有空田再播种'
+    return `已有${name}种子 ${next.seeds} 粒，${when}。`
+  }
+  if (source.kind === 'start') {
+    return missingPairTip(g) ?? (source.plots.length ? `让${source.names}在相邻灵田相融取种。` : `${hint}。`)
+  }
+  return `${gaps.length > 1 ? name + ' · ' : ''}${hint}。`
+}
+
+function commissionTip(g: GameState, gaps: ReturnType<typeof commissionGaps>): JourneyTip | null {
   const { active, offers, acceptedThisMonth } = g.commissions
   if (active) {
-    const gaps = commissionGaps(g)
     const letter = letterDetails(g, active)
     const fair = fairDetails(g, active)
     const detail = gaps.map(({ herb, missing, expected }) =>
       `${HERB_BY_ID[herb].name} ${missing} 株${expected ? `（田中预计 ${expected} 株）` : ''}`).join('、')
-    const parents = gaps.find(item => item.parents)?.parents
-    if (parents) {
-      const names = parents.map(id => HERB_BY_ID[id].name).join('与')
-      const help = missingPairTip(g) ?? `让${names}在相邻灵田相融取种。`
-      return { id: 'commission', text: `委托还差${detail}。${help}`, action: '查看委托' }
-    }
-    if (fair?.missing && !detail) {
+    if (detail) return { id: 'commission', text: `委托还差${detail}。${plantingHint(g, gaps)}`, action: '查看委托' }
+    if (fair?.missing) {
       return { id: 'commission', text: `「${fair.title}」的花已备齐，举办还差 ${fair.missing}。${fairCropHint(g) || fair.funding}`, action: '查看委托' }
     }
-    if (letter?.missing && !detail) {
+    if (letter?.missing) {
       const hint = letterFunding(g)?.hint || '可在委托页补买残卷。'
       const study = letter.missingInsight ? '也可做功课或炼凝神丹攒心得。' : ''
       return { id: 'commission', text: `${letter.sender}的灵植已备齐，另差 ${letter.missing}。${hint}${study}`, action: '查看委托' }
     }
     const after = offerPreview(g, active).after
     const advice = after !== null && after < QUOTA_TARGET ? `交付后定额还差 ${QUOTA_TARGET - after} 当量，可跨月交付。` : '可以交付。'
-    return { id: 'commission', text: detail ? `委托还差${detail}。` : `委托材料已备齐，${advice}`, action: '查看委托' }
+    return { id: 'commission', text: `委托材料已备齐，${advice}`, action: '查看委托' }
   }
   if (acceptedThisMonth) return null
   const letter = letterOffer(g)
@@ -124,16 +142,19 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
   const tips: JourneyTip[] = []
   if (g.encounter.pendingChoice) tips.push({ id: 'encounter', text: '有一份机缘等待抉择，处理后时间继续流转。', action: '处理机缘' })
   const { ready, waiting, paired } = harvestStatus(g.fields)
+  const gaps = commissionGaps(g)
   const reminder = quotaReminder(g)
   const waitingText = waiting.length ? `${waiting.join('、')} 号田${reminder ? '已熟，邻株成熟后可相融' : '请等邻株成熟再收'}` : ''
-  const ordinary = ready.filter(id => !paired.includes(id))
+  const kept = plannedPartners(gaps).map(p => p.partner).filter(id => ready.includes(id))
+  const ordinary = ready.filter(id => !paired.includes(id) && !kept.includes(id))
   const readyText = [
     paired.length && `${paired.join('、')} 号田可相融`,
-    ordinary.length && (waiting.length || paired.length ? `${ordinary.join('、')} 号田已成熟` : `${ordinary.length} 块灵田已成熟`),
+    ordinary.length && (waiting.length || paired.length || kept.length ? `${ordinary.join('、')} 号田已成熟` : `${ordinary.length} 块灵田已成熟`),
   ].filter(Boolean).join('，')
   if (ready.length || waiting.length) {
-    const collect = ready.length ? readyText + (g.ap ? '，等待收获' : '，行动力恢复后可收获') : ''
-    tips.push({ id: 'mature', text: [collect, waitingText].filter(Boolean).join('。') + '。', action: '查看灵田' })
+    const collect = readyText && readyText + (g.ap ? '，等待收获' : '，行动力恢复后可收获')
+    const held = kept.length ? `${kept.join('、')} 号田已熟，可留作委托相融` : ''
+    tips.push({ id: 'mature', text: [collect, held, waitingText].filter(Boolean).join('。') + '。', action: '查看灵田' })
   }
   const monthDay = dayInMonth(g.day)
   const quota = quotaConverted(g.inventory)
@@ -179,7 +200,7 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
   }
   const idle = !tips.length && !firstJourney
   if (g.commissions.active || idle) {
-    const tip = commissionTip(g)
+    const tip = commissionTip(g, gaps)
     if (tip) tips.push(tip)
   }
   if (idle && !g.commissions.active && g.realm >= 9 && g.fields.some(f => f.status === 'empty')) {

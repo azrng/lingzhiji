@@ -4,7 +4,7 @@
 import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, LETTER_COST, MONTH_DAYS, QUOTA_TARGET, seasonOf } from './constants'
 import { availableStock, convertRate, dayInMonth, monthOf, quotaConverted, saleSurplus, seedPrice, sellPrice } from './economy'
 import { FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
-import { effDays, fieldEstimate, gainQi, hybridForField, plantEstimate, plantingQi } from './farming'
+import { effDays, fieldEstimate, gainQi, harvestStatus, hybridForField, hybridPartner, neighborFields, plantEstimate, plantingQi } from './farming'
 import { addLog } from './log'
 import type { Rng } from './rng'
 import type { CommissionOffer, CommissionReward, CommissionsState, Field, GameState, HerbId, ReasonCode } from './types'
@@ -157,14 +157,82 @@ export function offerItems(offer: CommissionOffer): { herb: HerbId; count: numbe
   return [{ herb: offer.herb, count: offer.count }, ...(offer.extra ? [offer.extra] : [])]
 }
 
+function daysToMaturity(s: GameState, field: Field) {
+  return field.status === 'mature' ? 0 : Math.max(1, effDays(field.herb!, s.gongfa) - (field.progress ?? 0))
+}
+
+type PartnerOption = {
+  field: number
+  id: HerbId
+  partner: number
+  cost: number
+  qiGap: number
+  stoneGap: number
+}
+
+function comparePartners(a: PartnerOption, b: PartnerOption) {
+  const blocked = (p: PartnerOption) => Number(p.qiGap > 0 || p.stoneGap > 0)
+  return blocked(a) - blocked(b) || a.cost - b.cost || a.qiGap - b.qiGap
+}
+
+function partnerHint(p: PartnerOption, alternative: boolean) {
+  const seed = p.stoneGap ? `买种还差 ${p.stoneGap} 灵石` : p.cost ? `买种需 ${p.cost} 灵石` : '已有种子'
+  const qi = p.qiGap ? `，还缺 ${p.qiGap} 灵气` : ''
+  const plant = alternative
+    ? `备选 · ${p.field} 号田也可改种${HERB_BY_ID[p.id].name}，与 ${p.partner} 号田相融`
+    : `留住 ${p.partner} 号田，在 ${p.field} 号田补种${HERB_BY_ID[p.id].name}`
+  return `${plant}（${seed}${qi}）`
+}
+
+// 缺杂交种时先看已有配对，再找只差一株的空田。只把确实能派上用场的父本排到播种列表前面。
+function seedPlan(s: GameState, herb: HerbId, parents: [HerbId, HerbId]) {
+  const pairs = []
+  for (const field of s.fields) {
+    const match = hybridForField(s.fields, field.id)
+    if (match?.id !== herb) continue
+    const neighbor = s.fields.find(f => f.id === match.partnerId)!
+    const days = Math.max(daysToMaturity(s, field), daysToMaturity(s, neighbor))
+    const plots = [field.id, neighbor.id].sort((a, b) => a - b)
+    pairs.push({ plots, days })
+  }
+  const pair = pairs.sort((a, b) => a.days - b.days)[0]
+  if (pair) {
+    const where = pair.plots.join('、') + ' 号田'
+    const hint = pair.days ? `等 ${where}都成熟，约 ${pair.days} 天后收一株取种`
+      : `${where}都已成熟，${s.ap ? '' : '行动力恢复后'}收一株取种`
+    return { kind: 'paired' as const, hint, days: pair.days }
+  }
+
+  const empty = s.fields.filter(f => f.status === 'empty')
+  const options: PartnerOption[] = []
+  for (const field of empty) {
+    for (const id of parents) {
+      const match = hybridPartner(s.fields, field.id, id)
+      if (match?.id !== herb) continue
+      const cost = s.seeds[id] ? 0 : seedPrice(s, id)
+      const qiGap = Math.max(0, plantingQi(s, id) - s.resources.qi)
+      const stoneGap = Math.max(0, cost - s.resources.stones)
+      options.push({ field: field.id, id, partner: match.partnerId, cost, qiGap, stoneGap })
+    }
+  }
+  if (options.length) {
+    const best = options.sort(comparePartners)[0]
+    return { kind: 'complete' as const, options, best, alternative: false }
+  }
+
+  const plots = empty.filter(f => neighborFields(empty, f.id).length).map(f => f.id)
+  const names = parents.map(id => HERB_BY_ID[id].name).join('与')
+  const hint = plots.length ? `取种 · ${names}相邻同熟` : `取种需${names}相邻同熟，暂缺相邻空田`
+  return { kind: 'start' as const, hint, plots, names }
+}
+
 // 筹备时区分库存、在田和种子。田中产量受缺水等影响，收获前不抵扣缺口。
 export function herbGap(s: GameState, herb: HerbId, count: number) {
   const missing = Math.max(0, count - s.inventory[herb])
   const fields = s.fields.filter(f => f.herb === herb && (f.status === 'growing' || f.status === 'mature'))
   const expected = fields.reduce((sum, f) => sum + fieldEstimate(f, s.gongfa), 0)
   const ready = fields.filter(f => f.status === 'mature').map(f => f.id)
-  const days = fields.length && !ready.length
-    ? Math.max(1, effDays(herb, s.gongfa) - Math.max(...fields.map(f => f.progress ?? 0))) : 0
+  const days = fields.length ? Math.min(...fields.map(f => daysToMaturity(s, f))) : 0
   const seeds = s.seeds[herb]
   const parents = missing > expected && !seeds && s.codex[herb].unlocked
     ? HYBRIDS.find(recipe => recipe.id === herb)?.parents : undefined
@@ -174,7 +242,33 @@ export function herbGap(s: GameState, herb: HerbId, count: number) {
 // 选主题与接取后共用备料信息。默认仍查看已接委托，预览不占用本月名额。
 export function commissionGaps(s: GameState, offer = s.commissions.active) {
   if (!offer) return []
-  return offerItems(offer).map(({ herb, count }) => herbGap(s, herb, count)).filter(item => item.missing > 0)
+  const gaps = offerItems(offer).map(({ herb, count }) => herbGap(s, herb, count))
+    .filter(gap => gap.missing > 0)
+    .map(gap => ({ ...gap, source: gap.parents && seedPlan(s, gap.herb, gap.parents) }))
+
+  // 花会最多两种花。若都需要同一块空田，先尝试错开田号，只有一处可种时明确标出备选。
+  const plans = gaps.flatMap(({ source }) => source?.kind === 'complete' ? [source] : [])
+    .sort((a, b) => comparePartners(a.best, b.best))
+  const [first, second] = plans
+  if (second && first.best.field === second.best.field) {
+    const other = second.options.find(o => o.field !== first.best.field)
+    const swap = first.options.find(o => o.field !== second.best.field)
+    if (other) second.best = other
+    else if (swap) first.best = swap
+    else second.alternative = true
+  }
+
+  // 再信可能同时需要杂交草和父本。建议留到补种后再收的田，仍允许手动收获。
+  return gaps.map(gap => {
+    const { source, ready } = gap
+    const held = ready.filter(id => plans.some(p => p.best.partner === id))
+    const hint = source?.kind === 'complete' ? partnerHint(source.best, source.alternative) : source?.hint
+    return { ...gap, held, hint }
+  })
+}
+
+export function plannedPartners(gaps: ReturnType<typeof commissionGaps>) {
+  return gaps.flatMap(({ source }) => source?.kind === 'complete' ? [source.best] : [])
 }
 
 // 花材已有着落且暂无余粮时才考虑用空田筹款，不动杂交种。只按本次实际需要支出的种价估算。
@@ -199,7 +293,7 @@ export function fairCropPlan(s: GameState, plot?: Field) {
   for (const f of s.fields) {
     if (!f.herb || (f.status !== 'growing' && f.status !== 'mature')) continue
     const herb = f.herb
-    const days = f.status === 'mature' ? 0 : Math.max(1, effDays(herb, s.gongfa) - (f.progress ?? 0))
+    const days = daysToMaturity(s, f)
     const missing = gaps.find(gap => gap.herb === herb)?.missing ?? 0
     const quantity = Math.max(0, fieldEstimate(f, s.gongfa) - missing)
     const count = Math.ceil(need / sellPrice(s, herb))
@@ -240,25 +334,20 @@ export function fairCropHint(s: GameState) {
 }
 
 // 先利用已种的花或相邻父本，避免玩家为同一份材料再种一轮。
-export function fairGapHint(s: GameState, gap: ReturnType<typeof herbGap>) {
-  const { herb, expected, missing, ready, days, seeds, parents } = gap
+export function fairGapHint(s: GameState, gap: ReturnType<typeof commissionGaps>[number]) {
+  const { expected, missing, ready, days, seeds, hint, held } = gap
   const steps: string[] = []
   if (expected) {
-    const when = ready.length ? `${ready.join('、')} 号田可收` : `首批还需 ${days} 天`
+    // 先熟的普通草也可能正等邻株相融，不能同时催收和催等。
+    const safe = harvestStatus(s.fields).ready.filter(id => ready.includes(id) && !held.includes(id))
+    let when = `首批还需 ${days} 天`
+    if (safe.length) when = `${safe.join('、')} 号田${s.ap ? '可收' : '已熟，行动力恢复后可收'}`
+    else if (held.length) when = `${held.join('、')} 号田已熟，可留作相融`
+    else if (ready.length) when = `${ready.join('、')} 号田已熟，等邻株成熟再收可相融`
     steps.push(`田中预计 ${expected} 株，${when}`)
   }
   if (expected < missing && seeds) steps.push(`有种子 ${seeds} 粒待播`)
-  if (parents) {
-    const ripe = s.fields.find(f => hybridForField(s.fields, f.id, true)?.id === herb)
-    const pair = ripe ?? s.fields.find(f => hybridForField(s.fields, f.id)?.id === herb)
-    if (pair) {
-      const partner = hybridForField(s.fields, pair.id, !!ripe)!.partnerId
-      const plots = `${pair.id}、${partner} 号田`
-      steps.push(ripe ? `${plots}都已成熟，收一株取种` : `等 ${plots}都成熟，收一株取种`)
-    } else {
-      steps.push(`取种 · ${parents.map(id => HERB_BY_ID[id].name).join('与')}相邻同熟`)
-    }
-  }
+  if (hint) steps.push(hint)
   return steps.join('。')
 }
 

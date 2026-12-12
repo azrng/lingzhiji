@@ -6,7 +6,7 @@ import { commissionGaps, fairCropPlan, harvestAdvice, plannedPartners } from '..
 import { dewCapacity } from '../game/storyLetters'
 import PurchaseButton from './PurchaseButton'
 import type { HerbId } from '../game/types'
-import { effDays, fieldEstimate, firstMutationRemaining, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation, waitingPartner } from '../game/farming'
+import { droughtForecast, effDays, fieldEstimate, firstMutationRemaining, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation, waitingPartner } from '../game/farming'
 import { qiSources } from '../game/meditate'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
@@ -140,6 +140,7 @@ function FieldCard({ fid, companion, onPlant }: {
     )
   } else if (f.status === 'growing') {
     const pct = Math.round((f.progress! / eff) * 100)
+    const drought = droughtForecast(g, f)
     // 四阶段切分（T40）：进度 0-24% 发芽 / 25-49% 幼苗 / 50-74% 半成熟 / 75%+ 成熟形
     const stage = Math.min(3, Math.floor((f.progress! / eff) * 4))
     body = (
@@ -154,8 +155,17 @@ function FieldCard({ fid, companion, onPlant }: {
           <div className="h-full bg-herb rounded-full" style={{ width: `${pct}%` }} />
         </div>
         <div className="text-xs text-gray-600">生长 {f.progress}/{eff} 天 · 预计产量 {fieldEstimate(f, g.gongfa)} 株</div>
-        <div className="text-xs text-primary-700">{herb?.wet ? '喜湿 · 免缺水减产' : g.wateredToday ? '今日已浇灌' : '今日尚未浇灌'}{f.halved && ' · 本茬已减产'}</div>
-        {f.dry! > 0 && !f.halved && <div className="text-xs text-warning-500" title="未浇灌日累计：连续缺水第 3 天产量减半一次；浇灌后清零（凝露花喜湿免疫）">⚠ 缺水 {f.dry} 天</div>}
+        {drought && !drought.dueTonight ? (
+          <div className="rounded-lg bg-gold-pale px-2 py-1 text-center text-xs leading-5 text-gold-ink">
+            缺水 {f.dry} 天 · 今晚再缺水，预计减至 {drought.after} 株
+          </div>
+        ) : (
+          <div className="text-xs text-primary-700">
+            {herb?.wet ? '喜湿 · 免缺水减产' : f.halved ? '本茬不会再因缺水减产'
+              : g.wateredToday ? '今日已浇灌' : drought?.dueTonight ? `缺水 ${f.dry} 天 · 预计今晚成熟`
+              : f.dry ? `缺水 ${f.dry} 天 · 浇灌后清零` : '今日尚未浇灌'}
+          </div>
+        )}
       </div>
     )
   } else if (f.status === 'mature') {

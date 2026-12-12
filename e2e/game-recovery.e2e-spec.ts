@@ -14,6 +14,60 @@ async function resume(page: Page) {
   await page.getByRole('button', { name: '继续修行', exact: true }).click()
 }
 
+async function resumeThirstyField(page: Page, day: number) {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.clock.install({ time: new Date('2026-12-13T03:00:00Z') })
+  await start(page)
+  await page.evaluate(({ key, day }) => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    const g = save.game
+    Object.assign(g, { day, ap: 0, rngState: 1 })
+    Object.assign(g.resources, { qi: 0, stones: 60 })
+    Object.assign(g.fields[0], { status: 'growing', herb: 'qingling', progress: 2, dry: 2, halved: false, curYield: 6 })
+    localStorage.setItem(key, JSON.stringify(save))
+  }, { key: SAVE_KEY, day })
+  await page.clock.pauseAt(new Date('2026-12-13T03:01:00Z'))
+  await resume(page)
+  const actions = page.locator('#journey-actions')
+  await expect(actions.getByRole('button', { name: /^浇灌/ })).toHaveAccessibleDescription(/1 号田今晚再缺水，预计少收 3 株/)
+  await expect(page.locator('#journey-fields')).toContainText('今晚再缺水，预计减至 3 株')
+  return actions
+}
+
+test('缺水预警与自然过日一致，读档后不重复报损', async ({ page }) => {
+  const actions = await resumeThirstyField(page, 3)
+  await expect(actions).toContainText('加速期间免缺水')
+  await expect(page.locator('header')).toContainText('约 60 秒后自动进入下一日')
+  await page.clock.runFor(60_000)
+  await expect(page.locator('header')).toContainText('第 1 月 · 第 4 天')
+  await expect(actions).not.toContainText('预计少收')
+  await resume(page)
+  const fields = page.locator('#journey-fields')
+  await expect(fields).toContainText('预计产量 3 株')
+  await expect(fields).toContainText('本茬不会再因缺水减产')
+  const game: SaveData['game'] = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
+  expect(game.fields[0]).toMatchObject({ curYield: 3, halved: true, dry: 0 })
+  expect(game.log.filter(row => row.title === '缺水减产').map(row => row.text)).toEqual(['1 号田连续缺水，预计产量 6 → 3 株'])
+})
+
+test('月末无行动力仍可用润土符护田，回田和过日后产量一致', async ({ page }) => {
+  const actions = await resumeThirstyField(page, 29)
+  await expect(actions).toContainText('坊市润土符可护田（60 灵石）')
+  await page.getByRole('button', { name: '坊市场景' }).click()
+  const charm = page.getByRole('group', { name: '润土符' })
+  await expect(charm).toContainText('预计少收 3 株')
+  await charm.getByRole('button', { name: '购买' }).click()
+  await expect(charm.getByRole('button', { name: '今日已浇灌' })).toBeDisabled()
+  await expect(charm).not.toContainText('预计少收')
+  await page.getByRole('button', { name: '灵田场景' }).click()
+  await expect(actions).not.toContainText('预计少收')
+  await actions.getByRole('button', { name: '准备好了，进入次日' }).click()
+  await expect(page.locator('header')).toContainText('第 1 月 · 第 30 天')
+  const game: SaveData['game'] = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
+  expect(game.resources.stones).toBe(0)
+  expect(game.fields[0]).toMatchObject({ curYield: 6, halved: false, dry: 0 })
+})
+
 test('同一天换档撤销旧加速、重新计时，不重播另一页的历史提示', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.clock.install({ time: new Date('2026-12-13T03:00:00Z') })

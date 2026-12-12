@@ -23,7 +23,7 @@ export interface JourneyPreviewService {
 const FIRST_STEPS: FirstJourney[] = [
   { step: 1, total: 4, title: '先积攒灵气', description: '完成任务堂可获得灵气，答错也能得到一份奖励。', action: '前往任务堂' },
   { step: 1, total: 4, title: '种下第一株灵草', description: '点空田选种，播种不耗行动力。', action: '查看灵田' },
-  { step: 2, total: 4, title: '等待灵草成熟', description: '浇灌可防减产，加速时光可提前收获。', action: '查看时间' },
+  { step: 2, total: 4, title: '等待灵草成熟', description: '浇灌可防减产。加速时光期间免缺水。', action: '查看时间' },
   { step: 3, total: 4, title: '收获成熟的灵草', description: '灵草已成熟，前往灵田收获。', action: '查看灵田' },
   { step: 4, total: 4, title: '为收成安排去处', description: '月末定额从仓库灵草中缴纳；留意储备后，可到坊市出售多余收成。', action: '知道了' },
 ]

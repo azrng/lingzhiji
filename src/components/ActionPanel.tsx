@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MEDITATE_QI_EVERY, MONTH_DAYS } from '../game/constants'
 import { meditationQi, qiCap } from '../game/progression'
 import { dayInMonth } from '../game/economy'
+import { fieldCare } from '../game/fieldCare'
 import { accelerationBlock, accelerationPlan } from '../game/meditate'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
@@ -28,7 +29,12 @@ export default function ActionPanel() {
   const noGrowing = !g.fields.some((f) => f.status === 'growing')
   const monthDay = dayInMonth(g.day)
   const hasMature = g.fields.some((f) => f.status === 'mature')
+  const canEndDay = monthDay >= 29 || (hasMature && g.ap === 0)
   const accelerateReason = accelerationBlock(g)
+  const care = useMemo(() => fieldCare(g, !accelerateReason), [g, accelerateReason])
+  const boost = care.irrigation
+  const apNote = care.reserve ? 'harvest-ap' : undefined
+  const waterNote = [apNote, care.water && 'water-advice'].filter(Boolean).join(' ')
   const mode = waitHarvest && !noGrowing ? 'harvest' : 'short'
   const plan = useMemo(() => accelerateOpen ? accelerationPlan(g, mode) : null, [g, accelerateOpen, mode])
 
@@ -39,30 +45,33 @@ export default function ActionPanel() {
   }
 
   return (
-    <section id="journey-actions" tabIndex={-1} className="bg-gray-50/95 border border-gray-50 rounded-3xl shadow-lg px-4 py-3 sm:px-5">
+    <section id="journey-actions" tabIndex={-1} className="@container bg-gray-50/95 border border-gray-50 rounded-3xl shadow-lg px-4 py-3 sm:px-5">
       {/* 标题、按钮与行动力同一条流水排布：桌面一行；窄屏标题视觉隐藏（保留给读屏），按钮自动换行，行动力靠右 */}
-      <div className="flex flex-wrap items-center gap-1 min-[360px]:gap-2 sm:gap-3">
-        <h2 className="sr-only sm:not-sr-only sm:mr-2 font-serif text-xl tracking-widest text-info-600">今日修行</h2>
-        <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'WATER' }))} disabled={g.ap < 1 || g.wateredToday || noGrowing}
+      <div className="flex flex-wrap items-center gap-1 min-[360px]:gap-2">
+        <h2 className={`sr-only ${canEndDay ? '@min-[56rem]:not-sr-only' : 'sm:not-sr-only'} font-serif text-xl tracking-wide text-info-600`}>今日修行</h2>
+        <Btn className="!min-h-11 !px-3" variant="secondary" onClick={() => tryAct(() => act({ type: 'WATER' }))} disabled={g.ap < 1 || g.wateredToday || noGrowing}
+          aria-describedby={waterNote || undefined}
           title={g.wateredToday ? '今日已浇灌' : g.ap < 1 ? REASON_TEXT.NO_AP : noGrowing ? REASON_TEXT.NO_CROP : '消耗 1 行动力，全田今日免缺水；缺水累计第 3 天会减产'}>
           浇灌 <span className="text-xs opacity-70">1 行动力</span>
         </Btn>
-        <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'IRRIGATE' }))} disabled={g.resources.qi < 1 || noGrowing}
-          title={noGrowing ? REASON_TEXT.NO_CROP : g.resources.qi < 1 ? REASON_TEXT.NO_QI : '消耗 1 灵气，加速生长中灵田'}>
+        <Btn className="!min-h-11 !px-3" variant="secondary" onClick={() => tryAct(() => act({ type: 'IRRIGATE' }))} disabled={g.resources.qi < 1 || noGrowing}
+          aria-describedby={boost ? 'irrigation-advice' : undefined}
+          title={noGrowing ? REASON_TEXT.NO_CROP : !boost ? REASON_TEXT.NO_QI : `消耗 1 灵气，生长中灵植最多推进 ${boost.days} 天，不消耗行动力`}>
           灌注 <span className="text-xs opacity-70">1 灵气{g.pendingTomorrow.infusionDouble && ' · 翻倍'}</span>
         </Btn>
-        <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'TUNA' }))} disabled={g.tunaUsedToday || g.ap < 1}
+        <Btn className="!min-h-11 !px-3" variant="secondary" onClick={() => tryAct(() => act({ type: 'TUNA' }))} disabled={g.tunaUsedToday || g.ap < 1}
+          aria-describedby={apNote}
           title={g.tunaUsedToday ? '今日已修炼' : g.ap < 1 ? REASON_TEXT.NO_AP : `消耗 1 行动力，修为 +1${night}`}>
           吐纳 <span className="text-xs opacity-70">1 行动力{night}</span>
         </Btn>
-        <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => setAccelerateOpen(true)} disabled={!!accelerateReason}
+        <Btn className="!min-h-11 !px-3" variant="secondary" onClick={() => setAccelerateOpen(true)} disabled={!!accelerateReason}
           title={accelerateReason ?? '查看加速天数与停止原因'}>加速时光</Btn>
-        {(monthDay >= 29 || (hasMature && g.ap === 0)) && (
-          <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'END_DAY' }))}>
+        {canEndDay && (
+          <Btn className="!min-h-11 !px-3" variant="secondary" onClick={() => tryAct(() => act({ type: 'END_DAY' }))}>
             {monthDay === 30 ? '准备好了，结算定额' : '准备好了，进入次日'}
           </Btn>
         )}
-        <div className="ml-auto flex items-center gap-1 min-[360px]:gap-2 rounded-full bg-warning-50 px-1 min-[360px]:px-3 py-1.5 sm:px-4 sm:py-2" title="每日 3 点、次日回满：浇灌/吐纳/收获各 1 点，开荒 2 点；坊市、播种、灌注不消耗">
+        <div className="ml-auto flex items-center gap-1 min-[360px]:gap-2 rounded-full bg-warning-50 px-1 min-[360px]:px-3 py-1.5" title="每日 3 点、次日回满：浇灌/吐纳/收获各 1 点，开荒 2 点；坊市、播种、灌注不消耗">
           <span className="text-xs text-gray-600 min-[360px]:tracking-widest">行动力</span>
           <span className="hidden min-[360px]:flex gap-1">
             {[0, 1, 2].map((i) => (
@@ -71,6 +80,18 @@ export default function ActionPanel() {
           </span>
           <span className="text-sm font-semibold text-gold-ink">{g.ap}/3</span>
         </div>
+      </div>
+      <div aria-live="polite" className="space-y-1.5 text-xs leading-5 text-gray-700 empty:hidden mt-2">
+        {(care.reserve || care.risk) && (
+          <div className="flex flex-wrap gap-x-5 rounded-lg bg-gold-pale px-3 py-1.5 text-gold-ink">
+            {care.reserve && <p id="harvest-ap" className="font-medium">{care.reserve}</p>}
+            {care.risk && <p id="water-advice">{care.water}</p>}
+          </div>
+        )}
+        {!care.risk && care.water && <p id="water-advice">{care.water}</p>}
+        {boost && <p id="irrigation-advice" className="text-primary-800">
+          {boost.hint || `灌注一次，全田生长 +${boost.days} 天`}
+        </p>}
       </div>
       <div className="flex flex-wrap gap-x-3">
         {accelerateReason && <p className="mt-2 text-xs text-gray-600">加速时光：{accelerateReason}</p>}

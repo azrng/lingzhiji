@@ -1,4 +1,5 @@
 import { commissionGaps, harvestAdvice, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
+import { wateringAdvice } from './fieldCare'
 import { dailyRewardClaimed } from './clock'
 import { HERB_BY_ID, HERBS, HYBRIDS, MEDITATE_QI_EVERY, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, seedPrice } from './economy'
@@ -176,7 +177,11 @@ export function journeyGuidance(g: GameState, today = g.realDay.today): { firstJ
       firstJourney = { step: 3, total: 4, title: '等候灵植相融', description: '两株都成熟时，收获其中一株可得杂交种。', action: '查看时间' }
       firstAction = 'time'
     } else if (g.fields.some((field) => field.status === 'growing')) {
-      firstJourney = { step: 2, total: 4, title: '等待灵草成熟', description: '浇灌可防减产，加速时光可提前收获。', action: '查看时间' }
+      const care = wateringAdvice(g)
+      const water = g.wateredToday ? '今日已浇灌。' : care.note ? `${care.note}。` : g.ap ? '浇灌可防减产。' : ''
+      const timing = g.encounter.pendingChoice ? '处理机缘后时间继续。'
+        : monthDay >= 29 ? (g.resources.qi ? '月末将近，可用灵气灌注催长。' : '月末将近，未熟的灵植可留到下月。') : '加速时光期间免缺水。'
+      firstJourney = { step: 2, total: 4, title: '等待灵草成熟', description: water + timing, action: '查看时间' }
       firstAction = 'time'
     } else if (!g.fields.some((field) => field.status === 'empty')) {
       firstJourney = { step: 1, total: 4, title: '准备可播种的灵田', description: '目前没有空田；请先查看灵田状态。', action: '查看灵田' }

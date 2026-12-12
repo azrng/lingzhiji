@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { availableStock, commissionUse, convertRate, saleSurplus, quotaConverted, quotaProtected, scrollUnneeded, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
 import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, MUTATION_STORIES, QUOTA_TARGET, REALM_NAMES, SCROLL_INSIGHT, SCROLL_PRICE, SEED_DISCOUNT_REALM, seasonOf, topRealmHerb } from '../game/constants'
+import { wateringAdvice } from '../game/fieldCare'
 import { fairDetails, letterFunding } from '../game/storyLetters'
 import type { HerbId } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -149,6 +150,11 @@ export default function MarketContent() {
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-800">{c.name}</div>
                   <div className="text-xs text-gray-500">{c.price} 灵石 · {c.desc}</div>
+                  {kind === 'moisten' && !g.wateredToday && (
+                    <div className="mt-1 text-xs leading-5 text-gold-ink empty:hidden">
+                      {g.fields.some(f => f.status === 'growing') ? wateringAdvice(g).note : '目前没有生长中的灵植'}
+                    </div>
+                  )}
                 </div>
                 <PurchaseButton action={{ type: 'BUY_CHARM', kind }} />
               </div>

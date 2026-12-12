@@ -284,15 +284,10 @@ export function irrigate(s: GameState): ReasonCode | null {
   if (s.resources.qi < 1) return 'NO_QI'
   s.resources.qi -= 1
   const per = irrigationDays(s)
-  for (const f of s.fields) {
-    if (f.status !== 'growing') continue
-    f.progress! += per
-    if (f.progress! >= effDays(f.herb!, s.gongfa)) {
-      f.progress = effDays(f.herb!, s.gongfa)
-      f.status = 'mature'
-    }
-  }
-  addLog(s, { kind: 'action', icon: '🔮', title: '灵气灌注', text: `生长中田 +${per} 天${s.pendingTomorrow.infusionDouble ? '（灌注翻倍）' : ''}` })
+  const mature = applyGrowth(s, per)
+  const reached = mature.length ? `，${mature.join('、')} 号田成熟` : ''
+  const bonus = s.pendingTomorrow.infusionDouble ? '（灌注翻倍）' : ''
+  addLog(s, { kind: 'action', icon: '🔮', title: '灵气灌注', text: `灵气 −1，生长最多 +${per} 天${bonus}${reached}` })
   return null
 }
 
@@ -335,16 +330,32 @@ export function reclaimLand(s: GameState): ReasonCode | null {
   return null
 }
 
-// 日终自然生长 +1 天并检查成熟（core-loop.md 步骤 3）
-export function applyGrowth(s: GameState): void {
+// 自然生长、灌注和灌注预览共用成熟判定，只返回本次新成熟的田号。
+export function applyGrowth(s: Pick<GameState, 'fields' | 'gongfa'>, days = 1) {
+  const mature: number[] = []
   for (const f of s.fields) {
     if (f.status !== 'growing') continue
-    f.progress! += 1
-    if (f.progress! >= effDays(f.herb!, s.gongfa)) {
-      f.progress = effDays(f.herb!, s.gongfa)
+    const total = effDays(f.herb!, s.gongfa)
+    f.progress = Math.min(f.progress! + days, total)
+    if (f.progress === total) {
       f.status = 'mature'
+      mature.push(f.id)
     }
   }
+  return mature
+}
+
+const DROUGHT_DAYS = 3
+const dryYield = (field: Field) => Math.ceil(field.curYield! / 2)
+
+// 只估算今晚不浇水且未成熟时的损失。先减基础产量，再计入功法和已锁定的异株。
+export function droughtForecast(s: GameState, field: Field) {
+  if (s.wateredToday || field.status !== 'growing' || field.halved || HERB_BY_ID[field.herb!].wet) return null
+  if ((field.dry ?? 0) + 1 < DROUGHT_DAYS) return null
+  const before = fieldEstimate(field, s.gongfa)
+  const after = fieldEstimate({ ...field, curYield: dryYield(field) }, s.gongfa)
+  if (before === after) return null
+  return { before, after, loss: before - after, dueTonight: daysToMaturity(s, field) === 1 }
 }
 
 // 日终缺水结算（core-loop.md 步骤 4）：连续 3 天减半一次，0 不恢复；成熟后不累计；
@@ -358,11 +369,14 @@ export function applyDrought(s: GameState, dryExempt = false): void {
     if (f.status !== 'growing' || HERB_BY_ID[f.herb!].wet) continue
     thirsty++
     f.dry! += 1
-    if (f.dry! >= 3 && !f.halved) {
-      f.curYield = Math.ceil(f.curYield! / 2)
+    if (f.dry! >= DROUGHT_DAYS && !f.halved) {
+      const before = fieldEstimate(f, s.gongfa)
+      f.curYield = dryYield(f)
       f.halved = true
       f.dry = 0
-      addLog(s, { kind: 'event', icon: '⚠️', title: '缺水减产', text: `${f.id} 号田连续缺水，当茬产量减半` })
+      const after = fieldEstimate(f, s.gongfa)
+      const change = before > after ? `预计产量 ${before} → ${after} 株` : '预计产量未变'
+      addLog(s, { kind: 'event', icon: '⚠️', title: before > after ? '缺水减产' : '连续缺水', text: `${f.id} 号田连续缺水，${change}` })
     }
   }
   if (thirsty > 0) {

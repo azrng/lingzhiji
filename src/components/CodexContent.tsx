@@ -116,7 +116,10 @@ function CodexRow({ herb, story }: { herb: Herb; story?: ReturnType<typeof mutat
         <div className="basis-full border-t border-gold pt-2 text-xs leading-5 text-gold-ink">
           <b>《{story.title}》</b> · 异株 {story.herbs.length - story.missing.length}/{story.herbs.length}
           {story.text
-            ? <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{story.text}</p>
+            ? <>
+                <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{story.text}</p>
+                <p className="mt-1 text-primary-700">{story.studied ? '已参悟' : g.gongfa >= 5 ? '可到藏经阁的功法页参悟' : '功法 Lv5 后可参悟'} · {story.perk}</p>
+              </>
             : <p className="text-gray-700">还缺{story.missing.map(id =>
                 g.codex[id].unlocked ? HERB_BY_ID[id].name : `未发现（${REALM_NAMES[HERB_BY_ID[id].realm]}）`).join('、')}</p>}
         </div>

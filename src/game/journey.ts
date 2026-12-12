@@ -1,7 +1,8 @@
-import { commissionGaps, offerPreview, offerText, rewardText } from './commissions'
+import { commissionGaps, offerPreview, offerText, offerRewardText } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
+import { meditationQi } from './progression'
 import type { GameState } from './types'
 
 export interface JourneyTip { id: string; text: string; action: string }
@@ -95,7 +96,7 @@ function commissionTip(g: GameState): JourneyTip | null {
   if (!pick) return null
   const { after } = pick
   const risk = after < QUOTA_TARGET ? `交付后定额还差 ${QUOTA_TARGET - after} 当量。` : '交付后仍够缴定额。'
-  return { id: 'commission', text: `现有${offerText(pick.offer)}可换${rewardText(pick.offer.reward)}。${risk}`, action: '查看委托' }
+  return { id: 'commission', text: `现有${offerText(pick.offer)}可换${offerRewardText(g, pick.offer)}。${risk}`, action: '查看委托' }
 }
 
 // 提示只读取已有状态，库存和定额口径与大殿、委托界面保持一致。
@@ -148,7 +149,7 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
         const qiDescription = !g.quizDaily.done ? '任务堂答错也有灵气，也可累计加速三天聚灵。'
           : g.encounter.pendingChoice ? '今日任务奖励已领，请先处理待决机缘，再安排时间获取灵气。'
           : monthDay >= 29 ? '今日任务奖励已领，月末临近；请先准备结算，再安排时间获取灵气。'
-          : '今日任务奖励已领，累计加速三天可得一点灵气。'
+          : `今日任务奖励已领，累计加速三天可得 ${meditationQi(g)} 点灵气。`
         firstJourney = { step: 1, total: 4, title: '先积攒灵气', description: qiDescription, action: !g.quizDaily.done ? '前往任务堂' : g.encounter.pendingChoice ? '处理机缘' : '查看时间' }
         firstAction = !g.quizDaily.done ? 'quiz' : g.encounter.pendingChoice ? 'encounter' : 'time'
       } else {

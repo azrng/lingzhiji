@@ -264,7 +264,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     const target = parentFor(h.id)
     const companion = target?.parents?.find(id => id !== h.id)
     const unlocked = g.realm >= h.realm
-    const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : '反季 −1'
+    const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : sAdj === 0 ? '反季免减产' : '反季 −1'
     return (
       <div key={h.id} role="group" aria-label={`${h.name}播种方案`}>
         <div className="flex items-start gap-3 bg-gray-100 rounded-xl px-3 py-3 sm:items-center">
@@ -273,8 +273,8 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-medium text-gray-800">{h.name}</span>
               <span
-                className={`text-[11px] px-1 rounded ${h.allSeason ? 'text-gold-ink border border-gold' : sAdj > 0 ? 'text-success-500 bg-success-50' : 'text-error-500 bg-error-50'}`}
-                title={h.allSeason ? '任何季节播种产量不变' : sAdj > 0 ? '当季播种：预计产量 +1 株' : '反季播种：预计产量 −1 株'}
+                className={`text-[11px] px-1 rounded ${sAdj === 0 ? 'text-gold-ink border border-gold' : sAdj > 0 ? 'text-success-500 bg-success-50' : 'text-error-500 bg-error-50'}`}
+                title={h.allSeason ? '任何季节播种产量不变' : sAdj > 0 ? '当季播种：预计产量 +1 株' : sAdj === 0 ? '窗前四季抵消反季减产' : '反季播种：预计产量 −1 株'}
               >{seasonTag}</span>
               <span className="text-xs text-gray-600">库存 {g.seeds[h.id]}</span>
             </div>

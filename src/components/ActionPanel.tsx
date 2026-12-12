@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { meditationQi, qiCap } from '../game/progression'
 import { dayInMonth } from '../game/economy'
 import { accelerationBlock, accelerationPlan } from '../game/meditate'
 import { REASON_TEXT } from './reasonText'
@@ -14,6 +15,9 @@ export default function ActionPanel() {
   const [waitHarvest, setWaitHarvest] = useState(false)
   const [failHint, setFailHint] = useState<string | null>(null)
 
+  const night = g.storyArts.includes('night') && !g.tunaUsedToday && g.ap > 0
+    ? (g.resources.qi < qiCap(g.realm) ? ' · 灵气 +1' : ' · 灵气已满')
+    : ''
   const noGrowing = !g.fields.some((f) => f.status === 'growing')
   const monthDay = dayInMonth(g.day)
   const hasMature = g.fields.some((f) => f.status === 'mature')
@@ -42,8 +46,8 @@ export default function ActionPanel() {
           灌注 <span className="text-xs opacity-70">1 灵气{g.pendingTomorrow.infusionDouble && ' · 翻倍'}</span>
         </Btn>
         <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => tryAct(() => act({ type: 'TUNA' }))} disabled={g.tunaUsedToday || g.ap < 1}
-          title={g.tunaUsedToday ? '今日已修炼' : g.ap < 1 ? REASON_TEXT.NO_AP : '消耗 1 行动力，修为 +1'}>
-          吐纳 <span className="text-xs opacity-70">1 行动力</span>
+          title={g.tunaUsedToday ? '今日已修炼' : g.ap < 1 ? REASON_TEXT.NO_AP : `消耗 1 行动力，修为 +1${night}`}>
+          吐纳 <span className="text-xs opacity-70">1 行动力{night}</span>
         </Btn>
         <Btn className="!min-h-11 !px-3 sm:!px-4" variant="secondary" onClick={() => setAccelerateOpen(true)} disabled={!!accelerateReason}
           title={accelerateReason ?? '查看加速天数与停止原因'}>加速时光</Btn>
@@ -95,7 +99,7 @@ export default function ActionPanel() {
             </p>
           </div>
           {g.pendingTomorrow.infusionDouble && <p className="mt-2 text-sm text-warning-500">今日灌注翻倍，推进后本次效果结束。</p>}
-          <p className="mt-2 text-xs leading-5 text-gray-600">期间免缺水，事件照常发生。累计加速三天聚灵一次。</p>
+          <p className="mt-2 text-xs leading-5 text-gray-600">期间免缺水，事件照常发生。累计加速三天聚灵 {meditationQi(g)} 点。</p>
           <div className="mt-5 flex justify-end gap-3">
             <Btn variant="secondary" onClick={() => setAccelerateOpen(false)}>取消</Btn>
             <Btn onClick={() => { tryAct(() => act({ type: 'MEDITATE', days: plan.days })); setAccelerateOpen(false) }}>加速 {plan.days} 天</Btn>

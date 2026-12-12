@@ -1,10 +1,12 @@
 // 动作失败原因 → 玩家可读文案（各功能文档「条件不足态」的统一出口）
 import { MEDITATE_QI_EVERY, passQi } from '../game/constants'
+import { meditationQi } from '../game/progression'
 import type { GameState } from '../game/types'
 
 export function qiSources(g: GameState) {
   const quiz = g.quizDaily.done ? '今日功课奖励已领' : `任务堂合格 +${passQi(g.gongfa)}（每日一次）`
-  return `${quiz}，再加速 ${MEDITATE_QI_EVERY - g.meditationDays} 天聚灵 +1`
+  const night = g.storyArts.includes('night') && !g.tunaUsedToday && g.ap > 0 ? '吐纳 +1，' : ''
+  return `${night}${quiz}，再加速 ${MEDITATE_QI_EVERY - g.meditationDays} 天聚灵 +${meditationQi(g)}`
 }
 
 export const REASON_TEXT: Record<string, string> = {

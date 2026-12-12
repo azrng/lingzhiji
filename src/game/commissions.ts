@@ -93,7 +93,7 @@ export function accept(s: GameState, offerId: string): ReasonCode | null {
   if (!offer) return 'INVALID_TARGET'
   s.commissions.active = offer
   s.commissions.acceptedThisMonth = true
-  addLog(s, { kind: 'action', icon: '📜', title: '接下灵植堂委托', text: `${offerText(offer)} · 完成后 ${rewardText(offer.reward)}` })
+  addLog(s, { kind: 'action', icon: '📜', title: '接下灵植堂委托', text: `${offerText(offer)} · 完成后 ${offerRewardText(s, offer)}` })
   return null
 }
 
@@ -106,8 +106,9 @@ export function deliver(s: GameState): ReasonCode | null {
   if (offer.extra) s.inventory[offer.extra.herb] -= offer.extra.count
   if (offer.reward.kind === 'seed') s.seeds[offer.reward.herb] += offer.reward.amount
   else s.resources[offer.reward.kind] += offer.reward.amount
+  for (const id of craneSeeds(s, offer)) s.seeds[id] += 1
   s.commissions.active = null
-  addLog(s, { kind: 'action', icon: '🎁', title: '委托交付完成', text: `${offerText(offer)} · ${rewardText(offer.reward)}` })
+  addLog(s, { kind: 'action', icon: '🎁', title: '委托交付完成', text: `${offerText(offer)} · ${offerRewardText(s, offer)}` })
   return null
 }
 
@@ -175,7 +176,19 @@ export function snapshot(s: GameState): CommissionSnapshot {
   }
 }
 
-// 奖励文案（弹层与成功反馈共用；数值由生成时 L2 定价而来）
+// 按交付时的功法返种，不改已生成的委托或基础奖励。
+function craneSeeds(s: GameState, offer: CommissionOffer) {
+  if (!s.storyArts.includes('crane')) return []
+  // 返还亲本供下一轮种植，杂交种本身仍须通过相融获得。
+  return offerItems(offer).flatMap(({ herb }) => HYBRIDS.find(recipe => recipe.id === herb)?.parents ?? [herb])
+}
+
+export function offerRewardText(s: GameState, offer: CommissionOffer) {
+  const seeds = craneSeeds(s, offer).map(id => `${HERB_BY_ID[id].name}种子 ×1`)
+  return rewardText(offer.reward) + (seeds.length ? ` · 鹤信另赠${seeds.join('、')}` : '')
+}
+
+// 基础奖励数值由生成时定价而来。
 export function rewardText(reward: CommissionReward): string {
   switch (reward.kind) {
     case 'stones':

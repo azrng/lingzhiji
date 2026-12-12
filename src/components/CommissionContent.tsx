@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { assetUrl } from '../assetUrl'
 import { HERB_BY_ID } from '../game/constants'
 import { quotaConverted } from '../game/economy'
-import { offerItems, offerPreview, offerText, rewardText, snapshot } from '../game/commissions'
-import type { CommissionReward } from '../game/commissions'
+import { offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, HerbSprite } from './ui'
 
@@ -14,7 +13,7 @@ export default function CommissionContent() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const snap = snapshot(g)
-  const [rewardFlash, setRewardFlash] = useState<CommissionReward | null>(null)
+  const [rewardFlash, setRewardFlash] = useState<string | null>(null)
 
   // 仓库折算合计（本月可缴能力）；交付预览 = 合计 − 目标草折算
   const ownedTotal = quotaConverted(g.inventory)
@@ -25,7 +24,7 @@ export default function CommissionContent() {
 
   const deliver = () => {
     // 成功后以接取时的活跃委托展示奖励一次；库存不足被按钮禁用兜底（引擎侧同样校验）
-    const reward = active!.reward
+    const reward = offerRewardText(g, active!)
     if (act({ type: 'COMMISSION_DELIVER' }).ok) setRewardFlash(reward)
   }
   const abandon = () => {
@@ -40,7 +39,7 @@ export default function CommissionContent() {
       <div className="flex flex-col gap-3 mt-3">
         {rewardFlash && (
           <div className="text-sm text-success-500 bg-success-50 border border-success-200 rounded-xl px-4 py-3">
-            ✓ 交付成功：{rewardText(rewardFlash)} · 本月定额储备已同步更新
+            ✓ 交付成功：{rewardFlash} · 本月定额储备已同步更新
           </div>
         )}
 
@@ -59,7 +58,7 @@ export default function CommissionContent() {
               </div>
               <div className="flex-1 min-w-32 text-sm">
                 <b>{offerText(active)}</b>
-                <div className="text-xs text-gray-500">奖励：{rewardText(active.reward)}</div>
+                <div className="text-xs text-gray-500">奖励：{offerRewardText(g, active)}</div>
                 {active.extra && <div className="text-xs text-primary-700">这两种灵草相邻并同时成熟时，先收任意一株可获得杂交种。</div>}
               </div>
               <div className="text-xs text-right text-gray-500">
@@ -99,7 +98,7 @@ export default function CommissionContent() {
                 </div>
                 <div className="flex-1 min-w-32 text-sm leading-6">
                   <b>{offerText(offer)}</b>
-                  <div className="text-sm leading-6 text-primary-800">奖励 {rewardText(offer.reward)}</div>
+                  <div className="text-sm leading-6 text-primary-800">奖励 {offerRewardText(g, offer)}</div>
                   <div className="text-xs leading-5 text-gray-600">坊市估价 {plan.value} 灵石 · {plan.cost} 当量</div>
                   <div className={`text-xs leading-5 ${plan.after !== null && plan.after < snap.quotaTarget ? 'text-warning-500' : 'text-primary-700'}`}>
                     {plan.after === null ? `还缺 ${plan.missing}` : `已备齐 · 交付后 ${plan.after}/${snap.quotaTarget}`}

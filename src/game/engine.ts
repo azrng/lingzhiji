@@ -9,7 +9,7 @@ import * as economy from './economy'
 import { encounterOf, encounterOptions, nextBeastPath } from './encounterOptions'
 import * as farming from './farming'
 import { addLog } from './log'
-import { clampResources, gainCultivation } from './progression'
+import { clampResources, gainCultivation, meditationQi, studyStory } from './progression'
 import * as quiz from './quiz'
 import * as tribulation from './tribulation'
 import { createRng, pick, type Rng } from './rng'
@@ -41,6 +41,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     cultivation: 0,
     realm: 0,
     gongfa: 1,
+    storyArts: [],
     fields: Array.from({ length: INITIAL.fields }, (_, i) => ({ id: i + 1, status: 'empty' as const, fertility: 1 })),
     seeds: { ...INITIAL.seeds },
     inventory: Object.fromEntries(HERBS.map((h) => [h.id, 0])) as GameState['inventory'],
@@ -371,7 +372,7 @@ export interface MeditateRunInfo {
   stoppedAtMonthEnd: boolean // 落在月末（含定额未结算的提前出关）
   newMonthDay: number // 出关后月内日
   perDay: MeditateDayTrace[]
-  qiGain: number // 闭关纳灵实际入账灵气（每满 MEDITATE_QI_EVERY 天 +1，上限截断后）
+  qiGain: number // 闭关纳灵实际入账灵气（上限截断后）
   tomorrowHint: string // 末日预告；月末出关为空（定额结算接管）
   pendingChoice?: EncounterId // 出关后有挂起机缘待抉择（encounter-choices.md，结果面板提示行）
 }
@@ -437,11 +438,11 @@ export function runMeditationBatch(
   const events = perDay.reduce((a, d) => a + d.events.length, 0)
   const maturedTotal = perDay.reduce((a, d) => a + d.matured.length, 0)
   const breaks = kept.filter((l) => l.kind === 'breakthrough').length
-  // 闭关纳灵（T54）：每满 MEDITATE_QI_EVERY 天聚 1 点灵气，走 gainQi 统一上限截断；
+  // 闭关纳灵（T54）：每满 MEDITATE_QI_EVERY 天聚灵一次，走 gainQi 统一上限截断；
   // 实际入账 = 应得 − 溢出，供摘要与出关面板展示
   // 只计实际走过的加速日。即使灵气已满，也消耗本次完整周期，避免日后重复补领。
   const accumulated = state.meditationDays + perDay.length
-  const qiDue = Math.floor(accumulated / MEDITATE_QI_EVERY)
+  const qiDue = Math.floor(accumulated / MEDITATE_QI_EVERY) * meditationQi(state)
   state.meditationDays = accumulated % MEDITATE_QI_EVERY
   const qiGain = qiDue - farming.gainQi(state, qiDue)
   const changes = [
@@ -549,6 +550,9 @@ export function applyAction(state: GameState, action: GameAction): { ok: boolean
         break
       case 'EMERGENCY_SEED':
         err = economy.emergencySeed(state)
+        break
+      case 'STUDY_STORY':
+        err = studyStory(state, action.art)
         break
       case 'GONGFA_UP':
         err = upgradeGongfa(state)

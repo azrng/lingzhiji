@@ -2,12 +2,12 @@
 // 快照派生（meditateSnapshot）、确定性预演（meditatePreview，纯数学不含随机事件明细）、
 // 结果轨迹（meditateRunInfo，走引擎 runMeditationBatch 同一管线，与真实落盘确定性一致）。
 // 原型阶段的 Fake 与三态演示已随接引擎移除；引擎态恒有效，原型「存档异常」态不再存在。
-// T54 修订：入定闭关灵泉阵护田（不缺水）+ 闭关纳灵（每满 3 天聚 1 灵气），预演随之去掉缺水风险行。
+// T54 修订：入定闭关灵泉阵护田（不缺水）+ 闭关纳灵（每满 3 天聚灵一次），预演随之去掉缺水风险行。
 import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET } from './constants'
 import { dayInMonth, monthOf, quotaConverted, quotaProtected } from './economy'
 import { runMeditationBatch, type MeditateRunInfo } from './engine'
 import { effDays, harvestStatus } from './farming'
-import { qiCap } from './progression'
+import { meditationQi, qiCap } from './progression'
 import { createRng } from './rng'
 import type { GameState } from './types'
 
@@ -52,7 +52,7 @@ export function meditateSnapshot(g: GameState): MeditateSnapshot {
 }
 
 // 预演（确定性纯数学，不跑随机事件）：推进至第几日、成熟田（不含事件催熟，实际可能更多）、闭关纳灵。
-// 口径与引擎对齐：每满 MEDITATE_QI_EVERY 天 +1 灵气，按当前灵气与上限截断后的实际入账数
+// 口径与引擎对齐：每满 MEDITATE_QI_EVERY 天聚灵一次，按当前灵气与上限截断后的实际入账数
 export interface MeditatePreviewInfo {
   newMonthDay: number
   stoppedAtMonthEnd: boolean
@@ -70,7 +70,7 @@ export function meditatePreview(g: GameState, days: number): MeditatePreviewInfo
     if (f.status !== 'growing') continue
     if (f.days - f.progress <= days) matured.push({ field: f.field, herbName: f.herbName })
   }
-  const qiDue = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY)
+  const qiDue = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY) * meditationQi(g)
   const qiGain = Math.min(qiDue, Math.max(0, qiCap(g.realm) - g.resources.qi))
   return { newMonthDay, stoppedAtMonthEnd: newMonthDay >= MONTH_DAYS, matured, qiGain }
 }
@@ -108,7 +108,7 @@ export function accelerationPlan(g: GameState, mode: 'short' | 'harvest' = 'shor
   if (!preview) return null
   const days = preview.advancedDays
   const reason = stops.join('、') || (days === untilPrep ? '接近月末' : '已达单次上限')
-  const due = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY)
+  const due = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY) * meditationQi(g)
   const { ready, waiting, paired } = harvestStatus(draft.fields)
   const remaining = MEDITATE_QI_EVERY - draft.meditationDays
   return {

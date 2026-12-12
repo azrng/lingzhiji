@@ -829,6 +829,65 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(quizDialog).toBeHidden()
   })
 
+  test('手机旧档可任选参悟，重载后吐纳、加速和委托返种均兑现', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.version = 18
+      const g = data.game
+      delete g.storyArts
+      Object.assign(g, { day: 31, rngState: 1, realm: 9, cultivation: 2960, milestoneShown: true, gongfa: 5 })
+      g.tribulation.status = 'done'
+      g.resources = { stones: 3000, insight: 150, contribution: 90, qi: 0 }
+      g.commissions.active = { id: 'm2-test', herb: 'ninglu', count: 2, reward: { kind: 'stones', amount: 18 } }
+      g.commissions.acceptedThisMonth = true
+      g.inventory.ninglu = 2
+      g.seeds.ninglu = 0
+      for (const id of Object.keys(g.codex)) Object.assign(g.codex[id], { unlocked: true, harvested: 20, mutants: 1 })
+      g.codex.tianxi.mutants = 0
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const resume = async () => {
+      await page.reload()
+      await clickButton(page.getByRole('button', { name: '继续修行' }))
+    }
+    await resume()
+    const button = (name: string | RegExp) => page.getByRole('button', { name })
+    await clickButton(button('藏经阁场景'))
+    const library = page.locator('section[aria-label="藏经阁场景"]')
+    await expect(button('功法页')).toContainText('可参悟')
+    await clickButton(button('功法页'))
+    await expect(library.getByText('还缺天息草')).toBeVisible()
+    await expect(button('参悟《窗前四季》')).toHaveCount(0)
+    await clickButton(button('参悟《鹤信》'))
+    await clickButton(button('参悟《借月》'))
+    await clickButton(button('参悟《夜读》'))
+    await expect(library.getByText('已参悟 3/5 篇')).toBeVisible()
+    await expect(button('参悟《银河渡》')).toBeDisabled()
+    await expect(library.getByText(/还差 1000 灵石、50 心得、30 贡献/)).toBeVisible()
+    await expect(button('功法页')).not.toContainText('可参悟')
+    expect(await readSave(page)).toMatchObject({ cultivation: 3200, resources: { qi: 0, insight: 0, stones: 0, contribution: 0 } })
+    await resume()
+    await clickButton(button(/吐纳.*灵气 \+1/))
+    await clickButton(button('加速时光'))
+    const dialog = page.getByRole('dialog', { name: '加速时光' })
+    await expect(dialog.getByText(/本次聚灵 \+2/)).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '加速 3 天' }))
+    await resolveChoiceIfPending(page)
+    expect((await readSave(page)).resources.qi).toBe(3)
+    await clickButton(button('藏经阁场景'))
+    await clickButton(button('委托页'))
+    await expect(library.getByText(/鹤信另赠凝露花种子 ×1/)).toBeVisible()
+    await clickButton(library.getByRole('button', { name: '交付', exact: true }))
+    await expect(library.getByText(/交付成功.*鹤信另赠凝露花种子 ×1/)).toBeVisible()
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.seeds.ninglu, SAVE_KEY)).toBe(1)
+    await clickButton(button('洞府场景'))
+    await clickButton(button('图鉴页'))
+    await expect(page.getByText(/已参悟 · 每日吐纳多得 1 灵气/)).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  })
+
   test('白鹿养地后按提示换种，重载和跨季仍可培育首株异变', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await startNewGame(page, 'skip')

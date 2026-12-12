@@ -1,7 +1,7 @@
 // 境界修行：修为入账唯一入口、自动突破、派生上限（progression.md）
-import { QI_CAP, REALM_EXP, REALM_NAMES } from './constants'
+import { MUTATION_STORIES, QI_CAP, REALM_EXP, REALM_NAMES, STORY_COST, STORY_EXP } from './constants'
 import { addLog } from './log'
-import type { GameState } from './types'
+import type { GameState, ReasonCode, StoryArt } from './types'
 
 // 派生上限不入档，只由 realm 计算（architecture.md §5）
 export const qiCap = (realm: number) => QI_CAP[realm]
@@ -10,7 +10,7 @@ export const qiCap = (realm: number) => QI_CAP[realm]
 const FOUNDATION = [
   { name: '筑基初期', exp: REALM_EXP[9], perk: '每日功课答对单词可得修为' },
   { name: '筑基中期', exp: 900, perk: '开炉少炼 1 天' },
-  { name: '筑基后期', exp: 1800, perk: '每次相融得 2 枚种子' },
+  { name: '筑基后期', exp: 1800, perk: '相融基础产量增至 2 枚种子' },
   { name: '筑基圆满', exp: 3200, perk: '杂交草播种少耗 1 灵气' },
 ]
 
@@ -64,6 +64,48 @@ export function gainCultivation(s: GameState, amount: number): void {
       text: '修为圆满，天劫将至——渡过九道劫雷，方可筑基',
     })
   }
+}
+
+// 同一份条件用于参悟及读档。图鉴只记发现情况，不把已成篇误当作已付费。
+export function storyForStudy(s: GameState, art: StoryArt) {
+  if (s.realm < 9 || s.gongfa < 5) return
+  const story = MUTATION_STORIES.find(item => item.art === art)
+  if (story?.herbs.every(id => s.codex[id].mutants > 0)) return story
+}
+
+export function studyShortfall({ resources }: GameState) {
+  return {
+    stones: Math.max(0, STORY_COST.stones - resources.stones),
+    insight: Math.max(0, STORY_COST.insight - resources.insight),
+    contribution: Math.max(0, STORY_COST.contribution - resources.contribution),
+  }
+}
+
+export function canStudyAny(s: GameState) {
+  if (s.realm < 9 || s.gongfa < 5 || Object.values(studyShortfall(s)).some(Boolean)) return false
+  return MUTATION_STORIES.some(({ art }) => !s.storyArts.includes(art) && storyForStudy(s, art))
+}
+
+export function studyStory(s: GameState, art: StoryArt): ReasonCode | null {
+  const story = storyForStudy(s, art)
+  if (!story) return 'NOT_ELIGIBLE'
+  if (s.storyArts.includes(art)) return 'ALREADY_DONE'
+  const short = studyShortfall(s)
+  if (short.stones) return 'NO_STONES'
+  if (short.insight) return 'NO_INSIGHT'
+  if (short.contribution) return 'NO_CONTRIBUTION'
+  const r = s.resources
+  r.stones -= STORY_COST.stones
+  r.insight -= STORY_COST.insight
+  r.contribution -= STORY_COST.contribution
+  s.storyArts.push(art)
+  addLog(s, { kind: 'action', icon: '📖', title: `参悟《${story.title}》`, text: `修为 +${STORY_EXP} · ${story.perk}` })
+  gainCultivation(s, STORY_EXP)
+  return null
+}
+
+export function meditationQi(s: GameState) {
+  return s.storyArts.includes('moon') ? 2 : 1
 }
 
 // 资源下限 0 钳制（PRD §5.4）；灵气上限溢出丢弃由各结算点显式处理

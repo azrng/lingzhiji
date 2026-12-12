@@ -125,9 +125,9 @@ export default function TopBar({ today, secondsLeft, modalBlocking, scenePause }
 
 // 资源悬浮说明（口径与引擎一致）：新增资源时在此登记一句来源与用途
 const RES_TIPS: Record<string, string> = {
-  灵石: '通货：出售灵草与行情事件获得；坊市购买消耗',
-  贡献: '任务堂合格 +5、月末足额缴定额 +10；用于赎回灵田（100）与功法进阶',
-  心得: '任务堂与功法残卷获得；攒 100 可功法进阶一级',
+  灵石: '出售灵草与行情事件可获得，用于购买物品和参悟异株故事',
+  贡献: '任务堂合格 +5、月末足额缴定额 +10，用于赎回灵田（100）、功法进阶和参悟',
+  心得: '任务堂与功法残卷可获得，用于功法进阶和满级后的异株参悟',
 }
 
 function Res({ col, row, label, value }: { col: number; row: number; label: string; value: number }) {

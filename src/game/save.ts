@@ -1,7 +1,8 @@
 // 存档（save.md）：版本校验、Base64 导码、损坏恢复。
 // 存档读写默认使用 localStorage，测试可传入内存实现。
 import { realDayIndex } from './clock'
-import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, MUTATION_STORIES, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { storyForStudy } from './progression'
 import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
 import { grade } from './srs'
@@ -9,7 +10,7 @@ import { BEAST_PATHS, type EncounterId, type GameState, type HerbId, type Reason
 import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 18
+export const SAVE_VERSION = 19
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -228,6 +229,10 @@ export function validate(game: unknown): ReasonCode | null {
       const c = v as unknown as Record<string, unknown>
       return isHerbId(k) && typeof c === 'object' && c !== null && isBool(c.unlocked) && nonNegInt(c.harvested) && nonNegInt(c.mutants)
     }) &&
+    // 已校验所有图鉴条目，再核对参悟资格，防止空缺或损坏的图鉴导致读取异常。
+    Array.isArray(g.storyArts) && g.storyArts.length <= MUTATION_STORIES.length &&
+    new Set(g.storyArts).size === g.storyArts.length &&
+    g.storyArts.every(art => !!storyForStudy(g, art)) &&
     // 炼丹炉位（v10，DES-LINGZHIJI-ALCHEMY-001 §3.4）：空或 { 丹方白名单, 成丹日正整数 }。
     // doneDay 不做 ≥ day 下限校验：成丹后可多日不领（doneDay < day 是合法挂起态），硬校验会误杀存档
     typeof g.alchemy === 'object' && g.alchemy !== null &&
@@ -692,6 +697,10 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
     if (!game?.encounter) return { ...data, version: 18 }
     return { ...data, version: 18, game: { ...game, encounter: { ...game.encounter, beastPath: 'unmet' } } }
   },
+  // 图鉴按既有记录直接开放阅读，旧档从未主动参悟，不自动扣费或发奖。
+  (data) => data.version === 18
+    ? { ...data, version: 19, game: { ...data.game, storyArts: [] } }
+    : data,
 ]
 
 export function applyMigrations(data: SaveData): SaveData {

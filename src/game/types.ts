@@ -247,6 +247,7 @@ export interface GameState {
   cultivation: number // 累计修为，只增不减
   realm: number // 0-8 练气一至九层，9 筑基
   gongfa: number // 1-5
+  storyArts: StoryArt[] // 已主动参悟的图鉴篇目，按参悟顺序保存
   fields: Field[]
   seeds: Record<HerbId, number>
   inventory: Record<HerbId, number>
@@ -308,6 +309,8 @@ export interface ActionResult {
   reason?: ReasonCode
 }
 
+export type StoryArt = 'night' | 'moon' | 'crane' | 'seasons' | 'river'
+
 export type GameAction =
   | { type: 'PLANT'; fieldId: number; herb: HerbId }
   | { type: 'WATER' }
@@ -322,6 +325,7 @@ export type GameAction =
   | { type: 'SELL_HERB'; herb: HerbId; count: number }
   | { type: 'EMERGENCY_SEED' }
   | { type: 'GONGFA_UP' }
+  | { type: 'STUDY_STORY'; art: StoryArt }
   | { type: 'QUIZ_BEGIN' }
   | { type: 'QUIZ_REVIEW_BEGIN'; lib: LibId }
   | { type: 'QUIZ_LEARNED' }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { availableStock, charmUsed, commissionUse, convertRate, saleSurplus, quotaConverted, quotaProtected, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
-import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, QUOTA_TARGET, REALM_NAMES, seasonOf, topRealmHerb } from '../game/constants'
+import { availableStock, charmUsed, commissionUse, convertRate, saleSurplus, quotaConverted, quotaProtected, scrollUnneeded, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
+import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, MUTATION_STORIES, QUOTA_TARGET, REALM_NAMES, SCROLL_INSIGHT, SCROLL_PRICE, seasonOf, topRealmHerb } from '../game/constants'
 import type { HerbId } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, ConfirmOverlay, Modal, Sprite } from './ui'
@@ -107,11 +107,11 @@ export default function MarketContent() {
           })}
           <div className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-2.5">
             <Sprite sheet="market-goods-sheet.webp" cols={4} rows={2} col={2} row={1} size={38} />
-            <div className="flex-1" title="心得用于功法进阶（每级需 100 心得）">
+            <div className="flex-1" title="心得用于功法进阶和参悟图鉴故事">
               <div className="text-sm font-medium text-gray-800">功法残卷</div>
-              <div className="text-xs text-gray-500">120 灵石 · 打开后心得 +30</div>
+              <div className="text-xs text-gray-500">{scrollUnneeded(g) ? (g.storyArts.length === MUTATION_STORIES.length ? '五篇已参悟，无需再购' : '心得已够参悟余下篇目') : `${SCROLL_PRICE} 灵石 · 打开后心得 +${SCROLL_INSIGHT}`}</div>
             </div>
-            <Btn className="!py-1.5" disabled={g.resources.stones < 120} onClick={() => act({ type: 'BUY_SCROLL' })}>购买</Btn>
+            <Btn className="!py-1.5" disabled={scrollUnneeded(g) || g.resources.stones < SCROLL_PRICE} onClick={() => act({ type: 'BUY_SCROLL' })}>购买</Btn>
           </div>
           {/* 珍品架（T64，T61 P0-a 轻量版）：灵石消耗端——策略符箓每日限用一次 */}
           <div className="mt-2 text-xs tracking-widest text-gold-ink">— 珍品架 —</div>

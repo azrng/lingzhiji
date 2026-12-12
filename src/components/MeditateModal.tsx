@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { MeditateRunInfo } from '../game/engine'
 import { meditatePreview, meditateRunInfo, meditateSnapshot } from '../game/meditate'
+import { meditationQi } from '../game/progression'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { Btn, Modal } from './ui'
@@ -57,7 +58,7 @@ export default function MeditateModal() {
       ) : (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-gray-600 leading-relaxed">
-            入定期间灵田照常生长、事件照常发生；闭关前布下<b>灵泉阵</b>，灵田不会缺水。每满 3 天<b>闭关纳灵</b>，出关时灵气 +1。月末自动出关，定额结算不受影响。
+            入定期间灵田照常生长、事件照常发生；闭关前布下<b>灵泉阵</b>，灵田不会缺水。每累计 3 天<b>闭关纳灵</b>一次，每次灵气 +{meditationQi(g)}。月末自动出关，定额结算不受影响。
           </p>
 
           <div className="rounded-xl border border-gray-200 bg-gray-100 p-4 flex flex-col gap-3">

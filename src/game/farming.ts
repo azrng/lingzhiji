@@ -112,7 +112,9 @@ export function fieldEstimate(field: Field, gongfa: number) {
 // 播种前后都按本田的地力、当季与邻作快照计算。随机增减和未来行情不计入估值。
 export function plantEstimate(s: GameState, field: Field, herb: HerbId) {
   const def = HERB_BY_ID[herb]
-  const season = seasonAdj(herb, monthOf(s.day))
+  // 《窗前四季》只抵消减产，适播季与异株保底仍用真实物候。
+  const rawSeason = seasonAdj(herb, monthOf(s.day))
+  const season = rawSeason < 0 && s.storyArts.includes('seasons') ? 0 : rawSeason
   const shade = shadeAdj(s.fields, field.id, herb)
   const units = Math.max(1, def.yield + fertilityAdj(field.fertility) + season + shade)
   const guaranteed = seasonalMutation(s, field, herb)
@@ -129,7 +131,8 @@ export function plantingQi(s: GameState, herb: HerbId) {
 
 // 先结算本次相融，再入账修为，确保田格预览与收获所得一致。
 export function hybridSeedCount(s: GameState, id: HerbId) {
-  return !s.codex[id].unlocked || foundationLevel(s) >= 2 ? 2 : 1
+  const base = !s.codex[id].unlocked || foundationLevel(s) >= 2 ? 2 : 1
+  return base + (s.storyArts.includes('river') ? 1 : 0)
 }
 
 // 播种：校验顺序固定（空田→境界→灵气→种子），任一失败零消耗（PRD §16.6）
@@ -159,7 +162,7 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   const notes: string[] = []
   if (guaranteed) notes.push('肥沃田应季换种，收获必出变异')
   if (qi < def.qi) notes.push('筑基圆满省 1 灵气')
-  if (!def.allSeason) notes.push(sAdj > 0 ? '当令 +1' : '反季 −1')
+  if (!def.allSeason) notes.push(sAdj > 0 ? '当令 +1' : sAdj === 0 ? '窗前四季 · 反季免减产' : '反季 −1')
   if (field.fertility === 2) notes.push('地力肥沃 +1')
   if (field.fertility === 0) notes.push('地力贫瘠 −1')
   if (aAdj > 0) notes.push('高秆相生 +1')
@@ -185,9 +188,15 @@ export function water(s: GameState): ReasonCode | null {
 
 // 故事只读已获得的异株，旧档不必重新收集，也不因重复收获而重复解锁。
 export function mutationStories(s: GameState) {
-  return MUTATION_STORIES.map(({ herbs, title, text }) => {
+  return MUTATION_STORIES.map(({ herbs, title, text, art, perk }) => {
     const missing = herbs.filter(id => !s.codex[id].mutants)
-    return { hybrid: herbs[0], title, herbs, missing, text: missing.length ? null : text }
+    const known = missing.filter(id => s.codex[id].unlocked).map(id => HERB_BY_ID[id].name)
+    const unknown = missing.length - known.length
+    if (unknown) known.push(`${unknown} 种未发现的灵植`)
+    return {
+      hybrid: herbs[0], art, perk, title, herbs, missing, missingText: known.join('、'),
+      studied: s.storyArts.includes(art), text: missing.length ? null : text,
+    }
   })
 }
 
@@ -277,7 +286,9 @@ export function tuna(s: GameState, rng: Rng): ReasonCode | null {
   s.tunaUsedToday = true
   const inspired = rng.next() < TUNA_INSPIRED_CHANCE
   const gain = 1 + (inspired ? 1 : 0)
-  addLog(s, { kind: 'action', icon: '🧘', title: '修炼吐纳', text: `修为 +${gain}${inspired ? '（灵光一闪）' : ''}` })
+  let night = ''
+  if (s.storyArts.includes('night')) night = gainQi(s, 1) ? ' · 夜读（灵气已满）' : ' · 夜读灵气 +1'
+  addLog(s, { kind: 'action', icon: '🧘', title: '修炼吐纳', text: `修为 +${gain}${inspired ? '（灵光一闪）' : ''}${night}` })
   gainCultivation(s, gain)
   return null
 }

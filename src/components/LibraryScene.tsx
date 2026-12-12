@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { QUIZ_PASS } from '../game/constants'
+import { canStudyAny } from '../game/progression'
 import { dueWordsForLib, lessonReward, rewardText } from '../game/quiz'
 import type { LibId } from '../game/types'
 import { LIBS } from '../game/wordbank'
@@ -16,10 +17,11 @@ import { REASON_TEXT } from './reasonText'
 // 藏经阁页签在场景未挂载时也需被定位。页签 accessible name 用「X 页」与场景页签（「藏经阁场景」）区分
 const TABS: { id: LibraryTab; label: string; desc: string }[] = [
   { id: 'commission', label: '委托', desc: '灵植堂委托：交付灵草换奖励，不消耗行动力；每月最多接取 1 份' },
-  { id: 'gongfa', label: '功法', desc: '查看功法加成；攒足心得与贡献可进阶' },
+  { id: 'gongfa', label: '功法', desc: '查看功法加成、进阶，筑基且满级后可参悟异株故事' },
 ]
 
 export default function LibraryScene({ today }: { today: number }) {
+  const ready = useGameStore(s => canStudyAny(s.game))
   const tab = useUiStore((s) => s.libraryTab)
   const setTab = useUiStore((s) => s.setLibraryTab)
 
@@ -31,7 +33,7 @@ export default function LibraryScene({ today }: { today: number }) {
           <button
             key={t.id}
             type="button"
-            aria-label={`${t.label}页`}
+            aria-label={`${t.label}页${t.id === 'gongfa' && ready ? ' · 可参悟' : ''}`}
             aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
             title={t.desc}
@@ -39,7 +41,7 @@ export default function LibraryScene({ today }: { today: number }) {
               tab === t.id ? 'bg-primary-500 text-gray-50 border-primary-500' : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-150'
             }`}
           >
-            {t.label}
+            {t.label}{t.id === 'gongfa' && ready && ' · 可参悟'}
           </button>
         ))}
       </div>

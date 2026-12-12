@@ -87,7 +87,7 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
   expect(save.game.learning.libs.cet6).toMatchObject({ attempts: 1, distinctWords: ['abide'], sessions: 0 })
 })
 
-test('键盘可在答题弹层内载入另一标签页刚作答的进度', async ({ page, context }) => {
+test('存档冲突保护另一标签页的作答，键盘可载入新进度', async ({ page, context }) => {
   await page.goto('/lingzhiji/')
   await page.getByRole('button', { name: '以此形象开始修行' }).click()
   await page.getByRole('button', { name: '跳过指引' }).click()
@@ -115,16 +115,32 @@ test('键盘可在答题弹层内载入另一标签页刚作答的进度', async
     const latest = await other.evaluate((key) => localStorage.getItem(key), SAVE_KEY)
 
     const review = page.getByRole('dialog', { name: '到期词复习' })
-    await expect(review.getByRole('alert')).toContainText('其他标签页更新了存档')
-    await review.getByRole('button', { name: '关闭到期词复习' }).focus()
+    const conflict = page.getByRole('dialog', { name: '其他标签页的存档已更新' })
+    const load = conflict.getByRole('button', { name: '载入最新存档' })
+    await expect(load).toBeFocused()
+    // 模拟弹层出现时已有答题事件排队，存档保护仍应拦截旧会话。
+    await review.getByRole('button', { name: 'v. 忍受；遵守', exact: true }).evaluate((button) => button.click())
+    await expect(review.getByRole('status')).toHaveCount(0)
+    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(latest)
     await page.keyboard.press('Tab')
-    const load = review.getByRole('button', { name: '载入最新存档' })
+    await expect(conflict.getByRole('button', { name: '留在此页继续' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
     await expect(load).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(load).toHaveCount(0)
     await expect(review.getByRole('status')).toContainText('正确')
     await expect(review.getByRole('button', { name: '查看结果' })).toBeFocused()
     expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(latest)
+
+    await otherReview.getByRole('button', { name: '查看结果' }).click()
+    await otherReview.getByRole('button', { name: '确认并返回' }).click()
+    const confirmed = await other.evaluate((key) => localStorage.getItem(key), SAVE_KEY)
+    await expect(load).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(conflict).toHaveCount(0)
+    await expect(review.getByRole('button', { name: '查看结果' })).toBeFocused()
+    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(confirmed)
   } finally {
     await other.close()
   }

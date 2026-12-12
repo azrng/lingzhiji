@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { loadPrefs, setAutoReadEnabled, setBgmEnabled, setSfxEnabled, setVoiceEnabled } from '../audio'
 import { exportCode } from '../game/save'
 import { REASON_TEXT } from './reasonText'
@@ -11,6 +11,7 @@ export default function SettingsModal() {
   const game = useGameStore((s) => s.game)
   const startNew = useGameStore((s) => s.startNew)
   const importSaved = useGameStore((s) => s.importSaved)
+  const saveConflict = useGameStore((s) => s.saveConflict)
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen)
   const pushToasts = useUiStore((s) => s.pushToasts)
   const [importCodeText, setImportCodeText] = useState('')
@@ -20,6 +21,12 @@ export default function SettingsModal() {
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState(false)
   const [audioPrefs, setAudioPrefs] = useState(loadPrefs)
+  useEffect(() => {
+    if (saveConflict) {
+      setConfirmImport(false)
+      setConfirmReset(false)
+    }
+  }, [saveConflict])
 
   const code = exportCode(game)
 
@@ -147,14 +154,18 @@ export default function SettingsModal() {
           />
         )}
         <div className="bg-gray-100 rounded-lg p-3 text-xs text-gray-500">
-          多标签页：同时游玩多个页面会互相覆盖存档，检测到时会在顶部提示。存档在每次有效操作后自动保存。
+          检测到其他标签页更新存档时，请先选择要继续的进度。存档在每次有效操作后自动保存。
         </div>
         {!confirmReset ? (
           <Btn variant="danger" onClick={() => setConfirmReset(true)} className="self-start">重置开局</Btn>
         ) : (
           <div className="flex items-center gap-3">
             <span className="text-xs text-error-500">将清空当前进度并重新开始，确定？</span>
-            <Btn variant="danger" onClick={() => { startNew(); setConfirmReset(false); setSettingsOpen(false) }}>确认重置</Btn>
+            <Btn variant="danger" onClick={() => {
+              const result = startNew()
+              setConfirmReset(false)
+              if (result.ok) setSettingsOpen(false)
+            }}>确认重置</Btn>
             <Btn variant="secondary" onClick={() => setConfirmReset(false)}>取消</Btn>
           </div>
         )}

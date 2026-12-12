@@ -24,8 +24,11 @@ export interface SaveData {
 }
 
 // 与 ActionResult 同风格的结果类型，便于测试直接断言 reason
-export type LoadResult = { ok: boolean; state?: GameState; savedAt?: number; reason?: ReasonCode }
+export type LoadResult = { ok: boolean; state?: GameState; savedAt?: number; raw?: string; reason?: ReasonCode }
 export type ImportResult = { ok: boolean; state?: GameState; reason?: ReasonCode }
+export type PersistResult =
+  | { ok: true; savedAt: number; raw: string }
+  | { ok: false; reason: 'SAVE_CHANGED' | 'SAVE_FAILED' }
 
 function getStorage(): Storage | null {
   try {
@@ -35,16 +38,20 @@ function getStorage(): Storage | null {
   }
 }
 
-// 返回写入的 savedAt（多标签轮询比对用），失败返回 0
-export function persist(state: GameState, storage: Storage | null = getStorage()): number {
-  if (!storage) return 0
+// expected 为调用方确认的原始存档；null 表示确认过无存档，undefined 用于独立写入。
+export function persist(state: GameState, storage: Storage | null = getStorage(), expected?: string | null): PersistResult {
+  if (!storage) return { ok: false, reason: 'SAVE_FAILED' }
   const savedAt = Date.now()
   const data: SaveData = { version: SAVE_VERSION, savedAt, game: state }
   try {
-    storage.setItem(SAVE_KEY, JSON.stringify(data))
-    return savedAt
+    const raw = JSON.stringify(data)
+    if (expected !== undefined && storage.getItem(SAVE_KEY) !== expected) {
+      return { ok: false, reason: 'SAVE_CHANGED' }
+    }
+    storage.setItem(SAVE_KEY, raw)
+    return { ok: true, savedAt, raw }
   } catch {
-    return 0 // 容量满或被禁用：返回失败由 UI 提示，内存态继续游玩
+    return { ok: false, reason: 'SAVE_FAILED' }
   }
 }
 
@@ -311,7 +318,7 @@ export function load(storage: Storage | null = getStorage()): LoadResult {
   const migrated = applyMigrations(data)
   const shapeErr = validate(migrated.game)
   if (shapeErr) return { ok: false, reason: shapeErr }
-  return { ok: true, state: migrated.game, savedAt: data.savedAt }
+  return { ok: true, state: migrated.game, savedAt: data.savedAt, raw }
 }
 
 // 导出：JSON(UTF-8) → Base64（save.md §3.4）

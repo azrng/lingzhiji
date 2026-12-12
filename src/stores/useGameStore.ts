@@ -1,7 +1,6 @@
 // 游戏状态 store：持有 GameState，动作统一经 engine.dispatch（纯函数），
 // 成功后同步持久化（save.md：每次有效状态变化即存档）。
-// 多标签检测（save.md §3.6）：标准浏览器走 storage 事件；嵌入式 webview（如 IAB）
-// 不派发该事件，叠加 3s 轮询 savedAt 比对兜底。
+// 多标签检测结合 storage 事件和轮询。写入时比较本页最后确认的原始存档。
 import { create } from 'zustand'
 import { syncRealDay } from '../game/clock'
 import { createInitialState, dispatch } from '../game/engine'
@@ -20,116 +19,121 @@ function freshLogEntries(before: LogEntry[], after: LogEntry[]): LogEntry[] {
 interface GameStore {
   game: GameState
   started: boolean
-  tabBanner: boolean
+  saveConflict: boolean
   saveError: string | null
-  lastSavedAt: number // 本页最近一次成功写入的 savedAt
 
-  startNew: (characterId?: CharacterId) => void
-  continueSaved: () => { ok: boolean; reason?: string }
-  importSaved: (code: string) => { ok: boolean; reason?: string }
-  act: (action: GameAction) => { ok: boolean; reason?: string }
-  hideTabBanner: () => void
-  reloadFromDisk: () => void
+  startNew: (characterId?: CharacterId, expected?: string | null) => StoreResult
+  continueSaved: () => StoreResult
+  importSaved: (code: string, expected?: string | null) => StoreResult
+  act: (action: GameAction) => StoreResult
+  saveDebugState: (state: GameState) => StoreResult
+  keepLocalProgress: () => StoreResult
+  reloadFromDisk: () => StoreResult
 }
 
-function watchStorage(get: () => GameStore, set: (p: Partial<GameStore>) => void) {
+type StoreResult = { ok: boolean; reason?: string }
+const SAVE_ERROR = '存档保存失败，进度暂存于本页'
+
+function watchStorage(checkDisk: () => void) {
   if (typeof window === 'undefined') return
   window.addEventListener('storage', (e) => {
-    if (e.key === SAVE_KEY && e.newValue) set({ tabBanner: true })
+    if (e.key === SAVE_KEY || e.key === null) checkDisk()
   })
-  // 轮询兜底：磁盘 savedAt 与本页最近写入不一致 → 他页覆盖
-  setInterval(() => {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY)
-      if (!raw) return
-      const disk = (JSON.parse(raw) as { savedAt?: number }).savedAt
-      const { lastSavedAt, tabBanner, started } = get()
-      if (started && disk && lastSavedAt && disk !== lastSavedAt && !tabBanner) {
-        set({ tabBanner: true })
-      }
-    } catch {
-      // 存档读取失败交给加载路径处理，轮询忽略
-    }
-  }, 3000)
+  window.setInterval(checkDisk, 3000)
 }
 
 export const useGameStore = create<GameStore>((set, get) => {
-  watchStorage(get, set)
+  let snapshot: string | null = null
+  watchStorage(() => {
+    if (!get().started || get().saveConflict) return
+    try {
+      if (localStorage.getItem(SAVE_KEY) !== snapshot) set({ saveConflict: true })
+    } catch {
+      // 访问失败时，等下一次实际读写再提示。
+    }
+  })
+
+  function saveGame(game: GameState, expected = snapshot, requireWrite = false): StoreResult {
+    if (get().saveConflict) return { ok: false, reason: 'SAVE_CHANGED' }
+    const saved = persist(game, undefined, expected)
+    if (!saved.ok && saved.reason === 'SAVE_CHANGED') {
+      if (get().started) set({ saveConflict: true })
+      return saved
+    }
+    if (!saved.ok && requireWrite) return saved
+    if (saved.ok) snapshot = saved.raw
+    set({ game, started: true, saveError: saved.ok ? null : SAVE_ERROR })
+    return { ok: true }
+  }
+
+  function loadCurrent(): StoreResult {
+    const loaded = load()
+    if (!loaded.ok || !loaded.state || loaded.raw === undefined) return { ok: false, reason: loaded.reason }
+    const { state, changed } = syncRealDay(loaded.state, Date.now())
+    let raw = loaded.raw
+    let saveError = null
+    if (changed) {
+      const saved = persist(state, undefined, raw)
+      if (!saved.ok && saved.reason === 'SAVE_CHANGED') return saved
+      if (saved.ok) raw = saved.raw
+      else saveError = SAVE_ERROR
+      useUiStore.getState().pushToasts(freshLogEntries(loaded.state.log, state.log))
+    }
+    snapshot = raw
+    set({ game: state, started: true, saveConflict: false, saveError })
+    return { ok: true }
+  }
+
   return {
     game: createInitialState(1),
     started: false,
-    tabBanner: false,
+    saveConflict: false,
     saveError: null,
-    lastSavedAt: 0,
 
-    startNew: (characterId) => {
+    startNew: (characterId, expected) => {
       const game = { ...createInitialState(Date.now() >>> 0, Date.now()), characterId: characterId ?? get().game.characterId }
-      const savedAt = persist(game) // 新档立即落库：否则刷新回到开始画面，且不触发他页提示
-      set({ game, started: true, lastSavedAt: savedAt, saveError: savedAt ? null : '存档保存失败，进度暂存于本页' })
+      return saveGame(game, expected)
     },
 
-    continueSaved: () => {
-      const r = load()
-      if (!r.ok) return { ok: false, reason: r.reason }
-      // 载入后立即同步现实日（real-day.md §3.1）：打开页面即跨日的晨露/漏签检查在入口完成
-      const { state, changed } = syncRealDay(r.state!, Date.now())
-      if (changed) {
-        // 同步发生在 GameScreen 挂载前，toast 基线尚未建立：差量显式入队（复用现有 toast 队列）
-        useUiStore.getState().pushToasts(freshLogEntries(r.state!.log, state.log))
-      }
-      const savedAt = changed ? persist(state) : r.savedAt ?? 0
-      set({ game: state, started: true, lastSavedAt: savedAt, saveError: null })
-      return { ok: true }
-    },
+    continueSaved: loadCurrent,
+    reloadFromDisk: loadCurrent,
 
-    importSaved: (code) => {
+    importSaved: (code, expected) => {
       const result = importCode(code)
       if (!result.ok || !result.state) return { ok: false, reason: result.reason }
       // 导入后同样同步现实日；必须先写入成功再切换游戏，保存失败时保留当前页面和旧存档。
       const { state, changed } = syncRealDay(result.state, Date.now())
-      const savedAt = persist(state)
-      if (!savedAt) return { ok: false, reason: 'SAVE_FAILED' }
+      const saved = saveGame(state, expected, true)
+      if (!saved.ok) return saved
       if (changed) {
         // 与 continueSaved 同理：换档后 toast 基线重建，跨日日志（晨露等）显式入队
         useUiStore.getState().pushToasts(freshLogEntries(result.state.log, state.log))
       }
-      set({ game: state, started: true, lastSavedAt: savedAt, saveError: null, tabBanner: false })
-      return { ok: true }
+      return saved
     },
 
     act: (action) => {
+      if (get().saveConflict) return { ok: false, reason: 'SAVE_CHANGED' }
       // dispatch 前同步现实日（real-day.md §3.1）：跨日时发晨露、漏签检查、重置当日游戏日计数；
       // 同步结果独立于动作成败——动作失败也保留跨日同步（现实世界已经跨日，进度不该回退）
       const { state: base, changed } = syncRealDay(get().game, Date.now())
       const r = dispatch(base, action)
       if (!r.ok && !changed) return { ok: false, reason: r.reason }
       const next = r.ok ? r.state : base
-      const savedAt = persist(next)
-      set({ game: next, lastSavedAt: savedAt || get().lastSavedAt, saveError: savedAt ? null : '存档保存失败，进度暂存于本页' })
-      return { ok: r.ok, reason: r.reason }
+      const saved = saveGame(next)
+      return saved.ok ? { ok: r.ok, reason: r.reason } : saved
     },
 
-    hideTabBanner: () => {
-      // 留在本页：以磁盘当前值为基线，避免横幅立即复现
+    saveDebugState: (state) => saveGame(state),
+
+    keepLocalProgress: () => {
       try {
-        const raw = localStorage.getItem(SAVE_KEY)
-        const disk = raw ? (JSON.parse(raw) as { savedAt?: number }).savedAt ?? 0 : 0
-        set({ tabBanner: false, lastSavedAt: disk })
+        snapshot = localStorage.getItem(SAVE_KEY)
       } catch {
-        set({ tabBanner: false })
+        return { ok: false, reason: 'SAVE_FAILED' }
       }
-    },
-
-    reloadFromDisk: () => {
-      const r = load()
-      if (!r.ok) return
-      // 他页存档可能停留在过去的现实日（边缘时序旧档）：与 continueSaved 同口径载入即同步（T29 建议修 5）
-      const { state, changed } = syncRealDay(r.state!, Date.now())
-      if (changed) {
-        useUiStore.getState().pushToasts(freshLogEntries(r.state!.log, state.log))
-      }
-      const savedAt = changed ? persist(state) : r.savedAt ?? 0
-      set({ game: state, tabBanner: false, lastSavedAt: savedAt })
+      set({ saveConflict: false })
+      return { ok: true }
     },
   }
 })

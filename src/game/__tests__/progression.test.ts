@@ -64,13 +64,14 @@ describe('存档（save.md）', () => {
     const storage = memoryStorage()
     const s = createInitialState(42)
     s.resources.stones = 77
-    const savedAt = persist(s, storage)
-    expect(savedAt).toBeGreaterThan(0)
+    const saved = persist(s, storage)
+    expect(saved.ok).toBe(true)
     const r = load(storage)
     expect(r.ok).toBe(true)
-    if (r.ok) {
+    if (r.ok && saved.ok) {
       expect(r.state).toEqual(s)
-      expect(r.savedAt).toBe(savedAt)
+      expect(r.savedAt).toBe(saved.savedAt)
+      expect(r.raw).toBe(saved.raw)
     }
   })
 

@@ -16,7 +16,7 @@ describe('开始页存档恢复', () => {
     })
     const saved = createInitialState(7)
     saved.day = 12
-    const result = useGameStore.getState().importSaved(exportCode(saved))
+    const result = useGameStore.getState().importSaved(exportCode(saved), '损坏的旧档')
     expect(result.ok).toBe(true)
     expect(useGameStore.getState().started).toBe(true)
     expect(useGameStore.getState().game.day).toBe(12)
@@ -31,9 +31,38 @@ describe('开始页存档恢复', () => {
     })
     const before = useGameStore.getState().game
     expect(useGameStore.getState().importSaved('无效导码').ok).toBe(false)
-    expect(useGameStore.getState().importSaved(exportCode(createInitialState(9))).reason).toBe('SAVE_FAILED')
+    expect(useGameStore.getState().importSaved(exportCode(createInitialState(9)), old).reason).toBe('SAVE_FAILED')
     expect(useGameStore.getState().game).toBe(before)
     expect(localStorage.getItem(SAVE_KEY)).toBe(old)
+  })
+})
+
+describe('多标签页写入保护', () => {
+  it('无存储事件且写入时间相同时也拦截旧页，确认后可继续本页进度', () => {
+    const first = createInitialState(5)
+    const before = JSON.stringify({ version: SAVE_VERSION, savedAt: 1, game: first })
+    let stored = before
+    const setItem = vi.fn((_key: string, raw: string) => { stored = raw })
+    vi.stubGlobal('localStorage', { getItem: () => stored, setItem })
+    const store = useGameStore.getState()
+    expect(store.continueSaved().ok).toBe(true)
+    const other = { ...first, day: 12 }
+    const latest = JSON.stringify({ version: SAVE_VERSION, savedAt: 1, game: other })
+    stored = latest
+
+    expect(store.act({ type: 'QUIZ_BEGIN' })).toEqual({ ok: false, reason: 'SAVE_CHANGED' })
+    expect(store.startNew()).toEqual({ ok: false, reason: 'SAVE_CHANGED' })
+    expect(store.importSaved(exportCode(first))).toEqual({ ok: false, reason: 'SAVE_CHANGED' })
+    expect(useGameStore.getState()).toMatchObject({ saveConflict: true, game: { day: first.day, quizDaily: { session: null } } })
+    expect(stored).toBe(latest)
+    expect(setItem).not.toHaveBeenCalled()
+
+    expect(store.keepLocalProgress()).toEqual({ ok: true })
+    expect(useGameStore.getState().saveConflict).toBe(false)
+    expect(stored).toBe(latest)
+    expect(store.act({ type: 'QUIZ_BEGIN' }).ok).toBe(true)
+    expect(setItem).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(stored).game).toMatchObject({ day: first.day, quizDaily: { session: { phase: 'learning' } } })
   })
 })
 

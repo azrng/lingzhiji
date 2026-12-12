@@ -20,7 +20,8 @@ import BreakthroughFlash from '../components/BreakthroughFlash'
 import DebugPanel from '../components/DebugPanel'
 import Tutorial from '../components/Tutorial'
 import JourneyPanel from '../components/JourneyPanel'
-import { EventToasts, TabBanner } from '../components/EventToast'
+import { EventToasts } from '../components/EventToast'
+import SaveConflictDialog from '../components/SaveConflictDialog'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { currentRealDay } from '../game/clock'
@@ -35,6 +36,7 @@ export default function GameScreen() {
   const milestonePending = game.realm >= 9 && !game.milestoneShown
   const tutorialDone = game.tutorialDone
   const saveError = useGameStore((s) => s.saveError)
+  const saveConflict = useGameStore((s) => s.saveConflict)
   const setTutorialStep = useUiStore((s) => s.setTutorialStep)
   const pushToasts = useUiStore((s) => s.pushToasts)
   const scene = useUiStore((s) => s.scene)
@@ -87,7 +89,7 @@ export default function GameScreen() {
       setModalBlocking(modalOpen)
       setScenePause(awayFromField)
       if (document.hidden || modalOpen || awayFromField || !state.game.tutorialDone ||
-          state.game.phase !== 'day' || state.tabBanner || state.saveError || ui.flash || ui.timePaused ||
+          state.game.phase !== 'day' || state.saveConflict || state.saveError || ui.flash || ui.timePaused ||
           state.game.encounter.pendingChoice) return
       remaining -= Math.min(elapsed, 1000)
       if (remaining <= 0) {
@@ -200,8 +202,8 @@ export default function GameScreen() {
         </div>
       )}
       <BreakthroughFlash />
-      {!showQuiz && <TabBanner />}
       <DebugPanel />
+      {saveConflict && <SaveConflictDialog />}
     </div>
   )
 }

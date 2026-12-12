@@ -1,10 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import type { MouseEvent } from 'react'
-import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { LogIcon, Sprite } from './ui'
 
-// 从新增日志派生事件提示；多标签页横幅见 save.md §3.6。
+// 从新增日志派生事件提示。
 // 进出场动效（motion-pack.md §3.3/3.4）：弹性进场/快速退场，负向轻脉冲一次、金色调常驻微光；
 // reduced-motion 时纯淡入淡出、无位移无微光。
 // 单栏提示在正文中占位，排在导航与灵田操作之后；双栏提示借用右侧手记的宽度。
@@ -40,34 +38,6 @@ export function EventToasts() {
             </motion.div>
           ))}
         </AnimatePresence>
-      </div>
-    </div>
-  )
-}
-
-export function TabBanner({ embedded = false }: { embedded?: boolean }) {
-  const show = useGameStore((s) => s.tabBanner)
-  const hide = useGameStore((s) => s.hideTabBanner)
-  const reload = useGameStore((s) => s.reloadFromDisk)
-  if (!show) return null
-
-  const resolve = (event: MouseEvent<HTMLButtonElement>, action: () => void) => {
-    const closeButton = event.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('button')
-    action()
-    // 嵌入答题界面的横幅收起后，焦点返回弹层，避免落到背后的页面。
-    if (!useGameStore.getState().tabBanner) closeButton?.focus()
-  }
-
-  return (
-    <div className={`flex flex-wrap items-center gap-2 border-warning-200 bg-warning-50 px-4 py-2.5 text-sm text-gray-700 ${embedded ? 'mb-4 rounded-xl border' : 'fixed inset-x-0 top-0 z-[70] border-b'}`}>
-      <span role="alert">⚠ 检测到其他标签页更新了存档</span>
-      <div className="ml-auto flex flex-wrap gap-2">
-        <button onClick={(event) => resolve(event, reload)} className="min-h-11 rounded-lg bg-primary-500 px-3 text-xs text-gray-50">
-          载入最新存档
-        </button>
-        <button onClick={(event) => resolve(event, hide)} className="min-h-11 rounded-lg border border-gray-300 px-3 text-xs">
-          留在此页继续（之后会覆盖）
-        </button>
       </div>
     </div>
   )

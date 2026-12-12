@@ -256,7 +256,7 @@ describe('存档 v12：迁移、校验与会话恢复（save.md / tribulation.md
     applyAction(s, { type: 'TRIB_TIMEOUT' })
     applyAction(s, { type: 'TRIB_ANSWER', choice: sess.questions[2].word })
     const storage = memoryStorage()
-    expect(persist(s, storage)).toBeGreaterThan(0)
+    expect(persist(s, storage)).toMatchObject({ ok: true })
     const r = load(storage)
     expect(r.ok).toBe(true)
     const restored = r.state!

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { syncRealDay } from '../game/clock'
 import { QI_CAP } from '../game/constants'
 import { effDays } from '../game/farming'
-import { persist } from '../game/save'
 import { useGameStore } from '../stores/useGameStore'
 
 // 调试面板（PRD §4：?debug=1 仅验证用）：跳天、加资源等，常规入口不可见。
@@ -13,15 +12,14 @@ export default function DebugPanel() {
   const [open, setOpen] = useState(false)
   const startNew = useGameStore((s) => s.startNew)
   const act = useGameStore((s) => s.act)
+  const saveDebugState = useGameStore((s) => s.saveDebugState)
   if (!DEBUG_ON) return null
 
   // 直改 + 持久化的调试辅助（绕过 dispatch 的部分路径属调试专用）
   const patch = (mutate: (g: ReturnType<typeof useGameStore.getState>['game']) => void) => {
     const g = structuredClone(useGameStore.getState().game)
     mutate(g)
-    // 存档后同步回写 lastSavedAt：否则多标签轮询会把这次直写判成「他页覆盖」，单标签也弹横幅
-    const savedAt = persist(g)
-    useGameStore.setState({ game: g, lastSavedAt: savedAt || useGameStore.getState().lastSavedAt })
+    saveDebugState(g)
   }
 
   // 跳到本月第 30 天：等效推进若干游戏日（T49 后无地力透支计数，直接改日即可）

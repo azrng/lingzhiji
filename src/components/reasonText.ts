@@ -38,4 +38,5 @@ export const REASON_TEXT: Record<string, string> = {
   BAD_JSON: '导码无效：存档内容已损坏',
   BAD_VERSION: '导码版本不兼容',
   BAD_SHAPE: '导码无效：存档结构不完整',
+  SAVE_CHANGED: '浏览器存档已有更新，请重新选择进度',
 }

@@ -8,7 +8,6 @@ import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
-import { TabBanner } from './EventToast'
 import { QuizFrame, QuizReviewResult, QuizTesting, QuizWrongWords } from './QuizView'
 import { Btn } from './ui'
 
@@ -27,7 +26,6 @@ export default function QuizModal({ today }: { today: number }) {
 
   return (
     <QuizFrame review={session?.mode === 'review'} onClose={() => setQuizOpen(false)}>
-      <TabBanner embedded />
       {!session && <Entry done={done} today={today} />}
       {session?.phase === 'learning' && <Learning />}
       {session?.phase === 'testing' && <Testing today={today} />}
@@ -194,7 +192,8 @@ function Result({ done }: { done: boolean }) {
           // 打卡本身不产生日志（quiz.ts checkinStreak），按同一条件判断首次打卡并配音效（audio-impl.md §3.4）
           const previousCheckin = g.streak.lastCheckinDay
           const result = act({ type: 'QUIZ_CONFIRM' })
-          if (result.ok && useGameStore.getState().game.streak.lastCheckinDay !== previousCheckin) playSfx('checkin')
+          if (!result.ok) return
+          if (useGameStore.getState().game.streak.lastCheckinDay !== previousCheckin) playSfx('checkin')
           setQuizOpen(false)
         }}>确认结果，领取奖励</Btn>
       </div>

@@ -136,7 +136,7 @@ export default function TribulationScreen() {
           <button
             ref={backRef}
             onClick={() => setTribScreen(false)}
-            className="mt-2 px-10 py-3 rounded-lg text-sm font-medium transition-colors select-none bg-gold text-gray-50 hover:bg-warning-400"
+            className="mt-2 px-10 py-3 rounded-lg text-sm font-medium transition-colors select-none bg-gold text-gray-900 hover:bg-warning-200"
           >
             回灵田
           </button>

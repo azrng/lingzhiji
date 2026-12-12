@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-MOTION-PACK
 doc_type: design
 module: lingzhiji
 status: approved
-last_updated: 2026-11-16
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/lingzhiji/ui.md
@@ -62,7 +62,7 @@ relations:
 | 1 | 收获飘字 | 从锚点向上 40px、0.9s、opacity 1→0、ease-out；普通=success 绿、上品=gold 流金；字号 sm，1s 后自移除 |
 | 2 | 成熟摇摆 | 仅 `status === 'mature'` 田格；rotate ±3°、周期 3.5s、ease-in-out；`animation-delay` 按田 id 错相，避免齐步 |
 | 3 | toast 弹性 | 进场 x+16px→0 + spring（stiffness 260 / damping 24）；离场 opacity→0 + x+8px、0.2s；tone 微光：bad=error 边框轻脉冲一次、gold=gold 边框微光、good 无额外光 |
-| 4 | 轻量粒子 | 全屏 canvas（z-45：内容之上、弹层 z-50 之下、toast z-60 之下）；向上扇形初速 + 轻重力，寿命 0.9–1.4s；颜色取设计 token 值：金 #D9B45B、草绿 #7FBF7F、青白 #EEF5F0 |
+| 4 | 轻量粒子 | 全屏 canvas（z-45），向上扇形初速 + 轻重力，寿命 0.9–1.4s；颜色取设计 token 值：金 #D9B45B、草绿 #7FBF7F、青白 #EEF5F0 |
 | 5 | 按压反馈 | 全局 `button:active { transform: scale(0.97) }`，transition 0.1s；一处 CSS，覆盖现有与未来按钮 |
 | 6 | 减弱动效降级 | 见 §3.4 |
 
@@ -104,6 +104,6 @@ relations:
 
 - **连续操作**：快速连点收获/播种时动效不阻塞、不排队堆积（粒子上限截断、飘字堆叠偏移、toast 沿用现有 4s 队列）。
 - **与音频的关系**：同源触发、相互独立——静音不影响动效，降级动效不影响音频。
-- **弹层期间**：粒子层 z-45 在弹层（z-50）之下，弹层内不触发粒子（§3.2 触发源均为日结/主界面动作）；toast 仍正常置顶。
+- **弹层期间**，事件提示位于普通弹窗与任务堂下方，玩家可连续操作弹层按钮。粒子仍由日结和主界面动作触发。
 - **多标签页 / 存档导入**：跨日同步产生的日志差量同样过 `fxForEntries`（与音效一致，一次性反馈）。
 - **验证方式**：`fxForEntry` 纯函数单测（对齐 audio.test.ts 先例）；vitest 全量不回归；tsc；build 报告体积增量（motion 预计 gzip +~30KB）；浏览器 smoke 主路径（收获/日结/弹层）；动效手感与降级态由用户实机过目。

@@ -16,12 +16,12 @@ export function Btn({
   className?: string
   title?: string
 } & HTMLAttributes<HTMLButtonElement>) {
-  const base = 'px-4 py-2 rounded-lg text-sm font-medium transition-colors select-none'
+  const base = 'max-sm:min-h-11 px-4 py-2 rounded-lg text-sm font-medium transition-colors select-none'
   const styles = {
     primary: 'bg-primary-500 text-gray-50 hover:bg-primary-600',
     secondary: 'bg-gray-50 text-gray-700 border border-gray-600 hover:bg-gray-150',
-    gold: 'bg-gold text-gray-50 hover:bg-warning-400',
-    danger: 'bg-error-400 text-gray-50 hover:bg-error-500',
+    gold: 'bg-gold text-gray-900 hover:bg-warning-200',
+    danger: 'bg-error-500 text-gray-50 hover:brightness-95',
   }[variant]
   const off = 'bg-gray-300 text-gray-500 cursor-not-allowed'
   return (
@@ -38,7 +38,7 @@ export function Btn({
 }
 
 // 覆盖确认弹窗（替代原生 window.confirm：嵌入式 webview 对原生对话框行为不可控，且风格与游戏不符）。
-// 叠加在 Modal（z-40）/toast（z-60）之上；Escape 走 useModalFocus 的 onClose=取消。
+// 叠加在普通弹层之上；Escape 走 useModalFocus 的 onClose=取消。
 export function ConfirmOverlay({
   title, body, confirmText, cancelText = '取消', tone = 'primary', onConfirm, onCancel,
 }: {
@@ -153,8 +153,7 @@ export function Sprite({
 }
 
 // 新草补充素材点亮开关（T65 接线，T68 验收点亮）：三张重绘素材（覆盖 public/assets 同名文件）
-// 已通过真实 alpha 透明、行序与逐格裁切复核。遗留（缺陷与重绘要求见 roadmap-assets.md T68 章节）：
-// 生长图行 3–7 成熟帧基线下沉 12–22% 待重排；幽冥花素白配色与坊市袋装 #16 紫花不一致待拍板
+// 透明、行序与裁切已复核，幽冥花已与坊市袋装配色对齐；可选版式优化见 roadmap-assets.md。
 export const EXTRA_HERB_ASSETS_READY = true
 // 杂交图集（T78 点亮）：立绘 3×2 末格留空、生长图 4 列（阶段）×5 行（草种）；复核与走查记录见 tasks/T78.md。
 export const HYBRID_ASSETS_READY = true

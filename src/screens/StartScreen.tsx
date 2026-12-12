@@ -86,14 +86,12 @@ export default function StartScreen() {
               {characters.map((character) => {
                 const active = character.id === selected.id
                 return (
-                  <button
+                  <label
                     key={character.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setCharacter(character.id)}
-                    className={`group min-h-[150px] rounded-2xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:p-3 ${active ? 'border-primary-500 bg-primary-50 shadow-md' : 'border-gray-200 bg-white/70 hover:border-primary-300 hover:bg-white'}`}
+                    className={`group relative min-h-[150px] cursor-pointer rounded-2xl border p-2 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500 has-[:focus-visible]:ring-offset-2 sm:p-3 ${active ? 'border-primary-500 bg-primary-50 shadow-md' : 'border-gray-200 bg-white/70 hover:border-primary-300 hover:bg-white'}`}
                   >
+                    <input type="radio" name="character" value={character.id} checked={active} onChange={() => setCharacter(character.id)}
+                      className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
                     <span className={`flex h-[82px] items-start justify-center overflow-hidden rounded-xl bg-gradient-to-br ${character.tone}`}>
                       {character.image ? (
                         <img src={character.image} alt="" aria-hidden="true" className="h-[210px] max-w-none object-contain transition-transform group-hover:scale-[1.03]" />
@@ -104,7 +102,7 @@ export default function StartScreen() {
                     </span>
                     <span className="mt-2 block text-center text-xs font-medium leading-5 text-gray-800 sm:text-sm">{character.name}</span>
                     <span className="block text-center text-[11px] text-gray-500">{character.role}</span>
-                  </button>
+                  </label>
                 )
               })}
             </div>

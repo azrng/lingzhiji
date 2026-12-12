@@ -27,8 +27,8 @@ export default function SettingsModal() {
     <Modal title="设置 · 存档" onClose={() => setSettingsOpen(false)} wide>
       <div className="flex flex-col gap-5 text-sm">
         <div>
-          <div className="text-gray-600 mb-2">导出存档（Base64 导码，请自行保存）</div>
-          <textarea readOnly value={code} className="w-full h-20 bg-gray-100 border border-gray-200 rounded-lg p-2 text-xs text-gray-600" />
+          <label htmlFor="settings-export-code" className="mb-2 block text-gray-600">导出存档（Base64 导码，请自行保存）</label>
+          <textarea id="settings-export-code" readOnly value={code} className="w-full h-20 bg-gray-100 border border-gray-200 rounded-lg p-2 text-xs text-gray-600" />
           <Btn variant="secondary" className="mt-2"
             onClick={async () => {
               try {
@@ -43,22 +43,25 @@ export default function SettingsModal() {
             {copied ? '已复制 ✓' : '复制导码'}
           </Btn>
           <p className="text-xs text-gray-600 mt-1">清除浏览器数据仍可能丢失本地存档，导出请自行保管。</p>
-          {copyError && <p className="text-xs text-error-500 mt-1">复制失败，请手动选中导码复制。</p>}
+          {copyError && <p role="alert" className="text-xs text-error-500 mt-1">复制失败，请手动选中导码复制。</p>}
         </div>
         <div>
-          <div className="text-gray-600 mb-2">导入存档</div>
+          <label htmlFor="settings-import-code" className="mb-2 block text-gray-600">导入存档</label>
           <textarea
+            id="settings-import-code"
+            aria-describedby={importResult ? 'settings-import-result' : undefined}
             value={importCodeText}
             onChange={(e) => { setImportCodeText(e.target.value); setImportResult(null) }}
             placeholder="粘贴灵植记导码…"
             className="w-full h-20 bg-gray-100 border border-gray-200 rounded-lg p-2 text-xs"
           />
           {importResult && (
-            <div className={`text-xs mt-1 ${importResult.ok ? 'text-success-500' : 'text-error-500'}`}>{importResult.msg}</div>
+            <div id="settings-import-result" role={importResult.ok ? 'status' : 'alert'} className={`text-xs mt-1 ${importResult.ok ? 'text-success-500' : 'text-error-500'}`}>{importResult.msg}</div>
           )}
           <Btn
             variant="secondary"
             className="mt-2"
+            disabled={!importCodeText.trim()}
             onClick={() => setConfirmImport(true)}
           >
             导入

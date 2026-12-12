@@ -45,7 +45,7 @@ export default function AlchemyContent() {
           </span>
         )}
         {done && (
-          <Btn variant="gold" className="!min-h-9" onClick={() => act({ type: 'ALCHEMY_COLLECT' })}>
+          <Btn variant="gold" className="sm:min-h-9" onClick={() => act({ type: 'ALCHEMY_COLLECT' })}>
             领取
           </Btn>
         )}
@@ -96,7 +96,7 @@ export default function AlchemyContent() {
                   <span className="text-xs text-gray-400">{REASON_TEXT.REALM_LOCKED}</span>
                 ) : (
                   <Btn
-                    className="!min-h-9"
+                    className="sm:min-h-9"
                     variant={ok ? 'primary' : 'secondary'}
                     disabled={!ok}
                     title={ok ? '开炼后材料与灵石灵气一次性扣除，中途不可撤销' : (blocker && REASON_TEXT[blocker]) || '条件不足'}

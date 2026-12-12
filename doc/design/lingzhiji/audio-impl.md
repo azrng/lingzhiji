@@ -3,7 +3,7 @@ doc_id: DES-LINGZHIJI-AUDIO-IMPL
 doc_type: design
 module: lingzhiji
 status: approved
-last_updated: 2026-11-16
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/lingzhiji/mood-pack-audio.md
@@ -44,7 +44,7 @@ localStorage['lingzhiji.audio'] = {"bgm":true,"sfx":true}
 
 ### 3.3 解锁与 BGM 场景切换
 
-- 浏览器自动播放策略：AudioContext 需用户手势解锁。开始页三个入口（开始修行/继续修行/导入并继续）成功进入游戏时调用 `unlockAudio()`（同步调用，处于点击调用栈内），随后 `setBgmScene('field')`。
+- 首次指针按下或键盘激活控件产生的点击可解锁音频。进入游戏后，`setBgmScene('field')` 按声音偏好播放灵田曲。
 - `setBgmScene(scene: 'field' | 'study' | null)`：当前曲 1s 淡出 → 新曲循环播放 1s 淡入（BGM 音量按场景，见 §3.5）；同场景幂等不重播。
 - 任务堂弹层（QuizModal）挂载 → `'study'`；卸载 → `'field'`。月末定额弹层不切场景（无专属曲，保持灵田曲）。
 - 页面刷新回到开始页，重新走手势路径，无残留状态问题（Howl 缓存随页面销毁）。
@@ -68,7 +68,7 @@ localStorage['lingzhiji.audio'] = {"bgm":true,"sfx":true}
 
 **道心打卡音不走日志**：打卡本身不产生日志条目（quiz.ts `checkinStreak` 只在护道符/里程碑时写日志，避免 DayLog/toast 噪音）。QuizModal「确认结果，领取奖励」在 `act` 成功且确认前 `streak.lastCheckinDay !== realDay.today` 时直接 `playSfx('checkin')`——判断依据与 `checkinStreak` 的打卡条件一致（注释互指）。
 
-**UI 点击音**：`installSfxClick()` 在 App 挂载时全局 `document` 监听 `click`（捕获 `closest('button')`，禁用按钮跳过），音量 0.3（低于事件音效 0.8）。一个监听覆盖全部现有与未来按钮，不为逐个按钮手动接线。
+**UI 点击音**由 `installSfxClick()` 在 App 挂载时统一监听。玩家点击按钮或选择弟子形象时播放，音量为 0.3。禁用按钮跳过。
 
 ### 3.5 音量基线
 

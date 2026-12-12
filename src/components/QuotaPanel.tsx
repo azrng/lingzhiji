@@ -54,19 +54,19 @@ export default function QuotaPanel() {
 
           <div className="flex flex-col gap-2">
             {HERBS.map((h) => g.inventory[h.id] > 0 && (
-              <div key={h.id} className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-2">
+              <div key={h.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-xl bg-gray-100 px-3 py-2 sm:flex sm:gap-3">
                 <HerbSprite herb={h} size={30} />
-                <div className="flex-1 text-sm">
+                <div className="col-span-2 min-w-0 text-sm sm:flex-1">
                   {h.name}
                   <span className="text-xs text-gray-500 ml-1">1 株 = {convertRate(h)} 株当量</span>
                   <span className="text-xs text-gray-600 ml-1">持有 {g.inventory[h.id]}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => step(h.id, -1)} aria-label={`减少${h.name}缴纳数量`} className="w-11 h-11 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-150">−</button>
-                  <span className="w-8 text-center text-sm font-medium">{plan[h.id] ?? 0}</span>
-                  <button onClick={() => step(h.id, 1)} aria-label={`增加${h.name}缴纳数量`} className="w-11 h-11 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-150">＋</button>
+                <div className="col-span-2 flex items-center gap-1 sm:gap-2">
+                  <button disabled={!plan[h.id]} onClick={() => step(h.id, -1)} aria-label={`减少${h.name}缴纳数量`} className="size-11 shrink-0 rounded-lg border border-gray-300 text-gray-600 enabled:hover:bg-gray-150 disabled:opacity-50">−</button>
+                  <span className="min-w-6 text-center text-sm font-medium tabular-nums sm:min-w-8">{plan[h.id] ?? 0}</span>
+                  <button disabled={plan[h.id] === g.inventory[h.id]} onClick={() => step(h.id, 1)} aria-label={`增加${h.name}缴纳数量`} className="size-11 shrink-0 rounded-lg border border-gray-300 text-gray-600 enabled:hover:bg-gray-150 disabled:opacity-50">＋</button>
                 </div>
-                <span className="text-xs text-gray-500 w-14 text-right">= {(plan[h.id] ?? 0) * convertRate(h)} 株</span>
+                <span className="text-right text-xs tabular-nums text-gray-500 sm:w-14">= {(plan[h.id] ?? 0) * convertRate(h)} 株</span>
               </div>
             ))}
             {HERBS.every((h) => g.inventory[h.id] === 0) && (
@@ -79,7 +79,9 @@ export default function QuotaPanel() {
               <button onClick={autofill} className="text-xs text-primary-500 hover:text-primary-600 text-left min-h-11">按折算值从低到高自动预填 →</button>
               {autoConverted < QUOTA_TARGET && (
                 <div className="text-xs text-gray-500">
-                  不超额最多可缴 {autoConverted} 株（还差 {QUOTA_TARGET - autoConverted}）；再用高阶灵草补足会超额（不找零），是否多缴自行决定。
+                  {ownedTotal < QUOTA_TARGET
+                    ? `现有库存合计 ${ownedTotal} 株当量，还差 ${QUOTA_TARGET - ownedTotal} 株当量。`
+                    : `已按不超额的方式预估可缴 ${autoConverted} 株当量；可手动调整，超额不找零。`}
                 </div>
               )}
             </>

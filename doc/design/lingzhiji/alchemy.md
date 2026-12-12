@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: alchemy
 status: approved
-last_updated: 2026-11-23
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/alchemy.md
   - doc/design/lingzhiji/economy.md
@@ -19,7 +19,7 @@ relations:
 ## 1. 需求追溯
 
 - 关联需求：REQ-LINGZHIJI-ALCHEMY-001（全节）
-- 覆盖：丹方表、炉位状态机、动作与校验、弹层原型、存档 v10、sim 方案
+- 覆盖：丹方表、炉位状态机、动作与校验、洞府炼丹坊、存档 v10、sim 方案
 - 未覆盖：丹药库存、buff 类效果、多炉位（需求 §2 不包含）
 
 ## 2. 契约引用
@@ -59,17 +59,17 @@ ALCHEMY_COLLECT                      // s.day >= doneDay → 效果生效 + 日�
 - endDay 不主动结算炉位（领取时比对 doneDay 即可，无每日管线改动）；入定批量推进 s.day 天然使 doneDay 相对提前
 - phase 门控沿全局口径；ReasonCode 复用（REALM_LOCKED / NO_HERB / NO_STONES / NO_QI / ALREADY_DONE 炉位占用 / NOT_MATURE 未成丹）
 
-### 3.3 UI（AlchemyModal，唯一新 UI）
+### 3.3 洞府炼丹坊
 
-- 入口：ActionPanel「炼丹」按钮（坊市旁）；brewing 非空时按钮带「🔥丹成可领」徽记（成丹后才亮）
-- 弹层：上部炉位卡（空/炼制中 `剩余 N 天`/可领取 [领取]）；下部丹方列表 5 行（材料图标+持有数、消耗、效果、[开炼] 禁用态+缺什么）
+- 从洞府选「炼丹坊」进入 `AlchemyContent`。炉位有丹且当日达到 `doneDay` 时，洞府入口和炼丹坊页签显示「丹成可领」徽记。
+- 上部炉位卡展示空闲、剩余天数或「领取」按钮。下部五行丹方展示材料、持有数、消耗、效果及开炼条件。
 
 ```text
 ┌ 炼丹坊 ─────────────────────────────┐
 │ 🔥 炉位：炼制中 · 龙血丹（剩 2 天）    │
 │ ─────────────────────────────────  │
 │ 聚气丹  青灵草×5 · 10灵石 · 1灵气     │
-│         3 天 → 修为 +15    [开炼]    │
+│         3 天 → 修为 +10    [开炼]    │
 │ …（5 行，境界锁行灰显）                │
 └─────────────────────────────────────┘
 ```
@@ -94,7 +94,7 @@ ALCHEMY_COLLECT                      // s.day >= doneDay → 效果生效 + 日�
 
 1. vitest：开炼校验序与扣除、doneDay 推进（入定快进等价）、领取效果与炉位释放、互斥、v10 迁移与校验
 2. sim 500 局：新 `炼丹策略`（高境界草全部炼丹）对照基线——筑基提速 ≤10%、定额达成率不劣化
-3. e2e/smoke：弹层流转 + 炉位徽记
+3. 在洞府炼丹坊开炼，回灵田加速至丹成徽记出现，再回炼丹坊领取。
 
 ## 6. 实施同步项
 

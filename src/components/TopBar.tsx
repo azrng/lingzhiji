@@ -23,8 +23,13 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
   const [calendarOpen, setCalendarOpen] = useState(false)
   const checkedToday = g.streak.lastCheckinDay === g.realDay.today
   const monthDay = dayInMonth(g.day)
-  // 月末文案在「第 30 天倒计时」与「定额清点中」两种状态共用
-  const monthEndText = `月末 · 请准备定额，约 ${secondsLeft} 秒后结算`
+  const quota = g.phase === 'quota'
+  let clockText = monthDay === 30 ? `月末 · 请准备定额，约 ${secondsLeft} 秒后结算` : `约 ${secondsLeft} 秒后自动进入下一日`
+  if (quota) clockText = '定额清点中 · 结算后进入下一日'
+  else if (timePaused) clockText = `时间已暂停 · 剩余 ${secondsLeft} 秒`
+  else if (g.encounter.pendingChoice) clockText = '机缘待决 · 结清后时间继续'
+  else if (modalBlocking) clockText = `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒`
+  else if (scenePause) clockText = `离开灵田 · 计时已暂停 · 剩余 ${secondsLeft} 秒`
 
   return (
     // 窄屏：品牌与入口同一行，时日 / 境界 / 资源各占整行；md 起横向排开，放不下时整块换行（按钮不逐字折行）。
@@ -42,10 +47,9 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
             第 {monthOf(g.day)} 月 · 第 {monthDay} 天
             <span className="ml-1.5 text-xs font-normal text-primary-600">{seasonDefOf(monthOf(g.day)).name}</span>
           </div>
-          {/* 计时提示按优先级取第一条命中的：手动暂停 > 机缘挂起 > 定额清点中 > 弹窗期间冻结 > 非灵田场景 > 正常倒计时 */}
-          <div className="mt-1 text-xs text-gray-600">{timePaused ? `时间已暂停 · 剩余 ${secondsLeft} 秒` : g.encounter.pendingChoice ? '机缘待决 · 结清后时间继续' : g.phase === 'quota' ? monthEndText : modalBlocking ? `弹窗期间计时已暂停 · 剩余 ${secondsLeft} 秒` : scenePause ? `离开灵田 · 计时已暂停 · 剩余 ${secondsLeft} 秒` : monthDay === 30 ? monthEndText : `约 ${secondsLeft} 秒后自动进入下一日`}</div>
+          <div className="mt-1 text-xs text-gray-600">{clockText}</div>
         </div>
-        <button type="button" onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 shrink-0 whitespace-nowrap text-sm text-primary-700 underline underline-offset-2">{timePaused ? '继续时间' : '暂停时间'}</button>
+        <button type="button" disabled={quota} onClick={() => setTimePaused(!timePaused)} aria-pressed={timePaused} className="min-h-11 shrink-0 whitespace-nowrap text-sm text-primary-700 underline underline-offset-2 disabled:text-gray-500 disabled:no-underline">{timePaused ? '继续时间' : '暂停时间'}</button>
       </div>
       <div className="order-4 basis-full min-w-0 md:order-none md:basis-auto md:min-w-40" title="修为满后自动突破：解锁更高境界灵草与更多灵田；吐纳与收获可得修为">
         <div className="hidden text-xs text-gray-500 tracking-widest md:block">当前境界</div>
@@ -61,13 +65,13 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
         {g.tribulation.status === 'pending' && !g.tribulation.session && (
           <button
             type="button"
-            disabled={g.phase === 'quota'}
+            disabled={quota}
             onClick={() => {
               const r = act({ type: 'TRIB_START' })
               if (r.ok) setTribScreen(true)
             }}
-            title={g.phase === 'quota' ? '月末清点中，结算后可开劫' : '修为圆满，雷云压顶：9 道劫雷限时拼写，3 盏心灯容错，失败零损耗可重试'}
-            className="fx-trib-glow mt-2 min-h-11 basis-full w-full px-3 py-2 rounded-xl text-xs font-semibold tracking-wider bg-gold text-gray-50 hover:bg-warning-400 disabled:opacity-60 disabled:cursor-not-allowed md:basis-auto"
+            title={quota ? '月末清点中，结算后可开劫' : '修为圆满，雷云压顶：9 道劫雷限时拼写，3 盏心灯容错，失败零损耗可重试'}
+            className="fx-trib-glow mt-2 min-h-11 basis-full w-full px-3 py-2 rounded-xl text-xs font-semibold tracking-wider bg-gold text-gray-900 hover:bg-warning-200 disabled:opacity-60 disabled:cursor-not-allowed md:basis-auto"
           >
             ⚡ 雷云压顶 · 渡劫
           </button>
@@ -101,7 +105,7 @@ export default function TopBar({ secondsLeft, modalBlocking, scenePause }: { sec
           <span>道心 {g.streak.count}</span>
           <span aria-label={checkedToday ? '今日已打卡' : '今日未打卡'}>{checkedToday ? '✓' : '⚠'}</span>
         </button>
-        <button onClick={() => setSettingsOpen(true)} className="min-h-11 px-3 sm:px-4 py-2 rounded-xl text-sm font-medium bg-gray-50 text-gray-700 border border-gray-300 hover:bg-gray-150 whitespace-nowrap">
+        <button disabled={quota} onClick={() => setSettingsOpen(true)} title={quota ? '请先在大殿完成月末清点' : undefined} className="min-h-11 px-3 sm:px-4 py-2 rounded-xl text-sm font-medium bg-gray-50 text-gray-700 border border-gray-300 enabled:hover:bg-gray-150 disabled:bg-gray-150 disabled:text-gray-500 whitespace-nowrap">
           设置
         </button>
       </div>

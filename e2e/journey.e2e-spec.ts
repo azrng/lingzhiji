@@ -6,16 +6,10 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 
 const SAVE_KEY = 'lingzhiji.save.v1'
 
-// 点击兜底：弹窗滚动与进出场动效会让 actionability 校验偶发超时，
-// 第一次按真实路径点击，失败才 force（跳过校验直击元素中心），并在引擎侧有幂等防护兜底
+// 先断言入口可用，再走真实点击。缺失、禁用或被遮挡时在当前步骤报错。
 async function clickButton(locator: Locator): Promise<void> {
-  try {
-    await locator.click({ timeout: 3000 })
-  } catch {
-    // 页面已跳转说明点击可能已经生效，由调用方的后续状态断言确认。
-    if (!(await locator.isVisible().catch(() => false))) return
-    await locator.click({ force: true, timeout: 3000 })
-  }
+  await expect(locator).toBeEnabled()
+  await locator.click()
 }
 
 // 入定批量结算中特殊/传说奇遇随机挂起（≈5%/天），出关回灵田后机缘卡自动弹出——
@@ -41,15 +35,11 @@ async function resolveChoiceIfPending(page: Page): Promise<void> {
   await expect(card).toBeHidden()
 }
 
-// T79 加速时光：手动日结/入定滑条已并入此弹层（单次 ≤3 天，待决机缘/丹成/灵草成熟/月末前停），
-// 循环推进直到目标日；每轮从预览文案读实际推进天数，避免对停止点写死断言。
-// 入口被门控禁用（成熟待收/待决机缘/接近月末）时直接返回，由调用方按现场断言
-// ——如灵雨之月的「灵雨」事件可在入定中提前催熟灵草，日数不必恰达目标
-async function accelDays(page: Page, targetDay: number): Promise<void> {
-  for (let round = 0; round < 10; round++) {
-    if ((await readSave(page)).day >= targetDay) return
+// 灵雨和阵法波动都会改变成熟日。跟随玩家看到的收获按钮或丹成徽记推进。
+async function accelerateUntilVisible(page: Page, target: Locator): Promise<void> {
+  for (let round = 0; round < 10 && !(await target.isVisible()); round++) {
     const accelBtn = page.getByRole('button', { name: '加速时光' })
-    if (!(await accelBtn.isEnabled().catch(() => false))) return
+    await expect(accelBtn).toBeEnabled()
     await clickButton(accelBtn)
     const accelDialog = page.getByRole('dialog', { name: '加速时光' })
     const planText = await accelDialog.getByText(/将推进 \d+ 天/).innerText()
@@ -58,7 +48,7 @@ async function accelDays(page: Page, targetDay: number): Promise<void> {
     await expect(accelDialog).toBeHidden()
     await resolveChoiceIfPending(page)
   }
-  throw new Error(`加速 10 轮仍未推进到第 ${targetDay} 天`)
+  await expect(target).toBeVisible()
 }
 
 // 读当前存档：断言资源与引擎状态的真相源，避免依赖顶栏 DOM 顺序
@@ -300,6 +290,98 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 
+  test('方向键选弟子、Tab 开局与存档导入纠错', async ({ page }) => {
+    await page.goto('/lingzhiji/')
+    const first = page.getByRole('radio', { name: /可爱小师妹/ })
+    await expect(first).toBeChecked()
+    await page.keyboard.press('Tab')
+    await expect(first).toBeFocused()
+    await first.press('ArrowLeft')
+    await expect(page.getByRole('radio', { name: /药锄老翁/ })).toBeChecked()
+    await page.keyboard.press('ArrowRight')
+    await first.press('ArrowRight')
+    await expect(page.getByRole('radio', { name: /帅气师兄/ })).toBeChecked()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: '以此形象开始修行' })).toBeFocused()
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/audio/bgm-field.mp3') && response.ok()),
+      page.keyboard.press('Enter'),
+    ])
+    await page.getByRole('button', { name: '跳过指引' }).click()
+    await page.reload()
+    await expect(page.getByRole('radio', { name: /帅气师兄/ })).toBeChecked()
+    await page.getByRole('button', { name: '继续修行' }).click()
+
+    const settingsButton = page.getByRole('button', { name: '设置', exact: true })
+    await settingsButton.click()
+    const settings = page.getByRole('dialog', { name: '设置 · 存档' })
+    const input = settings.getByRole('textbox', { name: '导入存档' })
+    const submit = settings.getByRole('button', { name: '导入', exact: true })
+    await input.fill('  ')
+    await expect(submit).toBeDisabled()
+    const before = await page.evaluate(key => localStorage.getItem(key), SAVE_KEY)
+    await input.fill('无效的导码')
+    await submit.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: '覆盖并导入' }).click()
+    await expect(settings.getByRole('alert')).toContainText('原档已保留')
+    await expect(input).toHaveValue('无效的导码')
+    expect(await page.evaluate(key => localStorage.getItem(key), SAVE_KEY)).toBe(before)
+    await page.keyboard.press('Escape')
+    await expect(settingsButton).toBeFocused()
+  })
+
+  test('窄屏导入清点存档、缴纳定额后立即打开任务堂', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await startNewGame(page, 'skip')
+    const settingsButton = page.getByRole('button', { name: '设置', exact: true })
+    await settingsButton.click()
+    const settings = page.getByRole('dialog', { name: '设置 · 存档' })
+    const code = await settings.getByRole('textbox', { name: /导出存档/ }).inputValue()
+    const data = JSON.parse(Buffer.from(code, 'base64').toString('utf8'))
+    data.game.day = 30
+    data.game.phase = 'quota'
+    data.game.inventory.qingling = 15
+    data.game.market.next = 'sectPurchase'
+    await settings.getByRole('textbox', { name: '导入存档' }).fill(Buffer.from(JSON.stringify(data)).toString('base64'))
+    await settings.getByRole('button', { name: '导入', exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: '覆盖并导入' }).click()
+
+    const quota = page.getByRole('region', { name: '宗门定额，第 1 月' })
+    const quiz = page.getByRole('button', { name: /^任务堂 ·/ })
+    await expect(quota).toBeVisible()
+    await expect(settings).toHaveCount(0)
+    await expect(settingsButton).toBeDisabled()
+    await expect(quiz).toBeDisabled()
+    await expect(page.getByText('定额清点中 · 结算后进入下一日')).toBeVisible()
+    const minus = quota.getByRole('button', { name: '减少青灵草缴纳数量' })
+    const plus = quota.getByRole('button', { name: '增加青灵草缴纳数量' })
+    await expect(minus).toBeDisabled()
+    await quota.getByRole('button', { name: /自动预填/ }).click()
+    await expect(plus).toBeDisabled()
+    await minus.click()
+    await expect(quota.getByRole('button', { name: '确认缴纳' })).toBeDisabled()
+    await plus.click()
+    expect(await quota.evaluate(el => [el, ...el.querySelectorAll('div')].every(box => box.scrollWidth <= box.clientWidth + 1))).toBe(true)
+    await quota.getByRole('button', { name: '确认缴纳' }).click()
+    await expect(page.getByText('第 2 月 · 第 1 天')).toBeVisible()
+    await expect(settings).toHaveCount(0)
+
+    // 按钮和提示的实际位置必须分开；只检验 click 会漏掉等提示自行消失后才成功的回归。
+    const notifications = page.getByRole('status').filter({ has: page.getByRole('button', { name: '关闭提示' }) })
+    await expect(notifications.getByText('第 1 月定额缴纳')).toBeVisible()
+    await expect(notifications.getByText('坊市行情 · 宗门采购')).toBeVisible()
+    const toastTop = await notifications.evaluate(el => el.getBoundingClientRect().top)
+    const actionsBottom = await page.locator('#journey-actions').evaluate(el => el.getBoundingClientRect().bottom)
+    expect(toastTop).toBeGreaterThan(actionsBottom)
+    await page.getByRole('button', { name: '吐纳 1 行动力' }).click()
+    await expect(page.getByText('今日已吐纳 ✓', { exact: false })).toBeVisible()
+    await quiz.click()
+    await expect(page.getByRole('dialog', { name: '任务堂' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(quiz).toBeFocused()
+  })
+
   test('首轮收获与要事：真实状态、刷新恢复和委托导航', async ({ page }) => {
     await startNewGame(page, 'finish')
     // 将现有合法存档推进到成熟场景，集中验证收获后的引导与刷新恢复。
@@ -405,8 +487,8 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
     await expect(plantDialog).toBeHidden()
 
-    // 加速推进到成熟日（第 6 日）：单次 ≤3 天、待决机缘处停，逐轮推进
-    await accelDays(page, 6)
+    const harvest = page.getByRole('button', { name: /收获 · 1 行动力/ }).first()
+    await accelerateUntilVisible(page, harvest)
 
     // 存档真相源：灵田成熟即可收——灵雨等事件可提前催熟，日数不必恰在第 6 日，加速入口被成熟门控停用即到位
     const saved = await readSave(page)
@@ -414,12 +496,14 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(saved.fields[0]).toMatchObject({ status: 'mature', herb: 'qingling' })
 
     // 收获闭环：成熟当天即可收获
-    await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
+    await clickButton(harvest)
     const after = await readSave(page)
     expect(after.fields[0].status).toBe('empty')
   })
 
   test('洞府走查：三页签（图鉴/仓库/炼丹坊）切换与炼丹闭环（T72 场景化；DES-LINGZHIJI-ALCHEMY-001）', async ({ page }) => {
+    // 开局种子取自时间：这批青灵草因阵法波动晚熟，收成足够开炼聚气丹。
+    await page.clock.setFixedTime(new Date('2026-12-12T04:00:37Z'))
     await startNewGame(page, 'skip')
     await finishDailyQuiz(page, 'fullScore')
     // 种一块青灵草并加速催熟（与加速快进用例同路径）
@@ -427,8 +511,9 @@ test.describe('灵植记 · 玩家旅程', () => {
     const plantDialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
     await clickButton(plantDialog.getByRole('button', { name: '播种', exact: true }).first())
     await expect(plantDialog).toBeHidden()
-    await accelDays(page, 6)
-    await clickButton(page.getByRole('button', { name: /收获 · 1 行动力/ }).first())
+    const harvest = page.getByRole('button', { name: /收获 · 1 行动力/ }).first()
+    await accelerateUntilVisible(page, harvest)
+    await clickButton(harvest)
 
     // 导航页签进洞府、再选炼丹坊页签（T91 起原全局行动栏的快捷入口并入场景页签）：
     // 炉位空闲，聚气丹材料齐（收获 ≥5 株青灵草）
@@ -450,16 +535,15 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 开炼聚气丹：材料一次性扣除
     await clickButton(cave.getByRole('button', { name: '开炼' }).first())
     await expect(cave.getByText(/炼制中 · 聚气丹/)).toBeVisible()
+    const brewing = await readSave(page)
+    expect(brewing.alchemy?.brewing?.doneDay).toBe(brewing.day + 3)
 
     // 炉位互斥：炼制中全部开炼按钮禁用
     await expect(cave.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
 
     // 回灵田加速到丹成日（doneDay = 开炼日 + 3；加速时光在丹成时停），场景页签（洞府）亮「丹成可领」徽记
     await clickButton(page.getByRole('button', { name: '灵田场景' }))
-    const doneDay = (await readSave(page)).alchemy?.brewing?.doneDay
-    expect(doneDay).toBeTruthy()
-    await accelDays(page, doneDay!)
-    await expect(nav.getByRole('button', { name: '洞府场景' }).getByText(/丹成可领/)).toBeVisible()
+    await accelerateUntilVisible(page, nav.getByRole('button', { name: '洞府场景' }).getByText(/丹成可领/))
 
     // 领取：修为 +10 即服入账（gainCultivation 统一口），炉位释放；页签态是瞬态 UI 状态，这里显式选到炼丹坊页签
     await clickButton(nav.getByRole('button', { name: '洞府场景' }))
@@ -469,6 +553,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     const saved = await readSave(page)
     // 修为 = 丹药 +10 即服 + 收获修为（≥5 株青灵草 ×1，上品/变异掷点浮动），炉位已释放
     expect(saved.cultivation).toBeGreaterThanOrEqual(15)
+    expect(saved.alchemy?.brewing).toBeNull()
   })
 
   test('藏经阁走查：功课概览 + 委托闭环 + 功法页签（T73 场景化）', async ({ page }) => {

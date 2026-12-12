@@ -215,25 +215,21 @@ function applyBgm(): void {
 }
 
 // 全局 UI 点击音：一个 document 级监听覆盖全部现有与未来按钮，不为逐个按钮接线（§3.4）。
-// 同时以首次 pointerdown 作为浏览器手势解锁信号（自动播放限制，§3.3）。
+// 鼠标、触屏和键盘激活控件都可以解锁音频。
 let installed = false
 export function installSfxClick(): void {
   if (installed || typeof document === 'undefined') return
   installed = true
-  document.addEventListener(
-    'pointerdown',
-    () => {
-      unlocked = true
-      // 刷新后进入游戏时解锁晚于场景设置：解锁即补播当前场景 BGM（开始页正常路径本就先解锁后挂载）
-      applyBgm()
-    },
-    { once: true, capture: true },
-  )
+  const unlock = () => {
+    if (unlocked) return
+    unlocked = true
+    applyBgm()
+  }
+  document.addEventListener('pointerdown', unlock, { once: true, capture: true })
   document.addEventListener('click', (e) => {
-    if (!unlocked) return
+    if (e.isTrusted) unlock()
     const target = e.target instanceof Element ? e.target : null
-    const btn = target?.closest('button')
-    if (!btn) return
+    if (!target?.closest('button, input[type="radio"]')) return
     playSfx('click', CLICK_VOLUME)
   })
 }

@@ -131,6 +131,10 @@ function GameScreen() {
 
   // 场景主体（scenes.md §2.2）：quota 强制大殿（阻塞语义不变，页签同被禁用）
   const effectiveScene = phase === 'quota' ? 'hall' : scene
+  // 导入或跨页载入的存档也可能直接进入清点，清掉旧画面的弹窗请求，避免结算后补弹。
+  useEffect(() => {
+    if (phase === 'quota') useUiStore.setState({ quizOpen: false, settingsOpen: false, meditateOpen: false })
+  }, [phase])
   // 进入游戏与切换场景（含月末结算后自动回灵田）时回到页面顶部：开始页、定额面板都要把按钮滚到眼前才点得到，
   // 沿用旧滚动位置会让新画面从中段开始（窄屏上顶栏、导航、操作条整屏不见）
   useLayoutEffect(() => {
@@ -138,7 +142,7 @@ function GameScreen() {
   }, [effectiveScene])
   // 灵田：操作条排在要事与田块之前，首屏即可浇灌 / 吐纳 / 加速；要事条目增减不改变操作条的位置
   const sceneBody = effectiveScene === 'field' ? (
-    <><ActionPanel /><JourneyPanel /><FieldGrid /></>
+    <><JourneyPanel /><FieldGrid /></>
   ) : effectiveScene === 'market' ? (
     <SceneFrame id="market" label="坊市" sub="灵物往来：种子与灵草，在这里各得其所。">
       <MarketContent />
@@ -158,11 +162,15 @@ function GameScreen() {
     <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
         <TopBar secondsLeft={secondsLeft} modalBlocking={modalBlocking} scenePause={scenePause} />
-        {/* 提示列紧跟顶栏挂载：占位零高度不占布局，提示从顶栏下沿开始排，不压顶栏右侧操作区 */}
-        <EventToasts />
         <SceneNav />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
-          <main className="flex-1 flex flex-col gap-5 min-w-0">{sceneBody}</main>
+          <main className="flex-1 flex flex-col gap-5 min-w-0">
+            {effectiveScene === 'field' && <ActionPanel />}
+            <div className="flex-1">
+              <EventToasts />
+              <div className="flex flex-col gap-5">{sceneBody}</div>
+            </div>
+          </main>
           <DayLog />
         </div>
       </div>

@@ -1,6 +1,6 @@
 // 经济单测：折算取整方向、欠缴与收田、应急领种谓词（PRD §9/§10/§16.6）
 import { describe, expect, it } from 'vitest'
-import { autofillQuotaPlan, convertRate, seedPrice } from '../economy'
+import { autofillQuotaPlan, availableStock, commissionUse, convertRate, saleSurplus, seedPrice } from '../economy'
 import { applyAction, dispatch, createInitialState } from '../engine'
 
 describe('取整方向（economy.md）', () => {
@@ -325,7 +325,8 @@ describe('月末定额自动预填（T88）', () => {
   // 只声明用到的草种，其余按初始 0 库存补齐成完整 inventory
   const inv = (partials: { qingling?: number; ninglu?: number; ziyun?: number; xuanshen?: number }) => {
     const s = createInitialState(1)
-    return { ...s.inventory, ...partials }
+    Object.assign(s.inventory, partials)
+    return s
   }
 
   it('库存充足时正好缴足，不多取一株', () => {
@@ -341,6 +342,36 @@ describe('月末定额自动预填（T88）', () => {
     expect(autofillQuotaPlan(inv({ qingling: 13, xuanshen: 2 }))).toEqual({ xuanshen: 1 })
     expect(autofillQuotaPlan(inv({ ninglu: 8, xuanshen: 1 }))).toEqual({ ninglu: 8 })
     expect(autofillQuotaPlan(inv({ qingling: 3, ninglu: 2 }))).toEqual({ qingling: 3, ninglu: 2 })
+  })
+
+  it('同额优先保留两种委托材料，再按行情降低缴纳损失，预览不动库存', () => {
+    const s = inv({ qingling: 15, ninglu: 5, ziyun: 1 })
+    s.commissions.active = { id: 'pair', herb: 'qingling', count: 6, extra: { herb: 'ninglu', count: 4 }, reward: { kind: 'stones', amount: 30 } }
+    const original = { ...s.inventory }
+    expect(autofillQuotaPlan(s)).toEqual({ qingling: 7, ziyun: 1 })
+    s.market.current = 'sectPurchase'
+    expect(autofillQuotaPlan(s)).toEqual({ qingling: 5, ninglu: 1, ziyun: 1 })
+    const free = availableStock(s)
+    expect(free).toMatchObject({ qingling: 9, ninglu: 1, ziyun: 1 })
+    expect(saleSurplus(free, 'qingling')).toBe(4)
+    expect(saleSurplus(free, 'ninglu')).toBe(1)
+    expect(saleSurplus(free, 'ziyun')).toBe(0)
+    expect(commissionUse(s, autofillQuotaPlan(s))).toBe('')
+    expect(commissionUse(s, { qingling: 12, ninglu: 2 })).toBe('青灵草 3 株、凝露花 1 株')
+    expect(s.inventory).toEqual(original)
+  })
+
+  it('不为保留委托而多缴，原本缺的材料不计入本次占用', () => {
+    const s = inv({ qingling: 1, ninglu: 8 })
+    s.commissions.active = { id: 'one', herb: 'qingling', count: 4, reward: { kind: 'insight', amount: 30 } }
+    const plan = autofillQuotaPlan(s)
+    expect(plan).toEqual({ qingling: 1, ninglu: 7 })
+    expect(commissionUse(s, plan)).toBe('青灵草 1 株')
+    expect(commissionUse(s, { ninglu: 8 })).toBe('')
+    expect(saleSurplus(availableStock(s), 'qingling')).toBe(0)
+    s.commissions.active = null
+    expect(commissionUse(s, plan)).toBe('')
+    expect(saleSurplus(availableStock(s), 'qingling')).toBe(1)
   })
 
   it('空仓库返回空方案', () => {

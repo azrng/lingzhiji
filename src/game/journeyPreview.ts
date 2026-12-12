@@ -38,7 +38,7 @@ export const journeyPreviewService: JourneyPreviewService = {
     tips: preset === 'busy' ? [
       { id: 'mature', text: '2 块灵田已成熟，等待收获。', action: '查看灵田' },
       { id: 'quota', text: '距月末 9 天，定额还差 5 当量。', action: '查看定额' },
-      { id: 'commission', text: '委托还差凝露花 2 株。', action: '查看委托' },
+      { id: 'commission', text: '委托还差凝露花 2 株（田中预计 3 株）。', action: '查看委托' },
     ] : preset === 'mutants' ? [
       { id: 'field', text: '异株已收集 8/20。青灵草再收至多 3 株必出首次变异。', action: '查看灵田' },
     ] : preset === 'mature' ? [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '查看灵田' }] : [],

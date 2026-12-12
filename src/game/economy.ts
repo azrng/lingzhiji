@@ -23,6 +23,31 @@ export function quotaConverted(plan: Partial<Record<HerbId, number>>): number {
   return HERBS.reduce((sum, h) => sum + convertRate(h) * (plan[h.id] ?? 0), 0)
 }
 
+// 委托可以跨月保留。只在建议中扣掉已备材料，玩家仍能自行分配全部库存。
+export function availableStock(s: GameState) {
+  const free = { ...s.inventory }
+  const active = s.commissions.active
+  if (active) {
+    for (const item of [active, active.extra]) {
+      if (item) free[item.herb] = Math.max(0, free[item.herb] - item.count)
+    }
+  }
+  return free
+}
+
+// 只报这次操作会挪用的株数，委托原本就短缺的部分不重复计算。
+export function commissionUse(s: GameState, plan: Partial<Record<HerbId, number>>) {
+  if (!s.commissions.active) return ''
+  const free = availableStock(s)
+  return HERBS.filter(h => (plan[h.id] ?? 0) > free[h.id])
+    .map(h => `${h.name} ${plan[h.id]! - free[h.id]} 株`).join('、')
+}
+
+export function saleSurplus(free: GameState['inventory'], id: HerbId) {
+  const spare = quotaConverted(free) - QUOTA_TARGET
+  return Math.max(0, Math.min(free[id], Math.floor(spare / convertRate(HERB_BY_ID[id]))))
+}
+
 // 种子价：练气六层起 9 折，单价向上取整（残卷不受影响）
 export function seedPrice(s: GameState, herb: HerbId): number {
   const def = HERB_BY_ID[herb]
@@ -139,32 +164,35 @@ export function confiscateField(s: GameState, rng: Rng): boolean {
   return true
 }
 
-// 每个可达当量只保留第一种方案，优先用低折算灵草。已足额的方案无需继续加株。
-export function autofillQuotaPlan(
-  inventory: GameState['inventory'],
-  target: number = QUOTA_TARGET,
-): Partial<Record<HerbId, number>> {
-  type Plan = Partial<Record<HerbId, number>>
-  const plans: Plan[] = [{}]
+// 先最少超额，再最少占用委托，最后保留行情好的草。每个可达当量只需保留最优方案。
+export function autofillQuotaPlan(s: GameState, target: number = QUOTA_TARGET): Partial<Record<HerbId, number>> {
+  type Plan = { herbs: Partial<Record<HerbId, number>>; reserved: number; value: number }
+  const plans: Plan[] = [{ herbs: {}, reserved: 0, value: 0 }]
+  const free = availableStock(s)
   let over = Infinity
   let below = 0
   for (const herb of [...HERBS].sort((a, b) => convertRate(a) - convertRate(b))) {
     const rate = convertRate(herb)
-    const stock = Math.min(inventory[herb.id], Math.ceil(target / rate))
+    const stock = Math.min(s.inventory[herb.id], Math.ceil(target / rate))
+    const price = sellPrice(s, herb.id)
     for (let n = 0; n < stock; n++) {
-      // 倒序遍历，避免同一株在本轮重复使用。
+      // 每种草先取不影响委托的部分。倒序遍历，避免同一株在本轮重复使用。
       for (let value = target - 1; value >= 0; value--) {
         const plan = plans[value]
+        if (!plan) continue
         const next = value + rate
-        if (!plan || plans[next]) continue
-        plans[next] = { ...plan, [herb.id]: (plan[herb.id] ?? 0) + 1 }
-        if (next === target) return plans[next]
-        if (next > target) over = Math.min(over, next)
+        const prev = plans[next]
+        const reserved = plan.reserved + (n < free[herb.id] ? 0 : 1)
+        const cost = plan.value + price
+        if (prev && (reserved > prev.reserved || (reserved === prev.reserved && cost >= prev.value))) continue
+        const herbs = { ...plan.herbs, [herb.id]: (plan.herbs[herb.id] ?? 0) + 1 }
+        plans[next] = { herbs, reserved, value: cost }
+        if (next >= target) over = Math.min(over, next)
         else below = Math.max(below, next)
       }
     }
   }
-  return plans[over] ?? plans[below]
+  return (plans[over] ?? plans[below]).herbs
 }
 
 // 月末定额结算（economy.md §3.3）：pay=true 时按 plan 缴纳（需足额），否则按欠缴规则处罚

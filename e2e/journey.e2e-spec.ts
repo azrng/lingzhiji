@@ -511,6 +511,11 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(guidance.getByText('为收成安排去处')).toBeVisible()
     await clickButton(guidance.getByRole('button', { name: '知道了' }))
     await expect(guidance).toHaveCount(0)
+    await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
+    const seeds = page.getByRole('dialog', { name: '1 号田 · 播种' })
+    await expect(seeds.getByText('委托还差 2 株')).toBeVisible()
+    await expect(seeds.getByText(/^(青灵草|凝露花)$/).first()).toHaveText('凝露花')
+    await page.keyboard.press('Escape')
     await clickButton(tasks.getByRole('button', { name: '查看委托' }))
     await expect(page.getByText(/灵植堂委托 · 第 1 月/)).toBeVisible()
   })
@@ -581,6 +586,97 @@ test.describe('灵植记 · 玩家旅程', () => {
     const fresh = await readSave(page)
     expect(fresh.day).toBe(1)
     expect(fresh.resources.stones).toBe(50)
+  })
+
+  test('等待收成可撤销，邻株一同成熟后停下并保留事件收入', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      Object.assign(g, { day: 31, rngState: 1, realm: 9, cultivation: 1240, milestoneShown: true })
+      g.tribulation.status = 'done'
+      g.inventory.qingling = 20
+      g.codex.qingling.unlocked = true
+      g.resources.qi = 3
+      g.commissions.active = { id: 'combo', herb: 'chisui', count: 3, extra: { herb: 'ninglu', count: 1 }, reward: { kind: 'contribution', amount: 84 } }
+      Object.assign(g.fields[0], { status: 'growing', herb: 'ninglu', progress: 4, dry: 0, halved: false, curYield: 5 })
+      Object.assign(g.fields[1], { status: 'growing', herb: 'chisui', progress: 1, dry: 0, halved: false, curYield: 3 })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await expect(page.getByText(/赤髓参 3 株（田中预计 3 株）/)).toBeVisible()
+    const open = page.getByRole('button', { name: '加速时光' })
+    const dialog = page.getByRole('dialog', { name: '加速时光' })
+    const wait = dialog.getByRole('checkbox', { name: '等到可收获' })
+    await clickButton(open)
+    await expect(wait).not.toBeChecked()
+    await expect(dialog.getByText(/将推进 [1-3] 天/)).toBeVisible()
+    await wait.check()
+    await expect(dialog.getByText(/将推进 11 天/)).toBeVisible()
+    await expect(dialog.getByText(/1、2 号田可收获并相融/)).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '取消' }))
+    const before = await readSave(page)
+    expect(before.day).toBe(31)
+    await clickButton(open)
+    await expect(wait).toBeChecked()
+    await clickButton(dialog.getByRole('button', { name: '加速 11 天' }))
+    await expect(dialog).toBeHidden()
+    const after = await readSave(page)
+    expect(after.day).toBe(42)
+    expect(after.resources.qi).toBe(6)
+    expect(after.resources.stones).toBe(before.resources.stones + 30)
+    expect(after.fields.slice(0, 2).map(f => f.status)).toEqual(['mature', 'mature'])
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.log[0].text, SAVE_KEY)).toContain('灵石 +30')
+  })
+
+  test('委托材料从坊市余量到月末预填，手动多选时提示并可改回', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const g = data.game
+      g.day = 31
+      g.inventory.qingling = 24
+      g.inventory.ninglu = 2
+      g.codex.qingling.unlocked = g.codex.ninglu.unlocked = true
+      g.commissions.active = { id: 'one', herb: 'qingling', count: 5, reward: { kind: 'stones', amount: 40 } }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const stock = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.inventory.qingling, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(page.getByRole('button', { name: '坊市场景' }))
+    await clickButton(page.getByRole('button', { name: '出售', exact: true }))
+    await clickButton(page.getByRole('button', { name: '青灵草数量设为最大' }))
+    await expect(page.getByText('将用掉委托材料 青灵草 5 株')).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '青灵草数量设为余量 8 株' }))
+    expect(await stock()).toBe(24)
+    await expect(page.getByText(/将用掉委托材料/)).toHaveCount(0)
+    await clickButton(page.getByRole('button', { name: '出售 ×8' }))
+    await expect.poll(stock).toBe(16)
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      Object.assign(data.game, { day: 60, phase: 'quota' })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const quota = page.getByRole('region', { name: '宗门定额，第 2 月' })
+    const autofill = quota.getByRole('button', { name: /自动预填/ })
+    await clickButton(autofill)
+    await expect(quota.getByText(/将用掉委托材料/)).toHaveCount(0)
+    await clickButton(quota.getByRole('button', { name: '增加青灵草缴纳数量' }))
+    await expect(quota.getByText(/将用掉委托材料 青灵草 1 株/)).toBeVisible()
+    await clickButton(autofill)
+    await clickButton(quota.getByRole('button', { name: '确认缴纳' }))
+    await expect.poll(stock).toBe(5)
+    await expect(page.getByText(/委托材料已备齐/)).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '洞府场景' }))
+    const cave = page.locator('section[aria-label="洞府场景"]')
+    await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
+    await expect(cave.getByText('将用掉委托材料 青灵草 5 株')).toBeVisible()
   })
 
   test('加速快进：种下青灵草推进至成熟，田块可收获（T49 时间解耦 + T79 加速时光）', async ({ page }) => {

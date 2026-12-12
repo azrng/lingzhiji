@@ -11,13 +11,15 @@ export default function ActionPanel() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const [accelerateOpen, setAccelerateOpen] = useState(false)
+  const [waitHarvest, setWaitHarvest] = useState(false)
   const [failHint, setFailHint] = useState<string | null>(null)
 
   const noGrowing = !g.fields.some((f) => f.status === 'growing')
   const monthDay = dayInMonth(g.day)
   const hasMature = g.fields.some((f) => f.status === 'mature')
   const accelerateReason = accelerationBlock(g)
-  const plan = useMemo(() => accelerateOpen ? accelerationPlan(g) : null, [g, accelerateOpen])
+  const mode = waitHarvest && !noGrowing ? 'harvest' : 'short'
+  const plan = useMemo(() => accelerateOpen ? accelerationPlan(g, mode) : null, [g, accelerateOpen, mode])
 
   // 带失败提示的行动：reason 转文案短暂显示在面板底部
   const tryAct = (run: () => { ok: boolean; reason?: string }) => {
@@ -73,11 +75,27 @@ export default function ActionPanel() {
 
       {accelerateOpen && plan && (
         <Modal title="加速时光" onClose={() => setAccelerateOpen(false)}>
-          <p className="text-sm text-gray-700">将推进 <b>{plan.days} 天</b>，停止原因：{plan.reason}。</p>
-          <p className="mt-2 text-sm text-gray-600">期间免缺水，事件照常发生。累计加速三天聚灵一次。</p>
-          <p className="mt-2 text-sm text-primary-700">
-            {plan.qiGain > 0 ? `本次聚灵 +${plan.qiGain} · ` : plan.capped ? '灵气已满，本次聚灵不入账。' : ''}
-            加速后再积累 {plan.remaining} 天可聚灵。</p>
+          {!noGrowing && (
+            <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-800">
+              <input type="checkbox" aria-label="等到可收获" aria-describedby="harvest-wait-note" checked={waitHarvest} onChange={e => setWaitHarvest(e.target.checked)} className="size-5 shrink-0 accent-primary-700" />
+              <span>等到可收获<span id="harvest-wait-note" className="mt-0.5 block text-xs text-gray-600">可相融的两株会等到一起成熟。最晚停在第 29 天，未勾选时最多推进 3 天。</span></span>
+            </label>
+          )}
+          <div aria-live="polite" className="space-y-2 text-sm leading-6 text-gray-700">
+            <p>将推进 <b>{plan.days} 天</b>，到本月第 {plan.monthDay} 天。<br />停止原因：{plan.reason}。</p>
+            {plan.ready.length > 0 && <p className="text-primary-800">
+              {plan.ready.join('、')} 号田可收获{plan.paired.length === plan.ready.length
+                ? '并相融' : plan.paired.length ? `，其中 ${plan.paired.join('、')} 号田可相融` : ''}。
+            </p>}
+            {plan.waiting.length > 0 && <p>{plan.waiting.join('、')} 号田先熟，等邻株成熟再收可相融。</p>}
+            <p className="text-primary-700">
+              {plan.qiGain > 0 && `本次聚灵 +${plan.qiGain} · `}
+              {plan.overflow > 0 && <span className="text-warning-500">灵气上限溢出 {plan.overflow} 点。</span>}
+              加速后再积累 {plan.remaining} 天可聚灵。
+            </p>
+          </div>
+          {g.pendingTomorrow.infusionDouble && <p className="mt-2 text-sm text-warning-500">今日灌注翻倍，推进后本次效果结束。</p>}
+          <p className="mt-2 text-xs leading-5 text-gray-600">期间免缺水，事件照常发生。累计加速三天聚灵一次。</p>
           <div className="mt-5 flex justify-end gap-3">
             <Btn variant="secondary" onClick={() => setAccelerateOpen(false)}>取消</Btn>
             <Btn onClick={() => { tryAct(() => act({ type: 'MEDITATE', days: plan.days })); setAccelerateOpen(false) }}>加速 {plan.days} 天</Btn>

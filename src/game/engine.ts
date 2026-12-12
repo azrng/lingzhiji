@@ -85,8 +85,10 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       // 驱虫护邻（farming-depth.md §3.3）：负向产量事件的目标田相邻有驱虫灵草 → 产量无损，日志附注
       const ward = eff.delta < 0 && farming.insectWard(s.fields, t.id)
       if (ward) return `${HERB_BY_ID[ward].name}灵气所护，产量无损`
-      t.curYield = Math.max(0, t.curYield! + eff.delta)
-      return ''
+      const before = t.curYield!
+      t.curYield = Math.max(0, before + eff.delta)
+      if (eff.fieldId !== undefined) return ''
+      return `${t.id} 号田 · ${HERB_BY_ID[t.herb!].name}，基础产量 ${before} → ${t.curYield} 株`
     }
     case 'growth': {
       // 全部生长中田进度增减（灵雨 +1 与日终管线 +1 合计 +2；阵法波动 −1）；
@@ -106,9 +108,14 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       return protectedField ? '宵光花免受阵法波动，其他生长中的灵植进度 −1' : ''
     }
     case 'resource':
-      // 灵气走 gainQi 统一上限截断；其余资源受 applyAction 出口钳制（下限 0）
       if (eff.resource === 'qi') {
-        farming.gainQi(s, eff.amount)
+        const overflow = farming.gainQi(s, eff.amount)
+        if (overflow) return `灵气 +${eff.amount - overflow}（上限溢出 ${overflow}）`
+      } else if (eff.resource === 'stones' && eff.amount < 0) {
+        // 批量加速只在最后经过动作出口，失窃必须当场止于现有灵石，不能抵扣后续收入。
+        const loss = Math.min(s.resources.stones, -eff.amount)
+        s.resources.stones -= loss
+        return loss ? `灵石 −${loss}` : '身无灵石，未受损失'
       } else {
         s.resources[eff.resource] += eff.amount
       }
@@ -367,17 +374,22 @@ export interface MeditateRunInfo {
 // 就地修改传入 state 并折叠批次日志（保留突破与月末条目）；rng 由调用方传入，
 // UI 预演/结果面板用状态副本走同一路径保证与真实落盘确定性一致。
 // days 非法（非正整数、或当日推进 days 天会越过月末）返回 null 不动状态。
-export function runMeditationBatch(state: GameState, rng: Rng, days: number): MeditateRunInfo | null {
+export function runMeditationBatch(
+  state: GameState, rng: Rng, days: number,
+  shouldStop?: (game: GameState, step: MeditateDayTrace) => boolean,
+): MeditateRunInfo | null {
   if (!Number.isInteger(days) || days < 1) return null
   if (economy.dayInMonth(state.day) + days > MONTH_DAYS) return null
-  // 折叠底稿：入定前日志字符串快照，收尾时从尾部找重叠区分新增（环形截断后也能正确对齐）
-  const oldLog = state.log.map((e) => JSON.stringify(e))
+  // 本批单独记账。每日预告只留最后一条，长时间等候时不让中间预告挤掉早先的事件。
+  const oldLog = state.log
+  const before = { ...state.resources, cultivation: state.cultivation }
+  state.log = []
   const perDay: MeditateDayTrace[] = []
   let lastHint = ''
   let pendingEncounterId: EncounterId | undefined
   for (let i = 1; i <= days; i++) {
     // 当日田块快照：成熟按状态差分检测，不依赖日志文本
-    const before = state.fields.map((f) => ({ id: f.id, status: f.status }))
+    const beforeFields = state.fields.map((f) => ({ id: f.id, status: f.status }))
     const trace: EndDayTrace = {}
     // dryExempt=true：闭关灵泉阵护田，缺水步整体跳过（T54——原口径推荐流程必减产）；
     // fromMeditation=true：特殊/传说奇遇挂起为待决机缘，出关后弹二选一卡（encounter-choices.md §3.2）
@@ -393,15 +405,18 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
         pendingEncounterId = trace.encounter.id
       }
     }
-    for (const b of before) {
+    for (const b of beforeFields) {
       const f = state.fields.find((x) => x.id === b.id)!
       if (b.status === 'growing' && f.status === 'mature' && f.herb) {
         entry.matured.push({ field: f.id, herbName: HERB_BY_ID[f.herb].name })
       }
     }
     perDay.push(entry)
-    if (trace.hint) lastHint = trace.hint
-    if (state.phase === 'quota') break // 月末定额未结算时提前出关（防御：正常跨度上限不会走到）
+    if (trace.hint) {
+      lastHint = trace.hint
+      if (state.log[0]?.title === '明日预告') state.log.shift()
+    }
+    if (state.phase === 'quota' || shouldStop?.(state, entry)) break
   }
   // 落在月末（第 30 天早晨）：直接进入定额结算——月末是入定的唯一中断点，
   // 第 30 天的日终管线不补跑（手动路径由玩家当日自行 END_DAY 进入同一交互）
@@ -411,22 +426,11 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
     addLog(state, { kind: 'settle', icon: '🧾', title: '月末已至', text: '执事前来核对定额' })
     lastHint = ''
   }
-  // 折叠批次日志：保留突破、月末与随机事件条目，其余（逐日预告等）收拢为 ≤2 条汇总
-  const after = state.log
-  let overlap = Math.min(oldLog.length, after.length)
-  while (overlap > 0 && !after.slice(after.length - overlap).every((e, k) => JSON.stringify(e) === oldLog[k])) {
-    overlap -= 1
-  }
-  const added = after.slice(0, after.length - overlap)
-  const survivors = after.slice(after.length - overlap)
-  // 折叠保留：突破、月末、市场事件公告与风声（经营决策信息，T57）、奇遇兑现（T58——稀有事件
-  // 只收进「事件 N 起」会让玩家错过灵田异变/赠种等关键细节）、机缘待决（v10 挂起提示，同 T58 理由；
-  // 24 天约 2-5 条，日志环 50 条容量可承受）、随机事件（T88——灵雨/虫害/灵石等直接改动资源与产量，
-  // 只留「事件 N 起」等于悄悄改动；T79 起单次加速最多 3 天，期望不到 1 条，不会刷屏）
-  const kept = added.filter((l) => l.kind === 'breakthrough' || l.title === '月末已至' || l.title === '坊市风声' || l.title.startsWith('坊市行情') || l.title.startsWith('奇遇 · ') || l.title.startsWith('机缘待决 · ') || l.title.startsWith('事件 · '))
+  // 事件、奇遇、突破和行情都影响出关决策，保留详细记录。
+  const kept = state.log.filter((l) => l.kind === 'breakthrough' || l.title === '月末已至' || l.title === '坊市风声' || l.title.startsWith('坊市行情') || l.title.startsWith('奇遇 · ') || l.title.startsWith('机缘待决 · ') || l.title.startsWith('事件 · '))
   const events = perDay.reduce((a, d) => a + d.events.length, 0)
   const maturedTotal = perDay.reduce((a, d) => a + d.matured.length, 0)
-  const breaks = added.filter((l) => l.kind === 'breakthrough').length
+  const breaks = kept.filter((l) => l.kind === 'breakthrough').length
   // 闭关纳灵（T54）：每满 MEDITATE_QI_EVERY 天聚 1 点灵气，走 gainQi 统一上限截断；
   // 实际入账 = 应得 − 溢出，供摘要与出关面板展示
   // 只计实际走过的加速日。即使灵气已满，也消耗本次完整周期，避免日后重复补领。
@@ -434,17 +438,26 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
   const qiDue = Math.floor(accumulated / MEDITATE_QI_EVERY)
   state.meditationDays = accumulated % MEDITATE_QI_EVERY
   const qiGain = qiDue - farming.gainQi(state, qiDue)
+  const changes = [
+    ['灵石', state.resources.stones - before.stones],
+    ['贡献', state.resources.contribution - before.contribution],
+    ['心得', state.resources.insight - before.insight],
+    ['修为', state.cultivation - before.cultivation],
+    ['灵气', state.resources.qi - before.qi - qiGain],
+    ['聚灵', qiGain],
+  ] as const
+  const gains = changes.filter(([, n]) => n).map(([label, n]) => `${label} ${n > 0 ? '+' : '−'}${Math.abs(n)}`)
   const summary: LogEntry = {
     day: state.day,
     kind: 'settle',
     icon: '🧘',
     title: `入定 ${perDay.length} 天`,
-    text: `事件 ${events} 起、成熟 ${maturedTotal} 田次${qiGain ? `、聚灵 +${qiGain}` : ''}${breaks ? `、突破 ${breaks} 次` : ''}${pendingEncounterId ? '、机缘待决' : ''}`,
+    text: [`事件 ${events} 起`, `成熟 ${maturedTotal} 块田`, ...gains, breaks && `突破 ${breaks} 次`, pendingEncounterId && '机缘待决'].filter(Boolean).join('、'),
   }
   const hintEntry: LogEntry[] = lastHint
     ? [{ day: state.day, kind: 'action', icon: '🔮', title: '明日预告', text: lastHint }]
     : []
-  state.log = [summary, ...hintEntry, ...kept, ...survivors].slice(0, LOG_MAX)
+  state.log = [summary, ...hintEntry, ...kept, ...oldLog].slice(0, LOG_MAX)
   return {
     advancedDays: perDay.length,
     stoppedAtMonthEnd: stopped,

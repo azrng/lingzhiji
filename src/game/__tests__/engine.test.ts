@@ -202,14 +202,17 @@ describe('事件效果解释器与月度灵潮（core-loop.md §3.4 / PRD §11�
     expect(s.resources.qi).toBe(5) // 溢出丢弃
   })
 
-  it('灵石失窃：灵石 −5；不足时经 dispatch 出口钳制到 0', () => {
+  it('灵石失窃只扣现有库存并记录实际损失', () => {
     let s = started()
     s.resources.stones = 10
     applyEvent(s, eventOf('theft'), createRng(1))
     expect(s.resources.stones).toBe(5)
     s.resources.stones = 3
-    applyEvent(s, eventOf('theft'), createRng(1)) // 3 − 5 = −2（applyEvent 层面允许负值）
-    // 任一动作（此处吐纳成功）后 applyAction 出口统一钳制资源下限
+    applyEvent(s, eventOf('theft'), createRng(1))
+    expect(s.resources.stones).toBe(0)
+    expect(s.log[0].text).toBe('灵石 −3')
+    applyEvent(s, eventOf('theft'), createRng(1))
+    expect(s.log[0].text).toContain('未受损失')
     const r = dispatch(s, { type: 'TUNA' })
     expect(r.ok).toBe(true)
     expect(r.state!.resources.stones).toBe(0)

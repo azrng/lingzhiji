@@ -2,7 +2,9 @@ import { CSSProperties, ReactNode, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
+import { commissionGaps } from '../game/commissions'
 import { seedPrice } from '../game/economy'
+import type { HerbId } from '../game/types'
 import { effDays, firstMutationRemaining, harvestStatus, harvestYield, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi } from '../game/farming'
 import { qiSources, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
@@ -221,11 +223,21 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const act = useGameStore((s) => s.act)
   // 与图鉴一致，尚未发现的杂交种留待收获时揭晓。
   const visible = HERBS.filter(h => !h.hybrid || g.codex[h.id].unlocked || g.seeds[h.id] > 0)
-  // 有种子的排前面，刚相融到手的杂交种不用翻到最底下找。
+  const gaps = commissionGaps(g)
+  const parentFor = (id: HerbId) => gaps.find(item => item.parents?.includes(id))
+  // 优先补齐委托和邻田搭配，其次是背包里已有的种子。
   // 只在开弹窗那一刻定序——就地买种后行位置不变，买完直接点同一行的播种
   const [listed] = useState(() => {
     const unlocked = visible.filter((h) => g.realm >= h.realm)
-    return [...unlocked.filter((h) => g.seeds[h.id] > 0), ...unlocked.filter((h) => g.seeds[h.id] < 1)]
+    const rank = (h: (typeof HERBS)[number]) => {
+      if (h.hybrid && !g.seeds[h.id]) return 5
+      const needed = parentFor(h.id) || gaps.some(item => item.herb === h.id && item.missing > item.expected)
+      const pair = hybridPartner(g.fields, fid, h.id)
+      if (needed) return pair ? 0 : 1
+      if (pair) return 2
+      return g.seeds[h.id] ? 3 : 4
+    }
+    return unlocked.sort((a, b) => rank(a) - rank(b))
   })
   const locked = visible.filter((h) => g.realm < h.realm).sort((a, b) => a.realm - b.realm)
   const field = g.fields.find(f => f.id === fid)!
@@ -244,9 +256,12 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
       h.nitrogen && '固氮', h.wet && '喜湿', h.shade && '喜阴', h.insectWard && '驱虫', h.deepRoot && '深根', h.allSeason && '灵韵',
     ].filter(Boolean).join(' · ')
     const estimate = plantEstimate(g, field, h.id)
+    const gap = gaps.find(item => item.herb === h.id)
     const remaining = firstMutationRemaining(g.codex[h.id])
     const sAdj = estimate.season
     const partner = hybridPartner(g.fields, fid, h.id)
+    const target = parentFor(h.id)
+    const companion = target?.parents?.find(id => id !== h.id)
     const unlocked = g.realm >= h.realm
     const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : '反季 −1'
     return (
@@ -272,10 +287,15 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
               {unlocked && <div className="font-medium text-primary-800">
                 预计 {estimate.yieldCount} 株 · {estimate.net === null ? `市值 ${estimate.value}` : `净收 ${estimate.net}`} 灵石
               </div>}
+              {unlocked && gap && <div className="text-primary-800">
+                委托还差 {gap.missing} 株{gap.expected > 0 && ` · 田中预计 ${gap.expected} 株`}
+              </div>}
+              {unlocked && target && <div className="text-primary-800">委托 · 取{HERB_BY_ID[target.herb].name}种</div>}
               {unlocked && estimate.shade > 0 && <div>高秆相生 +1</div>}
               {unlocked && remaining !== null && remaining <= estimate.yieldCount && (
                 <div className="text-gold-ink">再收 {remaining} 株必出首次变异</div>
               )}
+              {unlocked && companion && !partner && <div className="text-gold-ink">与{HERB_BY_ID[companion].name}相邻相融</div>}
               {unlocked && partner && <div className="text-gold-ink">可与 {partner.partnerId} 号田相融</div>}
             </div>
           </div>

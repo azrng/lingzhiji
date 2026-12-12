@@ -163,6 +163,70 @@ describe('meditateRunInfo：与 dispatch MEDITATE 同源一致', () => {
     expect(dispatch(next, { type: 'MEDITATE', days: 1 }).state.meditationDays).toBe(0)
   })
 
+  it('等待收成略过单独成熟的父本，保留分段推进的结果、聚灵与事件', () => {
+    const game = createInitialState(1)
+    game.day = 31
+    game.realm = 9
+    game.cultivation = 1240
+    game.tribulation.status = 'done'
+    game.resources.qi = 3
+    game.inventory.qingling = 20
+    Object.assign(game.fields[0], { status: 'growing', herb: 'ninglu', progress: 4, curYield: 5, halved: false, dry: 0 })
+    Object.assign(game.fields[1], { status: 'growing', herb: 'chisui', progress: 1, curYield: 3, halved: false, dry: 0 })
+    const before = structuredClone(game)
+    expect(accelerationPlan(game)!.days).toBeLessThanOrEqual(3)
+    const plan = accelerationPlan(game, 'harvest')!
+    expect(plan).toMatchObject({ days: 11, monthDay: 12, reason: '灵草成熟', paired: [1, 2], qiGain: 3, remaining: 1 })
+    expect(game).toEqual(before)
+    const after = dispatch(game, { type: 'MEDITATE', days: plan.days }).state
+    expect(after.log[0].text).toContain('灵石 +30')
+    expect(after.log.filter(l => l.title === '明日预告')).toHaveLength(1)
+    expect(after.log.filter(l => l.title === '事件 · 虫害')).toHaveLength(2)
+    expect(after.log.find(l => l.title === '事件 · 虫害')!.text).toMatch(/号田.*产量/)
+    let partial = game
+    for (const days of [3, 3, 3, 2]) partial = dispatch(partial, { type: 'MEDITATE', days }).state
+    expect({ ...after, log: [] }).toEqual({ ...partial, log: [] })
+    expect(validate(after)).toBeNull()
+  })
+
+  it('等候时不会错过购买的聚灵符、丹成、奇遇和定额准备日', () => {
+    const g = planted(1)
+    g.fields[0].progress = 0
+    g.resources.stones = 150
+    const bought = dispatch(g, { type: 'BUY_CHARM', kind: 'infusion' }).state
+    for (const mode of ['short', 'harvest'] as const) {
+      const plan = accelerationPlan(bought, mode)!
+      expect(plan).toMatchObject({ days: 1, reason: '灌注翻倍' })
+      expect(dispatch(bought, { type: 'MEDITATE', days: plan.days }).state.pendingTomorrow.infusionDouble).toBe(true)
+    }
+    g.alchemy.brewing = { recipe: 'juqi', doneDay: 2 }
+    g.encounter.queued = 'youngBeast'
+    expect(accelerationPlan(g, 'harvest')).toMatchObject({ days: 1, reason: '出现待决机缘、丹成可领' })
+    g.encounter.queued = null
+    g.day = 20
+    expect(accelerationPlan(g, 'harvest')).toMatchObject({ days: 1, reason: '月末将近，定额未足' })
+    g.day = 28
+    expect(accelerationPlan(g, 'harvest')).toMatchObject({ days: 1, monthDay: 29, reason: '接近月末' })
+    expect(accelerationPlan(createInitialState(1), 'harvest')!.days).toBeLessThanOrEqual(3)
+  })
+
+  it('长加速零灵石失窃不抵扣次日收入，聚灵部分溢出且记录保留', () => {
+    const g = createInitialState(108)
+    g.realm = 9
+    g.cultivation = 520
+    g.tribulation.status = 'done'
+    g.resources.stones = 0
+    Object.assign(g.fields[0], { status: 'growing', herb: 'chilong', progress: 0, curYield: 3, dry: 0, halved: false })
+    const plan = accelerationPlan(g, 'harvest')!
+    expect(plan).toMatchObject({ days: 21, reason: '灌注翻倍', qiGain: 6, overflow: 1 })
+    const next = dispatch(g, { type: 'MEDITATE', days: plan.days }).state
+    expect(next.resources.stones).toBe(8)
+    expect(next.resources.qi).toBe(9)
+    expect(next.log[0].text).toContain('灵石 +8')
+    expect(next.pendingTomorrow.infusionDouble).toBe(true)
+    expect(next.log.find(l => l.title === '事件 · 灵石失窃')!.text).toContain('未受损失')
+  })
+
   it('旧档不补发开局灵气，新档拒绝异常聚灵进度', () => {
     const game = createInitialState(1)
     game.resources.qi = 0

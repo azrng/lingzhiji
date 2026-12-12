@@ -1,4 +1,4 @@
-import { offerPreview } from './commissions'
+import { commissionGaps, offerPreview, offerText, rewardText } from './commissions'
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, neighborFields, plantingQi } from './farming'
@@ -57,6 +57,35 @@ function mutationGoal(g: GameState): JourneyTip | null {
   return { id: 'market', text: text + `种价 ${seedPrice(g, next.id)} 灵石。`, action: '前往坊市' }
 }
 
+function commissionTip(g: GameState): JourneyTip | null {
+  const { active, offers, acceptedThisMonth } = g.commissions
+  if (active) {
+    const gaps = commissionGaps(g)
+    const detail = gaps.map(({ herb, missing, expected }) =>
+      `${HERB_BY_ID[herb].name} ${missing} 株${expected ? `（田中预计 ${expected} 株）` : ''}`).join('、')
+    const parents = gaps.find(item => item.parents)?.parents
+    if (parents) {
+      const names = parents.map(id => HERB_BY_ID[id].name).join('与')
+      const help = missingPairTip(g) ?? `让${names}在相邻灵田相融取种。`
+      return { id: 'commission', text: `委托还差${detail}。${help}`, action: '查看委托' }
+    }
+    const after = offerPreview(g, active).after
+    const advice = after !== null && after < QUOTA_TARGET ? `交付后定额还差 ${QUOTA_TARGET - after} 当量，可跨月交付。` : '可以交付。'
+    return { id: 'commission', text: detail ? `委托还差${detail}。` : `委托材料已备齐，${advice}`, action: '查看委托' }
+  }
+  if (acceptedThisMonth) return null
+  // 闲时提示能用现货完成的委托，优先选留得住定额的那一份。
+  const ready = offers.flatMap(offer => {
+    const { after } = offerPreview(g, offer)
+    return after === null ? [] : [{ offer, after }]
+  })
+  const pick = ready.find(item => item.after >= QUOTA_TARGET) ?? ready[0]
+  if (!pick) return null
+  const { after } = pick
+  const risk = after < QUOTA_TARGET ? `交付后定额还差 ${QUOTA_TARGET - after} 当量。` : '交付后仍够缴定额。'
+  return { id: 'commission', text: `现有${offerText(pick.offer)}可换${rewardText(pick.offer.reward)}。${risk}`, action: '查看委托' }
+}
+
 // 提示只读取已有状态，库存和定额口径与大殿、委托界面保持一致。
 export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | null; firstAction: string; tips: JourneyTip[] } {
   const tips: JourneyTip[] = []
@@ -76,11 +105,6 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
   const quota = quotaConverted(g.inventory)
   if (quotaProtected(g.day) && quota < QUOTA_TARGET) {
     tips.push({ id: 'quota', text: `距月末 ${30 - monthDay} 天，定额还差 ${QUOTA_TARGET - quota} 当量。`, action: '查看定额' })
-  }
-  if (g.commissions.active) {
-    const { missing } = offerPreview(g, g.commissions.active)
-    const text = missing ? `委托还差 ${missing}。` : '委托材料已备齐，可以交付。'
-    tips.push({ id: 'commission', text, action: '查看委托' })
   }
 
   let firstJourney: FirstJourney | null = null
@@ -121,7 +145,12 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
       }
     }
   }
-  if (!tips.length && !firstJourney && g.realm >= 9 && g.fields.some(f => f.status === 'empty')) {
+  const idle = !tips.length && !firstJourney
+  if (g.commissions.active || idle) {
+    const tip = commissionTip(g)
+    if (tip) tips.push(tip)
+  }
+  if (idle && !g.commissions.active && g.realm >= 9 && g.fields.some(f => f.status === 'empty')) {
     const hybrid = hybridGoal(g)
     const goal = hybrid ? { id: 'field', text: hybrid, action: '查看灵田' } : mutationGoal(g)
     if (goal) tips.push(goal)

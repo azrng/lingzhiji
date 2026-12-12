@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { autofillQuotaPlan, convertRate, monthOf } from '../game/economy'
+import { autofillQuotaPlan, availableStock, commissionUse, convertRate, monthOf, sellPrice } from '../game/economy'
 import { QUOTA_TARGET, HERBS } from '../game/constants'
 import { quotaConverted } from '../game/engine'
 import { useGameStore } from '../stores/useGameStore'
@@ -21,7 +21,10 @@ export default function QuotaPanel() {
 
   const converted = quotaConverted(plan)
   const [error, setError] = useState<string | null>(null)
-  const autoPlan = autofillQuotaPlan(g.inventory)
+  const autoPlan = autofillQuotaPlan(g)
+  const free = availableStock(g)
+  const used = commissionUse(g, plan)
+  const planValue = HERBS.reduce((sum, h) => sum + (plan[h.id] ?? 0) * sellPrice(g, h.id), 0)
   const autoConverted = quotaConverted(autoPlan)
   const ownedTotal = quotaConverted(g.inventory)
   const ok = converted >= QUOTA_TARGET
@@ -69,6 +72,7 @@ export default function QuotaPanel() {
                   {h.name}
                   <span className="text-xs text-gray-500 ml-1">1 株 = {convertRate(h)} 株当量</span>
                   <span className="text-xs text-gray-600 ml-1">持有 {g.inventory[h.id]}</span>
+                  {free[h.id] < g.inventory[h.id] && <span className="block text-xs text-primary-700 sm:ml-1 sm:inline-block">委托已备 {g.inventory[h.id] - free[h.id]} 株</span>}
                 </div>
                 <div className="col-span-2 flex items-center gap-1 sm:gap-2">
                   <button disabled={!plan[h.id]} onClick={() => step(h.id, -1)} aria-label={`减少${h.name}缴纳数量`} className="size-11 shrink-0 rounded-lg border border-gray-300 text-gray-600 enabled:hover:bg-gray-150 disabled:opacity-50">−</button>
@@ -100,6 +104,10 @@ export default function QuotaPanel() {
             <span className="ml-2">{ok ? (converted > QUOTA_TARGET ? `超额 ${converted - QUOTA_TARGET} 株，不找零` : '已足额') : `还差 ${QUOTA_TARGET - converted} 株`}</span>
           </div>
 
+          {converted > 0 && <div aria-live="polite" className="text-xs leading-5 text-gray-700">
+            所选灵草按现价可卖 {planValue} 灵石 · 缴后还剩 {ownedTotal - converted} 当量
+            {used && <p className="text-warning-500">将用掉委托材料 {used}，交付前需补回。</p>}
+          </div>}
           {error && <p role="alert" className="text-sm text-error-500">{error}</p>}
           {firstMonth ? (
             <div className="text-xs text-success-500 bg-success-50 border border-success-200 rounded-lg p-3">

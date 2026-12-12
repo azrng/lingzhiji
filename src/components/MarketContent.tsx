@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { charmUsed, convertRate, quotaConverted, quotaProtected, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
+import { availableStock, charmUsed, commissionUse, convertRate, saleSurplus, quotaConverted, quotaProtected, eventMultOf, monthOf, seedPrice, sellPrice } from '../game/economy'
 import { CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, QUOTA_TARGET, REALM_NAMES, seasonOf, topRealmHerb } from '../game/constants'
 import type { HerbId } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -41,6 +41,8 @@ export default function MarketContent() {
   const [confirmSell, setConfirmSell] = useState<{ herb: HerbId; count: number } | null>(null)
   const [sellQty, setSellQty] = useState<Partial<Record<HerbId, number>>>({})
   const inventoryValue = quotaConverted(g.inventory)
+  const free = availableStock(g)
+  const freeValue = quotaConverted(free)
   // 本月行情条（market-events.md §3.5，T57）：定向草动态解析出具体名称
   const marketEv = g.market.current ? MARKET_EVENT_BY_ID[g.market.current] : null
   const marketTargets = marketEv
@@ -144,10 +146,12 @@ export default function MarketContent() {
             const stock = g.inventory[h.id]
             const q = Math.min(sellQty[h.id] ?? 1, stock)
             const setQ = (n: number) => setSellQty((s) => ({ ...s, [h.id]: Math.max(1, Math.min(stock, n)) }))
-            // 收益跟随行情，定额只按基础折算。可售量基于当前全部库存，切换数量不影响其他行。
+            // 留余量时先剔除整份委托已备的材料，再按剩余库存检查定额。
             const rate = convertRate(h)
             const after = inventoryValue - rate * q
-            const surplus = Math.max(0, Math.min(stock, Math.floor((inventoryValue - QUOTA_TARGET) / rate)))
+            const surplus = saleSurplus(free, h.id)
+            const used = commissionUse(g, { [h.id]: q })
+            const keep = g.commissions.active ? '留足定额和委托已备材料' : '留足定额'
             // 确认前不重置数量：用户取消确认时保留已选步进，避免重新点加
             const sell = () => {
               if (after < QUOTA_TARGET) {
@@ -163,7 +167,17 @@ export default function MarketContent() {
                 <div className="flex-1 min-w-40">
                   <div className="text-sm font-medium text-gray-800">{h.name} ×{stock}</div>
                   <div className="text-xs text-gray-500">单价 {unit} 灵石{m !== 1 ? `（行情 ×${m}）` : ''} · 每株 {rate} 当量</div>
-                  <div className="mt-1 text-xs text-primary-800">{inventoryValue < QUOTA_TARGET ? `定额还差 ${QUOTA_TARGET - inventoryValue} 当量` : `留足定额可卖 ${surplus} 株`}</div>
+                </div>
+                <div className="flex basis-full items-center justify-between gap-2 text-xs leading-5 text-primary-800">
+                  <span>{freeValue < QUOTA_TARGET
+                    ? `${g.commissions.active ? '留出委托已备材料后，' : ''}定额还差 ${QUOTA_TARGET - freeValue} 当量`
+                    : `${keep}可卖 ${surplus} 株`}</span>
+                  {surplus > 0 && surplus < stock && (
+                    <button type="button" aria-label={`${h.name}数量设为余量 ${surplus} 株`}
+                      className="min-h-11 shrink-0 rounded-lg border border-primary-300 bg-primary-50 px-3 text-sm" onClick={() => setQ(surplus)}>
+                      选余量
+                    </button>
+                  )}
                 </div>
                 {/* 数量步进（T61 P1-b：批量出售不再逐次点「卖 1」）；按钮 44×44、间距 8px，避免移动端误触 */}
                 <div className="flex items-center gap-2" role="group" aria-label={`${h.name}出售数量`}>
@@ -172,9 +186,10 @@ export default function MarketContent() {
                   <button aria-label={`增加${h.name}出售数量`} className="!min-h-11 w-11 rounded-lg border border-gray-300 bg-gray-50 text-gray-600 disabled:opacity-40" disabled={q >= stock} onClick={() => setQ(q + 1)}>＋</button>
                   <button aria-label={`${h.name}数量设为最大`} className="!min-h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 text-xs text-gray-600" onClick={() => setQ(stock)}>最大</button>
                 </div>
-                <Btn variant="secondary" className="!py-1.5" onClick={sell}>出售 ×{q}</Btn>
+                <Btn variant="secondary" className="ml-auto !py-1.5" onClick={sell}>出售 ×{q}</Btn>
                 <p aria-live="polite" className={`basis-full text-sm ${after < QUOTA_TARGET ? 'text-warning-500' : 'text-primary-800'}`}>
                   可得 {unit * q} 灵石 · 售后定额 {after}/{QUOTA_TARGET}{after < QUOTA_TARGET && ` · 还差 ${QUOTA_TARGET - after}`}
+                  {used && <span className="block text-warning-500">将用掉委托材料 {used}</span>}
                   {after === QUOTA_TARGET && <span className="block text-xs text-warning-500">{quotaProtected(g.day) ? '刚好达标，宗门护仓至月末。' : '刚好达标，留意灵雀偷食，可多留一两株。'}</span>}
                 </p>
               </div>
@@ -199,10 +214,11 @@ export default function MarketContent() {
       {confirmSell && (() => {
         const h = HERBS.find((x) => x.id === confirmSell.herb)!
         const after = inventoryValue - convertRate(h) * confirmSell.count
+        const used = commissionUse(g, { [h.id]: confirmSell.count })
         return (
           <ConfirmOverlay
             title="出售确认"
-            body={`出售 ${h.name} ×${confirmSell.count} 后，定额储备折算 ${inventoryValue} → ${after}，不足以缴纳月末定额 ${QUOTA_TARGET} 株当量（还差 ${QUOTA_TARGET - after}）。确定仍要出售？`}
+            body={`出售 ${h.name} ×${confirmSell.count} 后，定额储备折算 ${inventoryValue} → ${after}，不足以缴纳月末定额 ${QUOTA_TARGET} 株当量（还差 ${QUOTA_TARGET - after}）。${used ? `还会用掉委托材料 ${used}。` : ''}确定仍要出售？`}
             confirmText="仍要出售"
             tone="danger"
             onConfirm={() => { act({ type: 'SELL_HERB', herb: confirmSell.herb, count: confirmSell.count }); setSellQty((s) => ({ ...s, [confirmSell.herb]: 1 })); setConfirmSell(null) }}

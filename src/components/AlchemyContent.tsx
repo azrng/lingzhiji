@@ -1,7 +1,7 @@
 import { brewDays, canBrew } from '../game/alchemy'
 import { assetUrl } from '../assetUrl'
 import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, QUOTA_TARGET, REALM_NAMES } from '../game/constants'
-import { quotaConverted, quotaProtected } from '../game/economy'
+import { commissionUse, quotaConverted, quotaProtected } from '../game/economy'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, HerbSprite } from './ui'
@@ -65,6 +65,7 @@ export default function AlchemyContent() {
           const ok = blocker === null
           const reason = blocker === 'ALREADY_DONE' ? (done ? '请先领取成丹' : '丹炉使用中') : blocker && REASON_TEXT[blocker]
           const after = stockConverted - quotaConverted(def.herbs)
+          const used = ok ? commissionUse(g, def.herbs) : ''
           return (
             <div
               key={def.id}
@@ -98,6 +99,7 @@ export default function AlchemyContent() {
                 {!locked && (
                   <span className={`mr-auto text-xs ${ok && after < QUOTA_TARGET ? 'text-warning-500' : 'text-gray-600'}`}>
                     {reason ?? `开炼后定额储备 ${after}/${QUOTA_TARGET}${after < QUOTA_TARGET ? ' · 需补足' : ''}`}
+                    {used && <span className="block text-warning-500">将用掉委托材料 {used}</span>}
                     {ok && after === QUOTA_TARGET && <span className="block text-warning-500">{quotaProtected(g.day) ? '刚好达标，宗门护仓至月末。' : '刚好达标，留意灵雀偷食，可多留一两株。'}</span>}
                   </span>
                 )}

@@ -112,6 +112,44 @@ describe('首轮修行与当前要事', () => {
     expect(journeyGuidance(game).tips.at(-1)?.text).toContain('材料已备齐')
   })
 
+  it('杂交委托缺种可按配方补种，已有种子或田中预计足量时不再催配对', () => {
+    const g = createInitialState(14)
+    g.realm = 9
+    g.codex.xuelu.unlocked = true
+    g.commissions.active = { id: 'hybrid', herb: 'xuelu', count: 1, reward: { kind: 'stones', amount: 80 } }
+    const tip = () => journeyGuidance(g).tips.find(t => t.id === 'commission')!.text
+    expect(tip()).toContain('赤髓参与凝露花在相邻灵田相融取种')
+    g.seeds.xuelu = 1
+    expect(tip()).not.toContain('取种')
+    g.seeds.xuelu = 0
+    Object.assign(g.fields[0], { herb: 'xuelu', status: 'growing', curYield: 2 })
+    expect(tip()).toContain('田中预计 2 株')
+    expect(tip()).not.toContain('取种')
+    g.fields[0].curYield = 0
+    g.fields[1].status = 'confiscated'
+    expect(tip()).toContain('赎回')
+  })
+
+  it('闲时只推有库存的委托，优先能留足定额的选项，接取后区分在田与入仓', () => {
+    const g = createInitialState(1)
+    g.day = 31
+    g.inventory.qingling = 19
+    g.commissions.offers = [
+      { id: 'large', herb: 'qingling', count: 10, reward: { kind: 'stones', amount: 40 } },
+      { id: 'small', herb: 'qingling', count: 4, reward: { kind: 'contribution', amount: 8 } },
+    ]
+    expect(journeyGuidance(g).tips[0].text).toContain('贡献 +8。交付后仍够缴定额')
+    g.commissions.acceptedThisMonth = true
+    expect(journeyGuidance(g).tips).toEqual([])
+    g.commissions.active = g.commissions.offers[0]
+    expect(journeyGuidance(g).tips[0].text).toContain('交付后定额还差 6 当量，可跨月交付')
+    g.inventory.qingling = 7
+    Object.assign(g.fields[0], { status: 'growing', herb: 'qingling', curYield: 6 })
+    g.gongfa = 3
+    expect(journeyGuidance(g).tips[0].text).toContain('青灵草 3 株（田中预计 7 株）')
+    expect(dispatch(g, { type: 'COMMISSION_DELIVER' }).reason).toBe('NO_HERB')
+  })
+
   it('旧档迁移保留数据但不强制引导，新版脏值拒绝', () => {
     const game = createInitialState(1)
     game.resources.stones = 123

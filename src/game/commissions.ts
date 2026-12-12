@@ -3,6 +3,7 @@
 // 接取/交付/放弃为 0 AP 引擎动作。定额储备不在快照单列：视图用 convertRate 对 inventory 求合计（与大殿定额面板 QuotaPanel 同口径）。
 import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, seasonOf } from './constants'
 import { convertRate, monthOf, quotaConverted, sellPrice } from './economy'
+import { harvestYield } from './farming'
 import { addLog } from './log'
 import type { Rng } from './rng'
 import type { CommissionOffer, CommissionReward, CommissionsState, GameState, HerbId, ReasonCode } from './types'
@@ -123,6 +124,20 @@ export function abandon(s: GameState): ReasonCode | null {
 // 与旧单草委托共用展示和扣减口径。
 export function offerItems(offer: CommissionOffer): { herb: HerbId; count: number }[] {
   return [{ herb: offer.herb, count: offer.count }, ...(offer.extra ? [offer.extra] : [])]
+}
+
+// 田中预计产量只用于判断下一茬种什么，交付仍只认可已入仓的库存。
+export function commissionGaps(s: GameState) {
+  if (!s.commissions.active) return []
+  return offerItems(s.commissions.active).map(({ herb, count }) => {
+    const missing = count - s.inventory[herb]
+    const growing = s.fields.filter(f => f.herb === herb && (f.status === 'growing' || f.status === 'mature'))
+    const expected = growing.reduce((sum, f) => sum + harvestYield(f.curYield ?? 0, s.gongfa), 0)
+    // 曾发现的杂交草缺种时，回到已解锁的配方，坊市不出售这类种子。
+    const parents = missing > expected && !s.seeds[herb] && s.codex[herb].unlocked
+      ? HYBRIDS.find(recipe => recipe.id === herb)?.parents : undefined
+    return { herb, missing, expected, parents }
+  }).filter(item => item.missing > 0)
 }
 
 // 接取前后共用相同的仓库快照。缺料时不展示无法执行的负数余额。

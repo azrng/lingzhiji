@@ -3,8 +3,8 @@
 // 结果轨迹（meditateRunInfo，走引擎 runMeditationBatch 同一管线，与真实落盘确定性一致）。
 // 原型阶段的 Fake 与三态演示已随接引擎移除；引擎态恒有效，原型「存档异常」态不再存在。
 // T54 修订：入定闭关灵泉阵护田（不缺水）+ 闭关纳灵（每满 3 天聚 1 灵气），预演随之去掉缺水风险行。
-import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS } from './constants'
-import { dayInMonth, monthOf } from './economy'
+import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET } from './constants'
+import { dayInMonth, monthOf, quotaConverted, quotaProtected } from './economy'
 import { runMeditationBatch, type MeditateRunInfo } from './engine'
 import { effDays, harvestStatus } from './farming'
 import { qiCap } from './progression'
@@ -84,26 +84,38 @@ export function accelerationBlock(g: GameState) {
   return g.ap ? `请先收获 ${ready.join('、')} 号田` : '请先进入次日恢复行动力，再收获成熟灵草'
 }
 
-// 玩家和模拟器共用停止规则。提前停止时重新按实际天数预演，避免把后续事件的收益算进来。
-export function accelerationPlan(g: GameState) {
+// 短加速保留原有三天跨度。等待收成时跳过单独成熟的父本，按实际日结检查可收获状态。
+export function accelerationPlan(g: GameState, mode: 'short' | 'harvest' = 'short') {
   if (accelerationBlock(g)) return null
-  const span = Math.min(3, MONTH_DAYS - 1 - dayInMonth(g.day))
-  const preview = meditateRunInfo(g, span)
+  const wait = mode === 'harvest' && g.fields.some(f => f.status === 'growing')
+  const untilPrep = MONTH_DAYS - 1 - dayInMonth(g.day)
+  const span = wait ? untilPrep : Math.min(3, untilPrep)
+  const draft = structuredClone(g)
+  const stops: string[] = []
+  const preview = runMeditationBatch(draft, createRng(draft.rngState), span, (state, step) => {
+    if (step.pendingChoice) stops.push('出现待决机缘')
+    if (state.alchemy.brewing?.doneDay === state.day) stops.push('丹成可领')
+    if (state.pendingTomorrow.infusionDouble && (wait || g.pendingTomorrow.infusionCharm)) stops.push('灌注翻倍')
+    if (step.matured.length && (!wait || harvestStatus(state.fields).ready.length)) stops.push('灵草成熟')
+    if (wait) {
+      if (g.tribulation.status === 'none' && state.tribulation.status === 'pending') stops.push('雷云压顶')
+      if (!quotaProtected(state.day - 1) && quotaProtected(state.day) && quotaConverted(state.inventory) < QUOTA_TARGET) {
+        stops.push('月末将近，定额未足')
+      }
+    }
+    return stops.length > 0
+  })
   if (!preview) return null
-  const doneDay = g.alchemy.brewing?.doneDay
-  const stop = preview.perDay.find(day => day.matured.length ||
-    (doneDay && doneDay > g.day && day.day >= doneDay) ||
-    day.pendingChoice)
-  let reason = dayInMonth(g.day) + span === MONTH_DAYS - 1 ? '接近月末' : '已达单次上限'
-  if (stop) {
-    if (stop.matured.length) reason = '灵草成熟'
-    else if (doneDay && doneDay > g.day && stop.day >= doneDay) reason = '丹成可领'
-    else reason = '出现待决机缘'
+  const days = preview.advancedDays
+  const reason = stops.join('、') || (days === untilPrep ? '接近月末' : '已达单次上限')
+  const due = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY)
+  const { ready, waiting, paired } = harvestStatus(draft.fields)
+  const remaining = MEDITATE_QI_EVERY - draft.meditationDays
+  return {
+    days, reason, remaining, monthDay: preview.newMonthDay,
+    qiGain: preview.qiGain, capped: due > 0 && !preview.qiGain, overflow: due - preview.qiGain,
+    ready, waiting, paired,
   }
-  const days = stop?.dayOffset ?? span
-  const actual = days === span ? preview : meditateRunInfo(g, days)!
-  const remaining = MEDITATE_QI_EVERY - ((g.meditationDays + days) % MEDITATE_QI_EVERY)
-  return { days, reason, remaining, qiGain: actual.qiGain, capped: g.meditationDays + days >= MEDITATE_QI_EVERY && !actual.qiGain }
 }
 
 // 结果轨迹：在状态副本上跑引擎同一条入定管线（mulberry32 由 rngState 播种，确定性一致）；

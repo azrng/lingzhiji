@@ -226,7 +226,7 @@ function simDay(s: GameState, strat: Strategy, rng: ReturnType<typeof createRng>
   }
   // 与清点面板使用相同的整数株组合，避免模拟器额外损耗库存。
   if (s.phase === 'quota') {
-    const plan = autofillQuotaPlan(s.inventory)
+    const plan = autofillQuotaPlan(s)
     const pay = quotaConverted(plan) >= QUOTA_TARGET
     act({ type: 'QUOTA_RESOLVE', pay, plan })
   }

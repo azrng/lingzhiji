@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { effDays, firstMutationRemaining, hybridSeedCount, mutationStories, plantingQi, seasonalMutation } from '../game/farming'
 import { FIRST_MUTATION_AT, HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATIONS, MUTATION_RATE, REALM_NAMES, SEASONS } from '../game/constants'
+import { receivedLetters, REPLY_TOTAL } from '../game/storyLetters'
 import { convertRate, sellPrice } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -16,6 +17,7 @@ export default function CodexContent() {
   const mutated = HERBS.filter((h) => g.codex[h.id].mutants > 0).length
   const stories = mutationStories(g).sort((a, b) =>
     Number(g.codex[b.hybrid].unlocked) - Number(g.codex[a.hybrid].unlocked) || a.missing.length - b.missing.length)
+  const letters = receivedLetters(g)
   const foundHybrids = HYBRIDS.filter((h) => g.codex[h.id].unlocked).length
   const raisedHybrids = HYBRIDS.filter((h) => g.codex[h.id].harvested > 0).length
   // 按境界分组（ realms 0-8 升序，空组不显示）
@@ -23,15 +25,15 @@ export default function CodexContent() {
   // 杂交组按境界排在列表最底部，有解锁条目时从计数行一键滚过去，省得每次翻到底
   const hybridRealm = HERBS.find((h) => h.hybrid)?.realm
   const hybridGroupRef = useRef<HTMLDivElement>(null)
-  function showStories() {
-    const group = hybridGroupRef.current
-    const list = group?.parentElement
-    if (!group || !list) return
-    // 只在图鉴里翻到杂交组，尽量保留洞府页签和进度在视野内。
+  const repliesRef = useRef<HTMLElement>(null)
+  function showGroup(target: HTMLElement | null) {
+    const list = target?.parentElement
+    if (!target || !list) return
+    // 只在图鉴里翻到目标，尽量保留洞府页签和进度在视野内。
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-    group.focus({ preventScroll: true })
+    target.focus({ preventScroll: true })
     list.scrollIntoView({ block: 'nearest', behavior })
-    list.scrollTo({ top: list.scrollTop + group.getBoundingClientRect().top - list.getBoundingClientRect().top, behavior })
+    list.scrollTo({ top: list.scrollTop + target.getBoundingClientRect().top - list.getBoundingClientRect().top, behavior })
   }
 
   return (
@@ -42,8 +44,10 @@ export default function CodexContent() {
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
         <span>杂交灵植：发现 {foundHybrids}/{HYBRIDS.length} · 已培育 {raisedHybrids}/{HYBRIDS.length}</span>
+        {letters.length > 0 && <button type="button" onClick={() => showGroup(repliesRef.current)}
+          className="min-h-11 text-xs text-gold-ink underline underline-offset-2">读回信 {letters.length}/{REPLY_TOTAL}</button>}
         {foundHybrids > 0 && (
-          <button type="button" onClick={showStories}
+          <button type="button" onClick={() => showGroup(hybridGroupRef.current)}
             title="查看杂交灵植和异株故事" className="min-h-11 text-xs text-primary-700 underline underline-offset-2">查看故事 {stories.filter(item => item.text).length}/{stories.length}</button>
         )}
       </p>
@@ -58,6 +62,17 @@ export default function CodexContent() {
             </div>
           </div>
         ))}
+        {letters.length > 0 && (
+          <section ref={repliesRef} tabIndex={-1} aria-label="山中回信" className="space-y-2">
+            {letters.map(letter => (
+              <article key={`${letter.art}-${letter.number}`} className="rounded-xl bg-gray-100 px-3 py-3">
+                <h4 className="text-sm font-medium text-gold-ink">{letter.sender} · 第 {letter.number} 封回信</h4>
+                <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{letter.reply}</p>
+                <p className="mt-1 text-right text-xs text-gray-600">《{letter.title}》</p>
+              </article>
+            ))}
+          </section>
+        )}
       </div>
       <p className="text-xs text-gray-600 mt-4">每株有 {MUTATION_RATE * 100}% 概率变异。同种灵植累计收获 {FIRST_MUTATION_AT} 株必出首次变异，灵田异变可提前获得。</p>
       {g.realm >= 9 && mutated < HERBS.length && (

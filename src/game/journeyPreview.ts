@@ -1,7 +1,7 @@
 import type { FirstJourney, JourneyTip } from './journey'
 
 export type PreviewScene = 'field' | 'library' | 'market' | 'cave'
-export type PreviewPreset = 'first' | 'growing' | 'mature' | 'busy' | 'foundation-seed' | 'foundation-no-seed' | 'mutants'
+export type PreviewPreset = 'first' | 'growing' | 'mature' | 'busy' | 'foundation-seed' | 'foundation-no-seed' | 'mutants' | 'letter'
 
 export interface JourneyPreviewState {
   scene: PreviewScene
@@ -33,12 +33,14 @@ export const journeyPreviewService: JourneyPreviewService = {
   create: (preset) => ({
     scene: 'field',
     step: preset === 'growing' ? 2 : preset === 'mature' ? 3 : preset === 'busy' ? 4 : 1,
-    skipped: preset === 'busy' || preset === 'mutants' || preset.startsWith('foundation'),
+    skipped: preset === 'busy' || preset === 'mutants' || preset === 'letter' || preset.startsWith('foundation'),
     matureCount: preset === 'busy' ? 2 : preset === 'mature' ? 1 : 0,
     tips: preset === 'busy' ? [
       { id: 'mature', text: '2 块灵田已成熟，等待收获。', action: '查看灵田' },
       { id: 'quota', text: '距月末 9 天，定额还差 5 当量。', action: '查看定额' },
       { id: 'commission', text: '委托还差凝露花 2 株（田中预计 3 株）。', action: '查看委托' },
+    ] : preset === 'letter' ? [
+      { id: 'commission', text: '山脚学塾来信求宵光花 ×1 + 玄参 ×1，可跨月准备。回信 0/10。', action: '查看来信' },
     ] : preset === 'mutants' ? [
       { id: 'field', text: '异株已收集 8/20。在 1 号肥沃田种下青灵草，这茬必出变异。收获异株后可读《窗前四季》。', action: '查看灵田' },
     ] : preset === 'mature' ? [{ id: 'mature', text: '1 块灵田已成熟，等待收获。', action: '查看灵田' }] : [],
@@ -66,6 +68,9 @@ export const journeyPreviewService: JourneyPreviewService = {
       return { ...state, matureCount, tips, notice: '模拟收获完成。' }
     }
     if (action === 'quota') return { ...state, notice: '本月定额 15 当量，库存 10 当量。宗门已开始护仓，灵雀和散修只能取走多余灵草。' }
+    if (action === 'commission' && state.tips.some(t => t.action === '查看来信')) {
+      return { ...state, scene: 'library', notice: '山脚学塾 · 初信。送达另付 200 灵石、8 心得，可跨月准备。回信可到洞府图鉴重读。' }
+    }
     if (action === 'commission') return { ...state, scene: 'library', notice: '模拟委托：还需凝露花 2 株。' }
     if (action === 'codex') return { ...state, foundation: false, scene: 'cave', notice: '洞府图鉴可查看已发现的灵植、异株小记与已解锁的故事。' }
     if (action === 'continue') return { ...state, foundation: false, scene: 'field', notice: '筑基后可继续经营灵田。' }

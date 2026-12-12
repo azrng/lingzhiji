@@ -286,6 +286,8 @@ export const MUTATIONS: Record<HerbId, { name: string; note: string }> = {
 }
 export const STORY_COST = { stones: 1000, insight: 50, contribution: 30 }
 export const STORY_EXP = 80
+export const LETTER_COST = { stones: 200, insight: 8 }
+export const LETTER_QI = 4
 // 每篇记在第一种杂交草的图鉴下，后三种为它的两种父本和一位山中邻居。
 export const MUTATION_STORIES: { art: StoryArt; perk: string; herbs: [HerbId, HerbId, HerbId, HerbId]; title: string; text: string }[] = [
   {

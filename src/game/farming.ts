@@ -121,7 +121,10 @@ export function plantEstimate(s: GameState, field: Field, herb: HerbId) {
   const yieldCount = harvestYield(units, s.gongfa) + (guaranteed ? 1 : 0)
   const price = sellPrice(s, herb)
   const value = yieldCount * price
-  return { units, season, shade, yieldCount, price, value, guaranteed, fertility: nextFertility(field, herb), net: def.hybrid ? null : value - seedPrice(s, herb) }
+  // 灵露最多催到还差一天成熟，未用完的留给下一块田。
+  const days = effDays(herb, s.gongfa)
+  const dew = Math.min(s.letterDew, days - 1)
+  return { units, season, shade, dew, days: days - dew, yieldCount, price, value, guaranteed, fertility: nextFertility(field, herb), net: def.hybrid ? null : value - seedPrice(s, herb) }
 }
 
 export function plantingQi(s: GameState, herb: HerbId) {
@@ -144,12 +147,13 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   const qi = plantingQi(s, herb)
   if (s.resources.qi < qi) return 'NO_QI'
   if (s.seeds[herb] < 1) return 'NO_SEED'
-  const { season: sAdj, shade: aAdj, units, guaranteed } = plantEstimate(s, field, herb)
+  const { season: sAdj, shade: aAdj, units, guaranteed, dew, days } = plantEstimate(s, field, herb)
   s.resources.qi -= qi
   s.seeds[herb] -= 1
   field.status = 'growing'
   field.herb = herb
-  field.progress = 0
+  field.progress = dew
+  s.letterDew -= dew
   // 产量三源修正（farming-depth.md §3.2）：地力 + 物候 + 邻作，播种时快照，最低 1
   field.shadeBoost = aAdj > 0
   field.curYield = units
@@ -160,6 +164,7 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   delete field.refundSeed
   // 修正来源附注（教学口径：让玩家看见为什么多一株/少一株）
   const notes: string[] = []
+  if (dew) notes.push(`灵露催长 ${dew} 天`)
   if (guaranteed) notes.push('肥沃田应季换种，收获必出变异')
   if (qi < def.qi) notes.push('筑基圆满省 1 灵气')
   if (!def.allSeason) notes.push(sAdj > 0 ? '当令 +1' : sAdj === 0 ? '窗前四季 · 反季免减产' : '反季 −1')
@@ -170,7 +175,7 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
     kind: 'action',
     icon: '🌱',
     title: `播种 · ${def.name}`,
-    text: `${fieldId} 号田，需 ${effDays(herb, s.gongfa)} 天成熟${notes.length ? `（${notes.join('，')}）` : ''}`,
+    text: `${fieldId} 号田，需 ${days} 天成熟${notes.length ? `（${notes.join('，')}）` : ''}`,
   })
   return null
 }

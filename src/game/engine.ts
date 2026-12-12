@@ -42,6 +42,8 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     realm: 0,
     gongfa: 1,
     storyArts: [],
+    storyReplies: [],
+    letterDew: 0,
     fields: Array.from({ length: INITIAL.fields }, (_, i) => ({ id: i + 1, status: 'empty' as const, fertility: 1 })),
     seeds: { ...INITIAL.seeds },
     inventory: Object.fromEntries(HERBS.map((h) => [h.id, 0])) as GameState['inventory'],

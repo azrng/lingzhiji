@@ -13,6 +13,7 @@ const PRESETS: { id: PreviewPreset; label: string }[] = [
   { id: 'foundation-seed', label: '筑基 · 有种' },
   { id: 'foundation-no-seed', label: '筑基 · 无种' },
   { id: 'mutants', label: '筑基 · 异株' },
+  { id: 'letter', label: '五篇 · 来信' },
 ]
 
 const SCENES: { id: PreviewScene; label: string }[] = [
@@ -43,8 +44,8 @@ export default function JourneyPrototype() {
         </aside>
         <header className="rounded-3xl border border-primary-200 bg-gray-50/95 px-5 py-4 shadow-lg">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div><span className="font-serif text-2xl tracking-widest text-primary-900">灵植记</span><span className="ml-4 text-sm text-gray-600">入宗第 {preset === 'mutants' ? 9 : 1} 月 · 第 {preset === 'busy' ? 21 : 1} 天</span></div>
-            <div className="text-sm text-gray-700">{preset === 'mutants' ? '筑基后期' : preset.startsWith('foundation') ? '筑基初期' : '练气一层'}　灵石 50　灵气 {state.step === 0 ? '0' : '1'}　贡献 0</div>
+            <div><span className="font-serif text-2xl tracking-widest text-primary-900">灵植记</span><span className="ml-4 text-sm text-gray-600">入宗第 {preset === 'letter' ? 27 : preset === 'mutants' ? 9 : 1} 月 · 第 {preset === 'busy' ? 21 : 1} 天</span></div>
+            <div className="text-sm text-gray-700">{preset === 'letter' ? '筑基圆满' : preset === 'mutants' ? '筑基后期' : preset.startsWith('foundation') ? '筑基初期' : '练气一层'}　灵石 50　灵气 {state.step === 0 ? '0' : '1'}　贡献 0</div>
           </div>
         </header>
         <nav aria-label="场景" className="my-4 flex flex-wrap gap-2">

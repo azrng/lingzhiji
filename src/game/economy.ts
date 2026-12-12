@@ -1,6 +1,6 @@
 // 经济（economy.md）：坊市买卖、应急领种、月末定额与欠缴；在 engine 克隆的 draft 上就地修改
 import {
-  CHARMS, HERB_BY_ID, HERBS, MARKET_EVENT_BY_ID, MONTH_DAYS, MUTATION_STORIES, STORY_COST, QUOTA_FAIL_CONTRIBUTION,
+  CHARMS, HERB_BY_ID, HERBS, LETTER_COST, MARKET_EVENT_BY_ID, MONTH_DAYS, MUTATION_STORIES, STORY_COST, QUOTA_FAIL_CONTRIBUTION,
   QUOTA_FAIL_STONES, QUOTA_TARGET, REDEEM_COST, SCROLL_INSIGHT, SCROLL_PRICE,
   SEED_DISCOUNT_REALM, seasonOf, topRealmHerb, type CharmKind,
 } from './constants'
@@ -65,6 +65,7 @@ export function buySeed(s: GameState, herb: HerbId): ReasonCode | null {
 }
 
 export function scrollUnneeded(s: GameState) {
+  if (s.commissions.active?.reward.kind === 'qi') return s.resources.insight >= LETTER_COST.insight
   return s.gongfa >= 5 && s.resources.insight >= (MUTATION_STORIES.length - s.storyArts.length) * STORY_COST.insight
 }
 

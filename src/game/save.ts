@@ -1,7 +1,9 @@
 // 存档（save.md）：版本校验、Base64 导码、损坏恢复。
 // 存档读写默认使用 localStorage，测试可传入内存实现。
 import { realDayIndex } from './clock'
-import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, MUTATION_STORIES, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LETTER_QI, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, MUTATION_STORIES, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { monthOf } from './economy'
+import { letterOffer, REPLY_TOTAL } from './storyLetters'
 import { storyForStudy } from './progression'
 import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
@@ -10,7 +12,7 @@ import { BEAST_PATHS, type EncounterId, type GameState, type HerbId, type Reason
 import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 19
+export const SAVE_VERSION = 20
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -153,7 +155,7 @@ function validOffer(o: unknown): boolean {
   const r = reward as Record<string, unknown>
   const amountOk = nonNegInt(r.amount) && (r.amount as number) >= 1
   return (
-    isStr(x.id) && (x.id as string).length > 0 &&
+    isStr(x.id) && (x.id as string).length > 0 && !(x.id as string).startsWith('letter-') &&
     isHerbId(x.herb) && nonNegInt(x.count) && (x.count as number) >= 1 &&
     (x.extra === undefined || (typeof x.extra === 'object' && x.extra !== null &&
       isHerbId((x.extra as Record<string, unknown>).herb) && (x.extra as Record<string, unknown>).herb !== x.herb &&
@@ -162,6 +164,30 @@ function validOffer(o: unknown): boolean {
       ? amountOk
       : r.kind === 'seed' && isHerbId(r.herb) && amountOk)
   )
+}
+
+// 先验证篇目与收信次序，再按接取时的月份还原来信。跨月不用本月的材料覆盖旧单。
+function validReplies(g: GameState): boolean {
+  const ids = g.storyReplies
+  const size = MUTATION_STORIES.length
+  if (!Array.isArray(ids) || ids.length > REPLY_TOTAL || (ids.length && g.storyArts.length !== size)) return false
+  // 第二个月才开放，跨月交付占用的是接取当月的名额。
+  const currentMonth = monthOf(g.day)
+  const slots = Math.max(0, currentMonth - (g.commissions.acceptedThisMonth ? 1 : 2))
+  if (ids.length > slots) return false
+  if (!nonNegInt(g.letterDew) || g.letterDew > LETTER_QI || (!ids.length && g.letterDew > 0)) return false
+  if (!ids.every(art => g.storyArts.includes(art))) return false
+  if (new Set(ids.slice(0, size)).size + new Set(ids.slice(size)).size !== ids.length) return false
+  const active = g.commissions.active
+  if (active == null || validOffer(active)) return true
+  if (active.reward?.kind !== 'qi') return false
+  const { month, amount, art } = active.reward
+  if (!Number.isSafeInteger(month) || month < ids.length + 2 || month > currentMonth) return false
+  if ((month === currentMonth) !== g.commissions.acceptedThisMonth) return false
+  const original = letterOffer(g, month)
+  return !!original && original.reward.kind === 'qi' && original.reward.amount === amount && original.reward.art === art &&
+    active.id === original.id && active.herb === original.herb && active.count === original.count &&
+    active.extra?.herb === original.extra?.herb && active.extra?.count === original.extra?.count
 }
 
 function encounterSpent(game: GameState, id: EncounterId): boolean {
@@ -201,7 +227,6 @@ export function validate(game: unknown): ReasonCode | null {
     Array.isArray(g.commissions.offers) && g.commissions.offers.length <= 2 &&
     g.commissions.offers.every(validOffer) &&
     isBool(g.commissions.acceptedThisMonth) &&
-    (g.commissions.active === null || g.commissions.active === undefined || validOffer(g.commissions.active)) &&
     // 奇遇三类状态（v7，encounters.md §3.5）+ 挂起机缘（v10，encounter-choices.md §3.5）：
     // 入队 id 白名单、冷却键值合法、传说限次记录无重复；挂起只存 id 且必须是选项表内的特殊/传说档
     typeof g.encounter === 'object' && g.encounter !== null &&
@@ -232,7 +257,7 @@ export function validate(game: unknown): ReasonCode | null {
     // 已校验所有图鉴条目，再核对参悟资格，防止空缺或损坏的图鉴导致读取异常。
     Array.isArray(g.storyArts) && g.storyArts.length <= MUTATION_STORIES.length &&
     new Set(g.storyArts).size === g.storyArts.length &&
-    g.storyArts.every(art => !!storyForStudy(g, art)) &&
+    g.storyArts.every(art => !!storyForStudy(g, art)) && validReplies(g) &&
     // 炼丹炉位（v10，DES-LINGZHIJI-ALCHEMY-001 §3.4）：空或 { 丹方白名单, 成丹日正整数 }。
     // doneDay 不做 ≥ day 下限校验：成丹后可多日不领（doneDay < day 是合法挂起态），硬校验会误杀存档
     typeof g.alchemy === 'object' && g.alchemy !== null &&
@@ -700,6 +725,10 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
   // 图鉴按既有记录直接开放阅读，旧档从未主动参悟，不自动扣费或发奖。
   (data) => data.version === 18
     ? { ...data, version: 19, game: { ...data.game, storyArts: [] } }
+    : data,
+  // 来信由真实交付解锁，旧档不回推，不改普通委托或已有故事。
+  (data) => data.version === 19
+    ? { ...data, version: 20, game: { ...data.game, storyReplies: [], letterDew: 0 } }
     : data,
 ]
 

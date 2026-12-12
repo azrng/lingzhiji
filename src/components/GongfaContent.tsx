@@ -1,5 +1,6 @@
 import { GONGFA_COST, GONGFA_NAMES, HERB_BY_ID, REDEEM_COST, STORY_COST, STORY_EXP } from '../game/constants'
 import { mutationStories } from '../game/farming'
+import { REPLY_TOTAL } from '../game/storyLetters'
 import { studyShortfall } from '../game/progression'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, HerbSprite } from './ui'
@@ -31,6 +32,9 @@ export default function GongfaContent() {
           <span className="text-sm text-primary-800">灌注基础推进 2 天</span>
           <span role="status" className="text-sm text-gold-ink">{finished ? '五篇融会贯通' : `已参悟 ${g.storyArts.length}/${stories.length} 篇`}</span>
         </div>
+        {finished && <p className="mt-2 text-sm text-primary-800">
+          {g.storyReplies.length === REPLY_TOTAL ? '十封回信已收齐，可到洞府图鉴重读。' : `可在委托页接取山中来信，回信收录在洞府图鉴（${g.storyReplies.length}/${REPLY_TOTAL}）。`}
+        </p>}
         {!finished && <div className="mt-2 space-y-1 text-xs leading-5 text-gray-700">
           <p>洞府图鉴每集齐一篇即可参悟，修为 +{STORY_EXP}，该篇效果永久生效。</p>
           <p id="story-cost" className="text-primary-800">每篇消耗 <b>{STORY_COST.stones} 灵石 · {STORY_COST.insight} 心得 · {STORY_COST.contribution} 贡献</b></p>

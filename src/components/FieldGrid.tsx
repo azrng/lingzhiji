@@ -40,6 +40,7 @@ export default function FieldGrid() {
           灵田 {g.fields.length} / {FIELD_CAP[g.realm]} · 生长 {growing} · 待收 {ready.length}{waiting.length > 0 && ` · 待相融 ${waiting.length}`}
         </div>
       </div>
+      {g.letterDew > 0 && <p className="mb-3 text-sm text-primary-800">灵露 {g.letterDew} 滴 · 下次播种时自动催长</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {g.fields.map((f) => (
           <FieldCard key={f.id} fid={f.id} onPlant={() => setPlanting(f.id)} />
@@ -284,7 +285,8 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
               </div>
             )}
             <div className="mt-1 text-xs leading-5 text-gray-600">
-              灵气 {qi}{qi < h.qi && '（已减 1）'} · {effDays(h.id, g.gongfa)} 天 · 单价 {estimate.price} 灵石
+              灵气 {qi}{qi < h.qi && '（已减 1）'} · {estimate.days} 天 · 单价 {estimate.price} 灵石
+              {estimate.dew > 0 && <div className="text-primary-700">已计入灵露催长 {estimate.dew} 天 · 余 {g.letterDew - estimate.dew} 滴</div>}
               {unlocked && <div className="font-medium text-primary-800">
                 预计 {estimate.yieldCount} 株 · {estimate.net === null ? `市值 ${estimate.value}` : `净收 ${estimate.net}`} 灵石
               </div>}
@@ -327,6 +329,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
         <p className="text-xs text-gray-600">
           {['贫瘠', '常沃', '肥沃'][field.fertility]} · 净收按现价扣除一颗种子成本，未计随机增减。
         </p>
+        {g.letterDew > 0 && <p className="text-xs leading-5 text-primary-800">灵露 {g.letterDew} 滴，每滴催长一天。至少留一天成熟，剩余灵露保留。</p>}
         {g.realm >= 9 && listed.some(h => !g.codex[h.id].mutants) && (
           <p className="text-xs leading-5 text-primary-800">
             {field.fertility === 2

@@ -2,6 +2,7 @@ import { commissionGaps, offerPreview, offerText, offerRewardText } from './comm
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
+import { letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
 import { meditationQi } from './progression'
 import type { GameState } from './types'
 
@@ -74,6 +75,7 @@ function commissionTip(g: GameState): JourneyTip | null {
   const { active, offers, acceptedThisMonth } = g.commissions
   if (active) {
     const gaps = commissionGaps(g)
+    const letter = letterDetails(g, active)
     const detail = gaps.map(({ herb, missing, expected }) =>
       `${HERB_BY_ID[herb].name} ${missing} 株${expected ? `（田中预计 ${expected} 株）` : ''}`).join('、')
     const parents = gaps.find(item => item.parents)?.parents
@@ -82,11 +84,21 @@ function commissionTip(g: GameState): JourneyTip | null {
       const help = missingPairTip(g) ?? `让${names}在相邻灵田相融取种。`
       return { id: 'commission', text: `委托还差${detail}。${help}`, action: '查看委托' }
     }
+    if (letter?.missing && !detail) {
+      const hint = !letter.missingInsight ? '可在坊市出售余粮。'
+        : letter.scrollGap ? '可做功课或炼凝神丹，灵石不足时可出售余粮。' : '可在委托页补买残卷，也可做功课或炼凝神丹。'
+      return { id: 'commission', text: `${letter.sender}的灵植已备齐，另差 ${letter.missing}。${hint}`, action: '查看委托' }
+    }
     const after = offerPreview(g, active).after
     const advice = after !== null && after < QUOTA_TARGET ? `交付后定额还差 ${QUOTA_TARGET - after} 当量，可跨月交付。` : '可以交付。'
     return { id: 'commission', text: detail ? `委托还差${detail}。` : `委托材料已备齐，${advice}`, action: '查看委托' }
   }
   if (acceptedThisMonth) return null
+  const letter = letterOffer(g)
+  if (letter && g.storyReplies.length < REPLY_TOTAL) {
+    const details = letterDetails(g, letter)!
+    return { id: 'commission', text: `${details.sender}来信求${offerText(letter)}，可跨月准备。回信 ${g.storyReplies.length}/${REPLY_TOTAL}。`, action: '查看来信' }
+  }
   // 闲时提示能用现货完成的委托，优先选留得住定额的那一份。
   const ready = offers.flatMap(offer => {
     const { after } = offerPreview(g, offer)

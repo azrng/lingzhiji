@@ -79,7 +79,7 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
   await expect(records.getByText('100%', { exact: true })).toHaveCount(2)
 
   const save: SaveData = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY)
-  expect(save.version).toBe(19)
+  expect(save.version).toBe(20)
   expect(save.game.meditationDays).toBe(0)
   expect(save.game.characterId).toBe(oldSave.character)
   expect(save.game.resources).toEqual(oldSave.resources)

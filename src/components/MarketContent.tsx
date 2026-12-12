@@ -107,9 +107,11 @@ export default function MarketContent() {
           })}
           <div className="flex items-center gap-3 bg-gray-100 rounded-xl px-3 py-2.5">
             <Sprite sheet="market-goods-sheet.webp" cols={4} rows={2} col={2} row={1} size={38} />
-            <div className="flex-1" title="心得用于功法进阶和参悟图鉴故事">
+            <div className="flex-1" title="心得用于功法进阶、参悟故事和山中来信">
               <div className="text-sm font-medium text-gray-800">功法残卷</div>
-              <div className="text-xs text-gray-500">{scrollUnneeded(g) ? (g.storyArts.length === MUTATION_STORIES.length ? '五篇已参悟，无需再购' : '心得已够参悟余下篇目') : `${SCROLL_PRICE} 灵石 · 打开后心得 +${SCROLL_INSIGHT}`}</div>
+              <div className="text-xs text-gray-500">{scrollUnneeded(g)
+                ? (g.commissions.active?.reward.kind === 'qi' ? '心得已够交付来信' : g.storyArts.length === MUTATION_STORIES.length ? '五篇已参悟，无需再购' : '心得已够参悟余下篇目')
+                : `${SCROLL_PRICE} 灵石 · 打开后心得 +${SCROLL_INSIGHT}`}</div>
             </div>
             <Btn className="!py-1.5" disabled={scrollUnneeded(g) || g.resources.stones < SCROLL_PRICE} onClick={() => act({ type: 'BUY_SCROLL' })}>购买</Btn>
           </div>

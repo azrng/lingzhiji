@@ -6,7 +6,7 @@ import { scrollUnneeded } from '../economy'
 import { hybridSeedCount, mutationStories, plantEstimate } from '../farming'
 import { accelerationPlan, meditatePreview } from '../meditate'
 import { canStudyAny, qiCap } from '../progression'
-import { applyMigrations, exportCode, importCode, validate, type SaveData } from '../save'
+import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate, type SaveData } from '../save'
 import type { GameState, StoryArt } from '../types'
 
 function master() {
@@ -178,7 +178,7 @@ describe('异株参悟', () => {
     const old = JSON.parse(JSON.stringify(g))
     delete old.storyArts
     const migrated = applyMigrations({ version: 18, savedAt: 1, game: old } as SaveData)
-    expect(migrated).toEqual({ version: 19, savedAt: 1, game: g })
+    expect(migrated).toEqual({ version: SAVE_VERSION, savedAt: 1, game: g })
     expect(validate(migrated.game)).toBeNull()
     for (const storyArts of [null, undefined, 'night', ['bad'], ['night', 'night'], [0], [{}]]) {
       expect(validate({ ...g, storyArts })).toBe('BAD_SHAPE')

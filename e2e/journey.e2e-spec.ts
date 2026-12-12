@@ -801,7 +801,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 库存 0：交付缺口禁用；放弃不扣库存，本月资格已消耗
     await expect(library.getByRole('button', { name: '交付', exact: true })).toBeDisabled()
     await clickButton(library.getByRole('button', { name: '放弃委托' }))
-    await expect(library.getByText('本月委托已接取（资格已消耗）· 下月刷新新委托')).toBeVisible()
+    await expect(library.getByText('本月已接过委托，下月可再接。')).toBeVisible()
 
     // 二次注入：重置接取资格并补足库存，验证交付闭环（引擎月度限制不放宽，仅测试注入）
     await page.evaluate((key) => {
@@ -827,6 +827,75 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(quizDialog.getByText('今日功课')).toBeVisible()
     await clickButton(quizDialog.getByRole('button', { name: '关闭任务堂' }))
     await expect(quizDialog).toBeHidden()
+  })
+
+  test('山中来信从旧档接取，补买保留送达费用，重读回信后用灵露播种', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.version = 19
+      const g = data.game
+      delete g.storyReplies
+      delete g.letterDew
+      Object.assign(g, { day: 31, rngState: 1, realm: 9, cultivation: 3324, milestoneShown: true, gongfa: 5 })
+      g.tribulation.status = 'done'
+      g.storyArts = ['night', 'moon', 'crane', 'seasons', 'river']
+      g.resources = { stones: 319, insight: 0, contribution: 95, qi: 9 }
+      Object.assign(g.inventory, { qingling: 18, xiaoguang: 1, xuanshen: 1 })
+      for (const id of Object.keys(g.codex)) Object.assign(g.codex[id], { unlocked: true, harvested: 20, mutants: 1 })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const game = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
+    const resume = async () => {
+      await page.reload()
+      await clickButton(button('继续修行'))
+    }
+    await resume()
+    await clickButton(button('查看来信'))
+    await expect(page.getByText('山脚学塾 · 初信')).toBeVisible()
+    await expect(page.getByText(/昨夜教孩子们写/)).toHaveCount(0)
+    await clickButton(button('接信'))
+    const buy = button('补买残卷 · 120 灵石换 30 心得')
+    await expect(button('交付')).toBeDisabled()
+    await expect(buy).toBeDisabled()
+    await expect(page.getByText(/补买并送达还差 1 灵石/)).toBeVisible()
+    // 带着原单进入下月，刚好能付残卷和送达费用。
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.day = 61
+      data.game.commissions.acceptedThisMonth = false
+      data.game.resources.stones = 320
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await resume()
+    await clickButton(button('查看委托'))
+    await clickButton(buy)
+    expect(await game()).toMatchObject({ storyReplies: [], resources: { stones: 200, insight: 30 } })
+    await expect(buy).toHaveCount(0)
+    await clickButton(button('交付'))
+    const receipt = page.getByRole('status').filter({ has: page.getByText('山脚学塾回信', { exact: true }) })
+    await expect(receipt).toBeInViewport()
+    await expect(receipt).toContainText('昨夜教孩子们写')
+    await expect(receipt).toContainText('灵露 +4')
+    expect(await game()).toMatchObject({ storyReplies: ['night'], letterDew: 4, resources: { stones: 0, insight: 22 } })
+    await resume()
+    await clickButton(button('洞府场景'))
+    await clickButton(button('图鉴页'))
+    await clickButton(button('读回信 1/10'))
+    const latest = page.getByRole('region', { name: '山中回信' }).getByRole('article').first()
+    await expect(latest).toBeInViewport()
+    await expect(latest).toContainText('昨夜教孩子们写')
+    await expect(page.getByText(/两个孩子都到家了/)).toHaveCount(0)
+    await clickButton(button('灵田场景'))
+    await clickButton(button('1 号灵田，选择种子'))
+    const row = page.getByRole('group', { name: '青灵草播种方案' })
+    await expect(row).toContainText('已计入灵露催长 3 天 · 余 1 滴')
+    await clickButton(row.getByRole('button', { name: '播种' }))
+    const after = await game()
+    expect(after.fields[0]).toMatchObject({ herb: 'qingling', status: 'growing', progress: 3 })
+    expect(after.letterDew).toBe(1)
   })
 
   test('手机旧档可任选参悟，重载后吐纳、加速和委托返种均兑现', async ({ page }) => {

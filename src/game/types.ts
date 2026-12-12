@@ -125,6 +125,7 @@ export interface MonthRecord {
 // 灵植堂委托（cultivation-commissions.md §3.2/§3.3，随存档 v6）：月初刷新选项、
 // 每月最多接 1 份、活跃跨月保留；奖励只用既有资源与种子
 export type CommissionReward =
+  | { kind: 'qi'; amount: number; art: StoryArt; month: number } // 山中来信，接取时锁定原月份
   | { kind: 'stones'; amount: number }
   | { kind: 'contribution'; amount: number }
   | { kind: 'insight'; amount: number }
@@ -248,6 +249,8 @@ export interface GameState {
   realm: number // 0-8 练气一至九层，9 筑基
   gongfa: number // 1-5
   storyArts: StoryArt[] // 已主动参悟的图鉴篇目，按参悟顺序保存
+  letterDew: number // 回信所赠灵气满溢时，最多暂存四滴用于播种
+  storyReplies: StoryArt[] // 山中回信按送达顺序记录，每篇两封
   fields: Field[]
   seeds: Record<HerbId, number>
   inventory: Record<HerbId, number>

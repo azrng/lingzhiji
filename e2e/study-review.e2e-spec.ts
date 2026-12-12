@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createIdiomDeck } from '../src/game/idioms'
+import { IDIOMS } from '../src/data/idioms'
 import type { SaveData } from '../src/game/save'
 
 const SAVE_KEY = 'lingzhiji.save.v1'
@@ -112,22 +112,24 @@ test('成语拾字支持触屏、键盘和错题重试，返回后英语原题�
   const game = page.getByRole('dialog', { name: '成语拾字' })
   const choices = game.getByRole('group').getByRole('button')
   const progress = game.getByRole('status')
-  // 用整册内容辨认实际抽到的题，不依赖抽题顺序或选项位置。
-  const deck = createIdiomDeck(23)
-  const book = Array.from({ length: 6 }, () => deck.draw()).flat()
   async function answer(correct: boolean) {
     await expect(choices.first()).toBeFocused()
     const prompt = await game.getByRole('heading', { level: 3 }).locator(':scope > span').allTextContents()
-    const q = book.find(({ phrase, gap }) => prompt.every((ch, i) => i === gap ? ch.includes('？') : ch === phrase[i]))!
+    const gap = prompt.findIndex(ch => ch.includes('？'))
+    const [phrase, a, b, meaning, example] = IDIOMS.find(([word]) => prompt.every((ch, i) => i === gap || ch === word[i]))!
+    const [, , tip] = [a, b].find(([position]) => position === gap)!
+    await expect(game.getByText(tip)).toHaveCount(0)
     const options = await choices.allTextContents()
-    const index = options.findIndex(text => text.includes(q.phrase[q.gap]) === correct)
+    const index = options.findIndex(text => text.includes(phrase[gap]) === correct)
     if (correct) await page.keyboard.press(String(index + 1))
     else await choices.nth(index).tap()
     await expect(progress).toContainText(correct ? '答对了' : '应填')
-    await expect(progress).toContainText(q.meaning)
-    await expect(progress).toContainText(q.example)
+    if (correct) await expect(progress).not.toContainText('记一记')
+    else await expect(progress).toContainText(tip)
+    await expect(progress).toContainText(meaning)
+    await expect(progress).toContainText(example)
     await expect(choices.first()).toBeDisabled()
-    return q.phrase
+    return phrase
   }
 
   const first: string[] = []
@@ -135,18 +137,40 @@ test('成语拾字支持触屏、键盘和错题重试，返回后英语原题�
     first.push(await answer(i !== 0))
     const next = button(i === 4 ? '查看结果' : '下一题')
     await expect(next).toBeFocused()
+    if (i === 4) await page.setViewportSize({ width: 740, height: 360 })
     await page.keyboard.press('Enter')
   }
+  await expect(game.getByText('本轮拾字完成')).toBeFocused()
+  await expect(game.getByText('4 / 5', { exact: true })).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Tab')
+  await expect(button('错题再试（1）')).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
   await button('错题再试（1）').tap()
   expect(await answer(true)).toBe(first[0])
   await button('查看结果').tap()
   await expect(game.getByText('错题全部补齐')).toBeVisible()
   await expect(game.getByText('首轮答对 4 / 5')).toBeVisible()
   await button('再来一局').tap()
-  expect(first).not.toContain(await answer(true))
+  const second = await answer(true)
+  expect(first).not.toContain(second)
   await page.keyboard.press('Escape')
   await expect(enter).toBeFocused()
   expect(await getSave()).toBe(before)
+
+  // 离开场景后重开，不带入旧成绩，也不会连着抽回刚才做过的成语。
+  await button('灵田场景').tap()
+  await button('藏经阁场景').tap()
+  await enter.tap()
+  await expect(game.getByText('第 1 / 5 题')).toBeVisible()
+  const third = []
+  for (let i = 0; i < 5; i++) {
+    third.push(await answer(true))
+    await button(i === 4 ? '查看结果' : '下一题').tap()
+  }
+  expect(new Set([...first, second, ...third]).size).toBe(11)
+  await expect(game.getByText('五题全对')).toBeVisible()
+  await expect(game.getByText(/首轮答对/)).toHaveCount(0)
+  await button('结束拾字').tap()
   await button('进入任务堂').tap()
   await expect(lesson.getByText('1/10', { exact: true })).toBeVisible()
   expect(await lesson.innerText()).toBe(original)

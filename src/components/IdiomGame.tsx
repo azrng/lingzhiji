@@ -5,9 +5,12 @@ import { createIdiomDeck, type IdiomDeck, type IdiomQuestion } from '../game/idi
 import { QuizFrame, QuizPaper } from './QuizFrame'
 import { Btn } from './ui'
 
-// 题库随游戏一起加载，离线可玩。每次打开单独洗牌，不动经营随机数和存档。
+// 本页只留抽题顺序，切换场景后再打开不会抽回刚做过的五题。作答和成绩随弹层关闭而释放。
+let book: IdiomDeck | undefined
+
 async function openBook() {
-  return createIdiomDeck(crypto.getRandomValues(new Uint32Array(1))[0])
+  book ??= createIdiomDeck(crypto.getRandomValues(new Uint32Array(1))[0])
+  return book
 }
 
 export function IdiomEntry() {
@@ -76,9 +79,14 @@ function IdiomRound({ deck, first, onClose }: { deck: IdiomDeck; first: Round; o
     if (!area) return
     if (!choice) area.closest('[data-game-modal]')?.scrollTo(0, 0)
     const action = area.querySelector<HTMLButtonElement>('button:enabled')
+    // 横屏时，滚到重练按钮会把本轮成绩顶出屏幕。先读成绩，Tab 可直达操作区。
+    if (!question && action && action.getBoundingClientRect().bottom > window.innerHeight) {
+      area.querySelector('h3')?.focus({ preventScroll: true })
+      return
+    }
     action?.focus({ preventScroll: true })
     action?.scrollIntoView({ block: 'nearest' })
-  }, [round, choice])
+  }, [round, question, choice])
 
   if (!question) {
     const missed = questions.filter((q, i) => !correct(q, i))
@@ -88,10 +96,10 @@ function IdiomRound({ deck, first, onClose }: { deck: IdiomDeck; first: Round; o
         <div className="relative rounded-xl bg-warning-50 py-5 sm:py-10">
           <QuizPaper className="rounded-xl" />
           <div className="relative">
-            <h3 className="font-serif text-xl text-primary-800 tracking-widest">
+            <h3 tabIndex={-1} aria-describedby="idiom-score" className="font-serif text-xl text-primary-800 tracking-widest">
               {missed.length ? '本轮拾字完成' : retrying ? '错题全部补齐' : '五题全对'}
             </h3>
-            <p className="mt-3 font-serif text-5xl text-primary-700">{score}<span className="text-2xl text-gray-600"> / {total}</span></p>
+            <p id="idiom-score" className="mt-3 font-serif text-5xl text-primary-700">{score}<span className="text-2xl text-gray-600"> / {total}</span></p>
             {retrying && <p className="mt-3 text-sm text-gray-700">首轮答对 {firstScore} / {first.questions.length}</p>}
           </div>
         </div>
@@ -113,7 +121,7 @@ function IdiomRound({ deck, first, onClose }: { deck: IdiomDeck; first: Round; o
     )
   }
 
-  const { phrase, gap, choices, meaning, example } = question
+  const { phrase, gap, choices, tip, meaning, example } = question
   const answer = phrase[gap]
   const solved = choice === answer
   const pick = (letter: string) => {
@@ -172,6 +180,7 @@ function IdiomRound({ deck, first, onClose }: { deck: IdiomDeck; first: Round; o
             <p className={solved ? 'text-success-500 font-medium' : 'text-error-500 font-medium'}>
               {solved ? '✓ 答对了' : `你选了「${choice}」，应填「${answer}」`} · {phrase}
             </p>
+            {!solved && <p className="text-primary-700"><b>记一记</b>　{tip}</p>}
             <p className="text-gray-800">{meaning}</p>
             <p className="border-l-2 border-gold pl-3 text-gray-700">{example}</p>
           </div>

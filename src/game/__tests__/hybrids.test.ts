@@ -261,6 +261,8 @@ describe('组合委托交付（farming-goals.md 规则 7：原子扣减）', () 
     expect(s.inventory[combo.extra!.herb]).toBe(0)
     if (combo.reward.kind === 'seed') {
       expect(s.seeds[combo.reward.herb]).toBe(seedsBefore[combo.reward.herb] + combo.reward.amount)
+    } else if (combo.reward.kind === 'dew' || combo.reward.kind === 'qi') {
+      throw new Error('普通委托不应生成来信或花会')
     } else {
       expect(s.resources[combo.reward.kind]).toBe(resBefore[combo.reward.kind] + combo.reward.amount)
     }

@@ -198,6 +198,12 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(market.getByRole('button', { name: '青灵草数量设为最大' }))
     await expect(market.getByText('可得 78 灵石 · 售后定额 4/15 · 还差 11')).toBeVisible()
     await clickButton(market.getByRole('button', { name: '出售 ×13' }))
+    const prompt = page.getByRole('alertdialog', { name: '出售确认' })
+    await expect(prompt).toBeInViewport({ ratio: 1 })
+    expect(await prompt.evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      return Math.abs(rect.left + rect.width / 2 - innerWidth / 2) + Math.abs(rect.top + rect.height / 2 - innerHeight / 2)
+    })).toBeLessThan(2)
     await clickButton(page.getByRole('button', { name: '取消' }))
     await expect(market.getByRole('button', { name: '出售 ×13' })).toBeVisible()
     await clickButton(market.getByRole('button', { name: '出售 ×1', exact: true }))
@@ -827,6 +833,76 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(quizDialog.getByText('今日功课')).toBeVisible()
     await clickButton(quizDialog.getByRole('button', { name: '关闭任务堂' }))
     await expect(quizDialog).toBeHidden()
+  })
+
+  test('山中花会可自选搭配，跨月续办，取消不扣款，小记入册后可用八滴灵露', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.version = 20
+      const g = data.game
+      delete g.storyFairs
+      Object.assign(g, { day: 361, realm: 9, cultivation: 3300, milestoneShown: true, gongfa: 5, letterDew: 3 })
+      g.tribulation.status = 'done'
+      g.storyArts = ['night', 'moon', 'crane', 'seasons', 'river']
+      g.storyReplies = [...g.storyArts, ...g.storyArts]
+      g.resources = { stones: 3200, insight: 0, contribution: 95, qi: 9 }
+      Object.assign(g.inventory, { qingling: 12, xiaoguang: 2, shuangyue: 2, xuelu: 2 })
+      for (const id of Object.keys(g.codex)) Object.assign(g.codex[id], { unlocked: true, harvested: 20, mutants: 1 })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const game = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
+    const resume = async () => {
+      await page.reload()
+      await clickButton(button('继续修行'))
+    }
+    await resume()
+    await clickButton(button('查看花会'))
+    const select = page.getByRole('combobox', { name: '花会主题' })
+    await expect(select.getByRole('option')).toHaveCount(10)
+    await select.selectOption({ label: '宵光花、血露花 · 已备齐' })
+    await expect(page.getByText('寄给明年', { exact: true })).toBeVisible()
+    await expect(page.getByText(/邮差逐封盖戳/)).toHaveCount(0)
+    await clickButton(button('筹办花会'))
+    expect(await game()).toMatchObject({ storyFairs: [], letterDew: 3, resources: { stones: 3200 } })
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.day = 391
+      data.game.commissions.acceptedThisMonth = false
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await resume()
+    await clickButton(button('查看委托'))
+    await clickButton(button('举办花会'))
+    const confirm = page.getByRole('alertdialog', { name: '举办「寄给明年」' })
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await expect(confirm).toContainText('花费 1200 灵石，余 2000 灵石')
+    await expect(confirm.getByRole('button', { name: '取消' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(button('举办花会')).toBeFocused()
+    expect(await game()).toMatchObject({ storyFairs: [], inventory: { xiaoguang: 2, xuelu: 2 }, resources: { stones: 3200 } })
+    await clickButton(button('举办花会'))
+    await clickButton(confirm.getByRole('button', { name: '确认举办' }))
+    await expect(page.getByText('花会小记 · 寄给明年', { exact: true })).toBeInViewport()
+    expect(await game()).toMatchObject({
+      storyFairs: ['post'], letterDew: 8, inventory: { xiaoguang: 0, xuelu: 0, shuangyue: 2 }, resources: { stones: 2000, insight: 0 },
+    })
+    await resume()
+    await clickButton(button('洞府场景'))
+    await clickButton(button('图鉴页'))
+    await clickButton(button('花会小记 1/10'))
+    const entry = page.getByRole('region', { name: '花会小记' }).getByRole('article')
+    await expect(entry).toBeInViewport()
+    await expect(entry).toContainText('邮差逐封盖戳')
+    await expect(page.getByText('尾声 · 给种花人的请帖')).toHaveCount(0)
+    await clickButton(button('灵田场景'))
+    await clickButton(button('1 号灵田，选择种子'))
+    const row = page.getByRole('group', { name: '青灵草播种方案' })
+    await expect(row).toContainText('已计入灵露催长 3 天 · 余 5 滴')
+    await clickButton(row.getByRole('button', { name: '播种' }))
+    expect((await game()).letterDew).toBe(5)
   })
 
   test('山中来信从旧档接取，补买保留送达费用，重读回信后用灵露播种', async ({ page }) => {

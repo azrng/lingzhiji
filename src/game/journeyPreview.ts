@@ -1,7 +1,7 @@
 import type { FirstJourney, JourneyTip } from './journey'
 
 export type PreviewScene = 'field' | 'library' | 'market' | 'cave'
-export type PreviewPreset = 'first' | 'growing' | 'mature' | 'busy' | 'foundation-seed' | 'foundation-no-seed' | 'mutants' | 'letter'
+export type PreviewPreset = 'first' | 'growing' | 'mature' | 'busy' | 'foundation-seed' | 'foundation-no-seed' | 'mutants' | 'letter' | 'fair'
 
 export interface JourneyPreviewState {
   scene: PreviewScene
@@ -33,12 +33,14 @@ export const journeyPreviewService: JourneyPreviewService = {
   create: (preset) => ({
     scene: 'field',
     step: preset === 'growing' ? 2 : preset === 'mature' ? 3 : preset === 'busy' ? 4 : 1,
-    skipped: preset === 'busy' || preset === 'mutants' || preset === 'letter' || preset.startsWith('foundation'),
+    skipped: preset === 'busy' || preset === 'mutants' || preset === 'letter' || preset === 'fair' || preset.startsWith('foundation'),
     matureCount: preset === 'busy' ? 2 : preset === 'mature' ? 1 : 0,
     tips: preset === 'busy' ? [
       { id: 'mature', text: '2 块灵田已成熟，等待收获。', action: '查看灵田' },
       { id: 'quota', text: '距月末 9 天，定额还差 5 当量。', action: '查看定额' },
       { id: 'commission', text: '委托还差凝露花 2 株（田中预计 3 株）。', action: '查看委托' },
+    ] : preset === 'fair' ? [
+      { id: 'commission', text: '十封回信已收齐，可选两种杂交草筹办花会。花会小记 0/10。', action: '查看花会' },
     ] : preset === 'letter' ? [
       { id: 'commission', text: '山脚学塾来信求宵光花 ×1 + 玄参 ×1，可跨月准备。回信 0/10。', action: '查看来信' },
     ] : preset === 'mutants' ? [
@@ -68,6 +70,9 @@ export const journeyPreviewService: JourneyPreviewService = {
       return { ...state, matureCount, tips, notice: '模拟收获完成。' }
     }
     if (action === 'quota') return { ...state, notice: '本月定额 15 当量，库存 10 当量。宗门已开始护仓，灵雀和散修只能取走多余灵草。' }
+    if (action === 'commission' && state.tips.some(t => t.action === '查看花会')) {
+      return { ...state, scene: 'library', notice: '一河灯火 · 宵光花和霜月草各 2 株。可换主题，接取后可跨月筹备。' }
+    }
     if (action === 'commission' && state.tips.some(t => t.action === '查看来信')) {
       return { ...state, scene: 'library', notice: '山脚学塾 · 初信。送达另付 200 灵石、8 心得，可跨月准备。回信可到洞府图鉴重读。' }
     }

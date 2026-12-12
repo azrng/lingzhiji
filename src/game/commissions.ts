@@ -3,7 +3,7 @@
 // 接取/交付/放弃为 0 AP 引擎动作。定额储备不在快照单列：视图用 convertRate 对 inventory 求合计（与大殿定额面板 QuotaPanel 同口径）。
 import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, LETTER_COST, QUOTA_TARGET, seasonOf } from './constants'
 import { convertRate, monthOf, quotaConverted, sellPrice } from './economy'
-import { letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
+import { FAIRS, FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
 import { fieldEstimate, gainQi } from './farming'
 import { addLog } from './log'
 import type { Rng } from './rng'
@@ -95,8 +95,11 @@ export function accept(s: GameState, offerId: string): ReasonCode | null {
   s.commissions.active = offer
   s.commissions.acceptedThisMonth = true
   const letter = letterDetails(s, offer)
-  addLog(s, { kind: 'action', icon: '📜', title: letter ? `接信 · ${letter.title}` : '接下灵植堂委托',
-    text: letter ? `${offerText(offer)}，送达时另付 ${letter.cost}，可跨月备料。` : `${offerText(offer)} · 完成后 ${offerRewardText(s, offer)}` })
+  const fair = fairDetails(s, offer)
+  const title = fair ? `筹办 · ${fair.title}` : letter ? `接信 · ${letter.title}` : '接下灵植堂委托'
+  const cost = fair ? `举办时付 ${fair.price} 灵石` : letter ? `送达时另付 ${letter.cost}` : ''
+  addLog(s, { kind: 'action', icon: '📜', title,
+    text: cost ? `${offerText(offer)}，${cost}，可跨月备料。` : `${offerText(offer)} · 完成后 ${offerRewardText(s, offer)}` })
   return null
 }
 
@@ -106,13 +109,18 @@ export function deliver(s: GameState): ReasonCode | null {
   if (!offer) return 'NOT_ELIGIBLE'
   if (s.inventory[offer.herb] < offer.count || (offer.extra && s.inventory[offer.extra.herb] < offer.extra.count)) return 'NO_HERB'
   const letter = letterDetails(s, offer)
-  if (letter && s.resources.stones < LETTER_COST.stones) return 'NO_STONES'
+  const fair = fairDetails(s, offer)
+  if ((fair && fair.balance < 0) || (letter && s.resources.stones < LETTER_COST.stones)) return 'NO_STONES'
   if (letter && s.resources.insight < LETTER_COST.insight) return 'NO_INSIGHT'
   // 灵气余量、空田和回信进度都会在交付时改变，成功提示按变动前的快照记录。
   const reward = offerRewardText(s, offer)
   s.inventory[offer.herb] -= offer.count
   if (offer.extra) s.inventory[offer.extra.herb] -= offer.extra.count
-  if (offer.reward.kind === 'qi' && letter) {
+  if (fair) {
+    s.resources.stones -= fair.price
+    s.letterDew += fair.dew
+    if (!fair.repeat) s.storyFairs.push(fair.fair)
+  } else if (offer.reward.kind === 'qi' && letter) {
     s.resources.stones -= LETTER_COST.stones
     s.resources.insight -= LETTER_COST.insight
     gainQi(s, letter.qi)
@@ -120,11 +128,15 @@ export function deliver(s: GameState): ReasonCode | null {
     for (const f of letter.fields) f.fertility = f.fertility === 0 ? 1 : 2
     if (letter.reply) s.storyReplies.push(offer.reward.art)
   } else if (offer.reward.kind === 'seed') s.seeds[offer.reward.herb] += offer.reward.amount
-  else s.resources[offer.reward.kind] += offer.reward.amount
+  else if (offer.reward.kind !== 'dew' && offer.reward.kind !== 'qi') s.resources[offer.reward.kind] += offer.reward.amount
   for (const id of craneSeeds(s, offer)) s.seeds[id] += 1
   s.commissions.active = null
-  addLog(s, { kind: 'action', icon: '🎁', title: letter ? `送达 · ${letter.title}` : '委托交付完成',
-    text: `${offerText(offer)}${letter ? `，另付 ${letter.cost}` : ''} · ${reward}` })
+  const title = fair ? `花会 · ${fair.title}` : letter ? `送达 · ${letter.title}` : '委托交付完成'
+  const fee = fair ? `${fair.price} 灵石` : letter?.cost
+  addLog(s, { kind: 'action', icon: '🎁', title,
+    text: `${offerText(offer)}${fee ? `，另付 ${fee}` : ''} · ${reward}` })
+  if (fair && !fair.repeat) addLog(s, { kind: 'event', icon: '📜',
+    title: `花会小记 · ${s.storyFairs.length}/${FAIR_IDS.length}`, text: FAIRS[fair.fair].text })
   if (letter?.reply) addLog(s, { kind: 'event', icon: '📜',
     title: `${letter.sender}回信 · ${s.storyReplies.length}/${REPLY_TOTAL}`, text: letter.reply })
   return null
@@ -187,7 +199,7 @@ export function snapshot(s: GameState): CommissionSnapshot {
   const letter = letterOffer(s)
   return {
     month: monthOf(s.day),
-    offers: letter ? [letter, ...s.commissions.offers] : s.commissions.offers,
+    offers: letter ? [...fairOffers(s), letter, ...s.commissions.offers] : s.commissions.offers,
     acceptedThisMonth: s.commissions.acceptedThisMonth,
     active: s.commissions.active,
     quotaTarget: QUOTA_TARGET,
@@ -204,18 +216,20 @@ function craneSeeds(s: GameState, offer: CommissionOffer) {
 
 export function craneGiftText(s: GameState, offer: CommissionOffer) {
   const seeds = craneSeeds(s, offer).map(id => HERB_BY_ID[id].name)
-  if (offer.reward.kind === 'qi') return `鹤信赠种 · ${[...new Set(seeds)].map(id => `${id} ×${seeds.filter(name => name === id).length}`).join('、')}`
+  if (offer.reward.kind === 'qi' || offer.reward.kind === 'dew') return `鹤信赠种 · ${[...new Set(seeds)].map(id => `${id} ×${seeds.filter(name => name === id).length}`).join('、')}`
   return seeds.length ? `鹤信另赠${seeds.map(name => `${name}种子 ×1`).join('、')}` : ''
 }
 
 export function offerRewardText(s: GameState, offer: CommissionOffer) {
-  const reward = letterDetails(s, offer)?.benefit ?? rewardText(offer.reward)
+  const reward = letterDetails(s, offer)?.benefit ?? fairDetails(s, offer)?.benefit ?? rewardText(offer.reward)
   return [reward, craneGiftText(s, offer)].filter(Boolean).join(' · ')
 }
 
 // 基础奖励数值由生成时定价而来。
 export function rewardText(reward: CommissionReward): string {
   switch (reward.kind) {
+    case 'dew':
+      return `灵露补至 ${reward.amount} 滴`
     case 'qi':
       return `灵气 +${reward.amount}`
     case 'stones':

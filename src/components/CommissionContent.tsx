@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl } from '../assetUrl'
-import { letterDetails, REPLY_TOTAL } from '../game/storyLetters'
+import { FAIRS, FAIR_IDS, fairDetails, fairMissing, letterDetails, REPLY_TOTAL } from '../game/storyLetters'
 import { HERB_BY_ID, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_INSIGHT, SCROLL_PRICE } from '../game/constants'
 import { quotaConverted } from '../game/economy'
-import { craneGiftText, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
+import { commissionGaps, craneGiftText, offerItems, offerPreview, offerText, offerRewardText, snapshot } from '../game/commissions'
 import { useGameStore } from '../stores/useGameStore'
-import { Btn, HerbSprite } from './ui'
+import { Btn, ConfirmOverlay, HerbSprite } from './ui'
 
-type Letter = NonNullable<ReturnType<typeof letterDetails>>
+type Note = NonNullable<ReturnType<typeof letterDetails> | ReturnType<typeof fairDetails>>
 
-function LetterNote({ letter }: { letter: Letter }) {
+function CommissionNote({ note }: { note: Note }) {
   return (
     <div className="basis-full min-w-0">
-      <b className="text-sm text-gold-ink">{letter.title}</b>
-      <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{letter.request}</p>
-      <p className="mt-2 text-xs leading-5 text-gray-700">送达另付 <b>{letter.cost}</b> · 可跨月</p>
-      {letter.missing && <p className="text-xs leading-5 text-error-500">还差 {letter.missing}。</p>}
+      <b className="text-sm text-gold-ink">{note.title}</b>
+      <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{note.request}</p>
+      <p className="mt-2 text-xs leading-5 text-gray-700">
+        {'price' in note
+          ? <>{note.first ? '首场' : note.repeat ? '重办' : '新主题'} <b>{note.price} 灵石</b>{note.balance >= 0 && ` · 举办后余 ${note.balance}`}</>
+          : <>送达另付 <b>{note.cost}</b></>} · 可跨月
+      </p>
+      {note.missing && <p className="text-xs leading-5 text-error-500">还差 {note.missing}。</p>}
     </div>
   )
 }
@@ -27,12 +31,19 @@ export default function CommissionContent() {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const snap = snapshot(g)
-  const [rewardFlash, setRewardFlash] = useState<{ reward: string; reply?: string; sender?: string } | null>(null)
+  const [rewardFlash, setRewardFlash] = useState<{ reward: string; reply?: string; heading?: string; cost?: number } | null>(null)
+  const [chosenFair, setChosenFair] = useState('')
+  const [confirmFair, setConfirmFair] = useState('')
+  const fairs = snap.offers.filter(o => o.reward.kind === 'dew')
+  const selected = fairs.find(o => o.id === chosenFair) ?? fairs[0]
 
   const receipt = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    // 窄屏交付按钮在长卡片底部，成功时让新信完整进入视野。
-    if (rewardFlash?.reply) receipt.current?.scrollIntoView({ block: 'nearest' })
+    // 窄屏下确认按钮可能在长卡片底部，成功后把焦点交给新内容。
+    if (rewardFlash?.reply) {
+      receipt.current?.focus({ preventScroll: true })
+      receipt.current?.scrollIntoView({ block: 'nearest' })
+    }
   }, [rewardFlash])
 
   // 仓库折算合计（本月可缴能力）；交付预览 = 合计 − 目标草折算
@@ -41,19 +52,33 @@ export default function CommissionContent() {
   const activeItems = active ? offerItems(active) : []
   const preview = active ? offerPreview(g, active) : null
   const mail = active && letterDetails(g, active)
-  const activeShort = !!preview?.missing || !!mail?.missing
+  const fair = active && fairDetails(g, active)
+  const note = mail ?? fair
+  const gaps = fair ? commissionGaps(g) : []
+  const activeShort = !!preview?.missing || !!note?.missing
 
   const deliver = () => {
     // 成功后以接取时的活跃委托展示奖励一次；库存不足被按钮禁用兜底（引擎侧同样校验）
     const reward = offerRewardText(g, active!)
-    if (act({ type: 'COMMISSION_DELIVER' }).ok) setRewardFlash({ reward, sender: mail?.sender, reply: mail?.reply })
+    setConfirmFair('')
+    if (act({ type: 'COMMISSION_DELIVER' }).ok) {
+      setRewardFlash({
+        reward,
+        heading: fair ? `花会小记 · ${fair.title}` : mail ? `${mail.sender}回信` : undefined,
+        reply: fair ? FAIRS[fair.fair].text : mail?.reply,
+        cost: fair?.price,
+      })
+    }
   }
   const abandon = () => {
     act({ type: 'COMMISSION_ABANDON' })
     setRewardFlash(null)
   }
   const accept = (id: string) => {
-    if (act({ type: 'COMMISSION_ACCEPT', offerId: id }).ok) setRewardFlash(null)
+    if (act({ type: 'COMMISSION_ACCEPT', offerId: id }).ok) {
+      setRewardFlash(null)
+      setChosenFair('')
+    }
   }
 
   return (
@@ -61,10 +86,10 @@ export default function CommissionContent() {
       <h3 className="font-serif text-base sm:text-lg sm:tracking-widest text-gray-800 flex items-center gap-2"><img src={assetUrl('icon-commission.webp')} alt="" aria-hidden className="w-9 h-9 object-contain" />灵植堂委托 · 第 {snap.month} 月</h3>
       <div className="flex flex-col gap-3 mt-3">
         {rewardFlash && (
-          <div ref={receipt} role="status" className="text-sm text-primary-800 bg-success-50 border border-success-200 rounded-xl px-4 py-3">
-            ✓ 交付成功{rewardFlash.sender ? <p className="mt-1 text-xs leading-5">{rewardFlash.reward}</p> : `：${rewardFlash.reward} · 本月定额储备已同步更新`}
+          <div ref={receipt} role="status" tabIndex={-1} className="scroll-m-3 text-sm text-primary-800 bg-success-50 border border-success-200 rounded-xl px-4 py-3">
+            ✓ {rewardFlash.cost ? `花会圆满 · 花费 ${rewardFlash.cost} 灵石` : '交付成功'}{rewardFlash.heading ? <p className="mt-1 text-xs leading-5">{rewardFlash.reward}</p> : `：${rewardFlash.reward} · 本月定额储备已同步更新`}
             {rewardFlash.reply && <div className="mt-2 border-t border-success-200 pt-2">
-              <b>{rewardFlash.sender}回信</b>
+              <b>{rewardFlash.heading}</b>
               <p className="mt-1 font-serif leading-6 text-gray-800">{rewardFlash.reply}</p>
               <p className="mt-1 text-xs">已收录在洞府图鉴，可随时重读。</p>
             </div>}
@@ -78,20 +103,25 @@ export default function CommissionContent() {
         </div>
 
         {g.storyArts.length === MUTATION_STORIES.length && <p className="text-sm leading-6 text-gold-ink">
-          <b>山中来信 · 回信 {g.storyReplies.length}/{REPLY_TOTAL}</b>
+          {g.storyReplies.length < REPLY_TOTAL
+            ? <b>山中来信 · 回信 {g.storyReplies.length}/{REPLY_TOTAL}</b>
+            : <b>山中花会 · 小记 {g.storyFairs.length}/{FAIR_IDS.length}</b>}
           <span className="block text-xs text-gray-700">{g.storyReplies.length < REPLY_TOTAL
             ? `空田养地，灵气 +${LETTER_QI}。满溢时留作灵露，下次播种催长，最多存 ${LETTER_QI} 滴。`
-            : '回信已收齐，可在洞府图鉴重读。回访仍可聚灵养田，灵气满时转为灵露。'}</span>
+            : g.storyFairs.length === FAIR_IDS.length
+              ? '十场已集齐。洞府图鉴的花会小记里，留了一张给你的请帖。重办仍可补满灵露。'
+              : '十封回信已收齐。可选两种杂交草办花会，也可继续回访。筹备免费，举办时扣费。'}</span>
         </p>}
 
         {active && preview ? (
           <>
             <div className="flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-3">
-              {mail && <LetterNote letter={mail} />}
+              {note && <CommissionNote note={note} />}
               <div className="basis-full space-y-1">
                 {activeItems.map(item => {
                   const herb = HERB_BY_ID[item.herb]
                   const owned = snap.inventory[item.herb] ?? 0
+                  const parents = gaps.find(gap => gap.herb === item.herb)?.parents
                   return (
                     <div key={item.herb} className="flex flex-wrap items-center gap-x-2 text-sm">
                       <HerbSprite herb={herb} size={30} />
@@ -99,12 +129,15 @@ export default function CommissionContent() {
                       <span className="ml-auto text-xs text-gray-700">库存 {owned}
                         {owned < item.count && <span className="text-error-500"> · 还缺 {item.count - owned}</span>}
                       </span>
+                      {parents && <p className="basis-full text-xs leading-5 text-primary-700">
+                        取种 · {parents.map(id => HERB_BY_ID[id].name).join('与')}相邻同熟
+                      </p>}
                     </div>
                   )
                 })}
               </div>
-              {mail ? <div className="basis-full border-t border-gray-200 pt-2 text-xs leading-5 text-primary-800">
-                <p>{mail.benefit}</p>
+              {note ? <div className="basis-full border-t border-gray-200 pt-2 text-xs leading-5 text-primary-800">
+                <p>{note.benefit}</p>
                 <p>{craneGiftText(g, active)}</p>
               </div> : <div className="text-xs leading-5 text-gray-700">
                 奖励：{offerRewardText(g, active)}
@@ -114,7 +147,7 @@ export default function CommissionContent() {
 
             {/* 交付预览（§4：库存扣减与定额影响主动确认区） */}
             <div className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-gray-700">
-              {mail ? '市值' : '按当前行情可卖'} {preview.value} 灵石 · 折算 {preview.cost} 当量
+              {note ? '市值' : '按当前行情可卖'} {preview.value} 灵石 · 折算 {preview.cost} 当量
               {preview.after === null
                 ? <div className="text-xs mt-1">材料未齐，补齐后可查看交付后储备。</div>
                 : <div>交付后定额储备 <b>{ownedTotal} → {preview.after}</b> 当量
@@ -124,11 +157,16 @@ export default function CommissionContent() {
                 </div>}
             </div>
 
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <Btn variant="secondary" onClick={abandon} title="放弃不扣库存、不处罚；本月接取资格仍消耗，下月刷新新委托">放弃委托</Btn>
-              <Btn onClick={deliver} disabled={activeShort}
-                title={activeShort ? '请查看材料和费用缺口' : '交付后扣除灵草并发放奖励，只结算一次'}>交付</Btn>
+              <Btn onClick={() => fair ? setConfirmFair(active.id) : deliver()} disabled={activeShort}
+                title={activeShort ? '请查看材料和费用缺口' : '交付后扣除灵草并发放奖励，只结算一次'}>{fair ? '举办花会' : '交付'}</Btn>
             </div>
+            {fair && confirmFair === active.id && !activeShort && preview.after !== null && (
+              <ConfirmOverlay title={`举办「${fair.title}」`}
+                body={`使用 ${offerText(active)}，花费 ${fair.price} 灵石，余 ${fair.balance} 灵石。定额储备 ${ownedTotal} → ${preview.after} 当量${preview.after < snap.quotaTarget ? `，还差 ${snap.quotaTarget - preview.after} 当量` : ''}。${fair.benefit}。`}
+                confirmText="确认举办" onConfirm={deliver} onCancel={() => setConfirmFair('')} />
+            )}
             {mail?.missingInsight && (
               <div className="text-xs leading-5 text-gray-700">
                 <Btn variant="secondary" className="w-full !min-h-11" disabled={mail.scrollGap > 0}
@@ -142,30 +180,43 @@ export default function CommissionContent() {
         ) : snap.offers.length === 0 ? (
           <p className="text-sm text-gray-500 text-center py-4">本月暂无可接委托 · 下月初刷新</p>
         ) : (
-          snap.offers.map((offer) => {
+          snap.offers.filter(o => o.reward.kind !== 'dew' || o === selected).map((offer) => {
             const plan = offerPreview(g, offer)
-            const letter = letterDetails(g, offer)
+            const event = fairDetails(g, offer)
+            const description = event ?? letterDetails(g, offer)
             return (
-              <div key={offer.id} className="flex flex-wrap items-center gap-2 sm:gap-3 bg-gray-100 rounded-xl px-3 py-3">
-                {letter && <LetterNote letter={letter} />}
+              <div key={event ? 'fair' : offer.id} className="flex flex-wrap items-center gap-2 sm:gap-3 bg-gray-100 rounded-xl px-3 py-3">
+                {event && (
+                  <select aria-label="花会主题" value={offer.id} onChange={e => setChosenFair(e.target.value)}
+                    className="w-full min-w-0 min-h-11 px-2 rounded-lg border border-gold bg-gray-50 text-xs min-[360px]:text-sm text-gray-800 focus-visible:outline-2 focus-visible:outline-primary-600">
+                    {fairs.map(o => {
+                      if (o.reward.kind !== 'dew') return null
+                      const { fair } = o.reward
+                      const missing = fairMissing(g, fair)
+                      const mark = g.storyFairs.includes(fair) ? '重办' : missing ? `缺 ${missing} 株` : '已备齐'
+                      return <option key={o.id} value={o.id}>{FAIRS[fair].herbs.map(h => HERB_BY_ID[h].name).join('、')} · {mark}</option>
+                    })}
+                  </select>
+                )}
+                {description && <CommissionNote note={description} />}
                 <div className="flex flex-col sm:flex-row items-center gap-1">
                   {offerItems(offer).map((item) => <HerbSprite key={item.herb} herb={HERB_BY_ID[item.herb]} size={30} />)}
                 </div>
                 <div className="flex-1 min-w-32 text-sm leading-6">
                   <b>{offerText(offer)}</b>
-                  {!letter && <div className="text-sm leading-6 text-primary-800">奖励 {offerRewardText(g, offer)}</div>}
+                  {!description && <div className="text-sm leading-6 text-primary-800">奖励 {offerRewardText(g, offer)}</div>}
                   <div className="text-xs leading-5 text-gray-600">坊市估价 {plan.value} 灵石 · {plan.cost} 当量</div>
                   <div className={`text-xs leading-5 ${plan.after !== null && plan.after < snap.quotaTarget ? 'text-warning-500' : 'text-primary-700'}`}>
-                    {plan.after === null ? `还缺 ${plan.missing}` : `${letter ? '灵植已齐' : '已备齐'} · 交付后 ${plan.after}/${snap.quotaTarget}`}
+                    {plan.after === null ? `还缺 ${plan.missing}` : `${description ? '灵植已齐' : '已备齐'} · 交付后 ${plan.after}/${snap.quotaTarget}`}
                   </div>
-                  {offer.extra && !letter && <div className="text-xs text-primary-700">相邻种植，同熟可得杂交种</div>}
+                  {offer.extra && !description && <div className="text-xs text-primary-700">相邻种植，同熟可得杂交种</div>}
                 </div>
-                {letter && <div className="basis-full border-t border-gold pt-2 text-xs leading-5 text-primary-800">
-                  <p>{letter.benefit}</p>
+                {description && <div className="basis-full border-t border-gold pt-2 text-xs leading-5 text-primary-800">
+                  <p>{description.benefit}</p>
                   <p>{craneGiftText(g, offer)}</p>
                 </div>}
-                <Btn variant={letter ? 'primary' : 'secondary'} className="w-full sm:w-auto !min-h-11" onClick={() => accept(offer.id)}
-                  title="接取不消耗行动力与资源；每月最多接取 1 份，放弃后本月不能再接">{letter ? '接信' : '接取'}</Btn>
+                <Btn variant={event || (description && !selected) ? 'primary' : 'secondary'} className="w-full sm:w-auto !min-h-11" onClick={() => accept(offer.id)}
+                  title="接取不消耗行动力与资源；每月最多接取 1 份，放弃后本月不能再接">{event ? '筹办花会' : description ? '接信' : '接取'}</Btn>
               </div>
             )
           })

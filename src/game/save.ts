@@ -1,9 +1,9 @@
 // 存档（save.md）：版本校验、Base64 导码、损坏恢复。
 // 存档读写默认使用 localStorage，测试可传入内存实现。
 import { realDayIndex } from './clock'
-import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LETTER_QI, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, MUTATION_STORIES, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, MUTATION_STORIES, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
 import { monthOf } from './economy'
-import { letterOffer, REPLY_TOTAL } from './storyLetters'
+import { dewCapacity, FAIR_IDS, fairOffers, letterOffer, REPLY_TOTAL } from './storyLetters'
 import { storyForStudy } from './progression'
 import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
@@ -12,7 +12,7 @@ import { BEAST_PATHS, type EncounterId, type GameState, type HerbId, type Reason
 import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 20
+export const SAVE_VERSION = 21
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -155,7 +155,7 @@ function validOffer(o: unknown): boolean {
   const r = reward as Record<string, unknown>
   const amountOk = nonNegInt(r.amount) && (r.amount as number) >= 1
   return (
-    isStr(x.id) && (x.id as string).length > 0 && !(x.id as string).startsWith('letter-') &&
+    isStr(x.id) && (x.id as string).length > 0 && !/^(letter|fair)-/.test(x.id as string) &&
     isHerbId(x.herb) && nonNegInt(x.count) && (x.count as number) >= 1 &&
     (x.extra === undefined || (typeof x.extra === 'object' && x.extra !== null &&
       isHerbId((x.extra as Record<string, unknown>).herb) && (x.extra as Record<string, unknown>).herb !== x.herb &&
@@ -174,19 +174,26 @@ function validReplies(g: GameState): boolean {
   // 第二个月才开放，跨月交付占用的是接取当月的名额。
   const currentMonth = monthOf(g.day)
   const slots = Math.max(0, currentMonth - (g.commissions.acceptedThisMonth ? 1 : 2))
-  if (ids.length > slots) return false
-  if (!nonNegInt(g.letterDew) || g.letterDew > LETTER_QI || (!ids.length && g.letterDew > 0)) return false
+  const fairs = g.storyFairs
+  if (!Array.isArray(fairs) || fairs.length > FAIR_IDS.length || (fairs.length && ids.length !== REPLY_TOTAL)) return false
+  if (new Set(fairs).size !== fairs.length || !fairs.every(id => FAIR_IDS.includes(id))) return false
+  const completed = ids.length + fairs.length
+  if (completed > slots) return false
+  if (!nonNegInt(g.letterDew) || g.letterDew > dewCapacity(g) || (!ids.length && g.letterDew > 0)) return false
   if (!ids.every(art => g.storyArts.includes(art))) return false
   if (new Set(ids.slice(0, size)).size + new Set(ids.slice(size)).size !== ids.length) return false
   const active = g.commissions.active
   if (active == null || validOffer(active)) return true
-  if (active.reward?.kind !== 'qi') return false
-  const { month, amount, art } = active.reward
-  if (!Number.isSafeInteger(month) || month < ids.length + 2 || month > currentMonth) return false
+  const reward = active.reward
+  if (reward?.kind !== 'qi' && reward?.kind !== 'dew') return false
+  const { month, amount } = reward
+  if (!Number.isSafeInteger(month) || month < completed + 2 || month > currentMonth) return false
   if ((month === currentMonth) !== g.commissions.acceptedThisMonth) return false
-  const original = letterOffer(g, month)
-  return !!original && original.reward.kind === 'qi' && original.reward.amount === amount && original.reward.art === art &&
-    active.id === original.id && active.herb === original.herb && active.count === original.count &&
+  const original = reward.kind === 'qi' ? letterOffer(g, month)
+    : fairOffers(g, month).find(o => o.reward.kind === 'dew' && o.reward.fair === reward.fair)
+  if (!original || original.reward.amount !== amount) return false
+  if (reward.kind === 'qi' && (original.reward.kind !== 'qi' || original.reward.art !== reward.art)) return false
+  return active.id === original.id && active.herb === original.herb && active.count === original.count &&
     active.extra?.herb === original.extra?.herb && active.extra?.count === original.extra?.count
 }
 
@@ -729,6 +736,10 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
   // 来信由真实交付解锁，旧档不回推，不改普通委托或已有故事。
   (data) => data.version === 19
     ? { ...data, version: 20, game: { ...data.game, storyReplies: [], letterDew: 0 } }
+    : data,
+  // 旧档没有花会记录，原有委托、回信和灵露原样保留。
+  (data) => data.version === 20
+    ? { ...data, version: 21, game: { ...data.game, storyFairs: [] } }
     : data,
 ]
 

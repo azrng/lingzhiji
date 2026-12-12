@@ -1,4 +1,5 @@
 import { CSSProperties, HTMLAttributes, MouseEvent, ReactNode, RefObject, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { assetUrl } from '../assetUrl'
 import { HERBS } from '../game/constants'
 import type { Herb } from '../game/types'
@@ -52,9 +53,10 @@ export function ConfirmOverlay({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   useModalFocus(dialogRef, onCancel)
-  return (
+  // 场景卡片的滤镜会改变固定定位的参照物，确认框需要覆盖整个视口。
+  return createPortal(
     <div className="fixed inset-0 z-[65] bg-gray-900/50 flex items-center justify-center p-4">
-      <div ref={dialogRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={title} className="w-full max-w-md rounded-2xl bg-gray-50 p-6 shadow-lg">
+      <div ref={dialogRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={title} className="w-full max-w-md max-h-full overflow-y-auto overscroll-contain rounded-2xl bg-gray-50 p-6 shadow-lg">
         <h3 className="font-serif text-lg text-info-600 tracking-widest">{title}</h3>
         <p className="mt-3 text-sm leading-relaxed text-gray-700">{body}</p>
         <div className="mt-5 flex justify-end gap-3">
@@ -62,7 +64,8 @@ export function ConfirmOverlay({
           <Btn variant={tone} onClick={onConfirm}>{confirmText}</Btn>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

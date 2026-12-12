@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { effDays, firstMutationRemaining, hybridSeedCount, mutationStories, plantingQi, seasonalMutation } from '../game/farming'
 import { FIRST_MUTATION_AT, HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATIONS, MUTATION_RATE, REALM_NAMES, SEASONS } from '../game/constants'
-import { receivedLetters, REPLY_TOTAL } from '../game/storyLetters'
+import { FAIRS, FAIR_ENDING, FAIR_IDS, receivedLetters, REPLY_TOTAL } from '../game/storyLetters'
 import { convertRate, sellPrice } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -26,6 +26,7 @@ export default function CodexContent() {
   const hybridRealm = HERBS.find((h) => h.hybrid)?.realm
   const hybridGroupRef = useRef<HTMLDivElement>(null)
   const repliesRef = useRef<HTMLElement>(null)
+  const fairsRef = useRef<HTMLElement>(null)
   function showGroup(target: HTMLElement | null) {
     const list = target?.parentElement
     if (!target || !list) return
@@ -46,6 +47,8 @@ export default function CodexContent() {
         <span>杂交灵植：发现 {foundHybrids}/{HYBRIDS.length} · 已培育 {raisedHybrids}/{HYBRIDS.length}</span>
         {letters.length > 0 && <button type="button" onClick={() => showGroup(repliesRef.current)}
           className="min-h-11 text-xs text-gold-ink underline underline-offset-2">读回信 {letters.length}/{REPLY_TOTAL}</button>}
+        {g.storyFairs.length > 0 && <button type="button" onClick={() => showGroup(fairsRef.current)}
+          className="min-h-11 text-xs text-gold-ink underline underline-offset-2">花会小记 {g.storyFairs.length}/{FAIR_IDS.length}</button>}
         {foundHybrids > 0 && (
           <button type="button" onClick={() => showGroup(hybridGroupRef.current)}
             title="查看杂交灵植和异株故事" className="min-h-11 text-xs text-primary-700 underline underline-offset-2">查看故事 {stories.filter(item => item.text).length}/{stories.length}</button>
@@ -71,6 +74,27 @@ export default function CodexContent() {
                 <p className="mt-1 text-right text-xs text-gray-600">《{letter.title}》</p>
               </article>
             ))}
+          </section>
+        )}
+        {g.storyFairs.length > 0 && (
+          <section ref={fairsRef} tabIndex={-1} aria-label="花会小记" className="space-y-2">
+            {g.storyFairs.length === FAIR_IDS.length && <div className="rounded-xl border border-gold bg-gold-pale px-3 py-3">
+              <h4 className="font-serif text-sm font-medium text-gold-ink">尾声 · 给种花人的请帖</h4>
+              <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{FAIR_ENDING}</p>
+            </div>}
+            {[...g.storyFairs].reverse().map(id => {
+              const fair = FAIRS[id]
+              return (
+                <article key={id} className="rounded-xl bg-gray-100 px-3 py-3">
+                  <h4 className="flex items-center gap-1 text-sm font-medium text-gold-ink">
+                    {fair.herbs.map(herb => <HerbSprite key={herb} herb={HERB_BY_ID[herb]} size={26} />)}
+                    {fair.title}
+                  </h4>
+                  <p className="mt-1 font-serif text-sm leading-6 text-gray-800">{fair.text}</p>
+                  <p className="mt-1 text-right text-xs text-gray-600">{fair.herbs.map(h => HERB_BY_ID[h].name).join(' · ')}</p>
+                </article>
+              )
+            })}
           </section>
         )}
       </div>

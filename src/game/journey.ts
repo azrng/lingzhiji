@@ -2,7 +2,7 @@ import { commissionGaps, offerPreview, offerText, offerRewardText } from './comm
 import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
 import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
-import { letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
+import { FAIR_IDS, fairDetails, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
 import { meditationQi } from './progression'
 import type { GameState } from './types'
 
@@ -76,6 +76,7 @@ function commissionTip(g: GameState): JourneyTip | null {
   if (active) {
     const gaps = commissionGaps(g)
     const letter = letterDetails(g, active)
+    const fair = fairDetails(g, active)
     const detail = gaps.map(({ herb, missing, expected }) =>
       `${HERB_BY_ID[herb].name} ${missing} 株${expected ? `（田中预计 ${expected} 株）` : ''}`).join('、')
     const parents = gaps.find(item => item.parents)?.parents
@@ -83,6 +84,9 @@ function commissionTip(g: GameState): JourneyTip | null {
       const names = parents.map(id => HERB_BY_ID[id].name).join('与')
       const help = missingPairTip(g) ?? `让${names}在相邻灵田相融取种。`
       return { id: 'commission', text: `委托还差${detail}。${help}`, action: '查看委托' }
+    }
+    if (fair?.missing && !detail) {
+      return { id: 'commission', text: `「${fair.title}」的花已备齐，举办还差 ${fair.missing}。可出售余粮，花会能跨月筹备。`, action: '查看委托' }
     }
     if (letter?.missing && !detail) {
       const hint = !letter.missingInsight ? '可在坊市出售余粮。'
@@ -98,6 +102,9 @@ function commissionTip(g: GameState): JourneyTip | null {
   if (letter && g.storyReplies.length < REPLY_TOTAL) {
     const details = letterDetails(g, letter)!
     return { id: 'commission', text: `${details.sender}来信求${offerText(letter)}，可跨月准备。回信 ${g.storyReplies.length}/${REPLY_TOTAL}。`, action: '查看来信' }
+  }
+  if (g.storyReplies.length === REPLY_TOTAL && g.storyFairs.length < FAIR_IDS.length) {
+    return { id: 'commission', text: `十封回信已收齐，可选两种杂交草筹办花会。花会小记 ${g.storyFairs.length}/${FAIR_IDS.length}。`, action: '查看花会' }
   }
   // 闲时提示能用现货完成的委托，优先选留得住定额的那一份。
   const ready = offers.flatMap(offer => {

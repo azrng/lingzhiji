@@ -3,6 +3,7 @@
 export type LibId = 'cet4' | 'cet6'
 // 丹方 id 由 constants.ELIXIRS 白名单定义（炼丹坊，随存档 v10）；此处 type-only 前向引用
 export type ElixirId = import('./constants').ElixirId
+export type FairId = import('./storyLetters').FairId
 export type CharacterId = 'junior-sister' | 'senior-brother' | 'senior-sister' | 'sweeping-monk' | 'junior-brother' | 'eldest-brother' | 'bookworm' | 'old-herbalist'
 
 export type HerbId =
@@ -125,6 +126,7 @@ export interface MonthRecord {
 // 灵植堂委托（cultivation-commissions.md §3.2/§3.3，随存档 v6）：月初刷新选项、
 // 每月最多接 1 份、活跃跨月保留；奖励只用既有资源与种子
 export type CommissionReward =
+  | { kind: 'dew'; amount: number; fair: FairId; month: number } // 花会锁定主题，按交付时的余量补满灵露
   | { kind: 'qi'; amount: number; art: StoryArt; month: number } // 山中来信，接取时锁定原月份
   | { kind: 'stones'; amount: number }
   | { kind: 'contribution'; amount: number }
@@ -250,6 +252,7 @@ export interface GameState {
   gongfa: number // 1-5
   storyArts: StoryArt[] // 已主动参悟的图鉴篇目，按参悟顺序保存
   letterDew: number // 回信所赠灵气满溢时，最多暂存四滴用于播种
+  storyFairs: FairId[] // 首次举办的花会，重办不重复收录
   storyReplies: StoryArt[] // 山中回信按送达顺序记录，每篇两封
   fields: Field[]
   seeds: Record<HerbId, number>

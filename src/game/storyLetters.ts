@@ -1,7 +1,7 @@
-import { LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_PRICE } from './constants'
+import { FAIR_COST, FAIR_DEW, LETTER_COST, LETTER_QI, MUTATION_STORIES, SCROLL_PRICE } from './constants'
 import { monthOf } from './economy'
 import { qiCap } from './progression'
-import type { CommissionOffer, GameState, StoryArt } from './types'
+import type { CommissionOffer, GameState, HerbId, StoryArt } from './types'
 
 type Exchange = { request: string; reply: string }
 
@@ -87,7 +87,7 @@ export function letterDetails(s: GameState, offer: CommissionOffer) {
   ].filter(Boolean).join('、')
   const fields = s.fields.filter(f => f.status === 'empty' && f.fertility < 2)
   const qi = Math.max(0, Math.min(amount, qiCap(s.realm) - s.resources.qi))
-  const dew = Math.min(amount - qi, LETTER_QI - s.letterDew)
+  const dew = Math.min(amount - qi, dewCapacity(s) - s.letterDew)
   const lost = amount - qi - dew
   const gains = [
     qi && `灵气 +${qi}`, dew && `灵露 +${dew}`, lost && `灵气溢出 ${lost} 点`,
@@ -100,5 +100,107 @@ export function letterDetails(s: GameState, offer: CommissionOffer) {
     scrollGap: Math.max(0, SCROLL_PRICE + LETTER_COST.stones - s.resources.stones),
     cost: `${LETTER_COST.stones} 灵石、${LETTER_COST.insight} 心得`, missing, fields, qi, dew,
     benefit: gains.filter(Boolean).join(' · '),
+  }
+}
+
+// 每场沿用两种杂交草和两条信里的线索。主题标识入档，排序变化不影响旧收藏。
+export const FAIRS = {
+  lantern: {
+    title: '一河灯火', herbs: ['xiaoguang', 'shuangyue'],
+    request: '学塾的孩子想看水里的月亮，渡娘请他们各带一盏小灯。',
+    text: '渡娘把船拴在岸边，教孩子们把小灯放到水上。最后一个孩子舍不得松手。「它认不认得回家的路？」她把缆绳递过去。「你牵着，咱们一起送它。」',
+  },
+  post: {
+    title: '寄给明年', herbs: ['xiaoguang', 'xuelu'],
+    request: '云中邮差想借学塾一间教室，收几封寄往明年的信。',
+    text: '邮差逐封盖戳，最后一封没写收信人。拆开，里面是全班歪歪扭扭的名字，旁边留着一个空位。他坐上最后一张小凳，端端正正写下了自己的小名。',
+  },
+  bell: {
+    title: '下课以后', herbs: ['xiaoguang', 'tianxi'],
+    request: '学塾的铃铛坏了，笛师答应来吹一天的下课铃。',
+    text: '头一声吹出春雨，第二声吹落枣子。第三回，笛师只鼓起腮帮。窗里窗外静了好一会儿，忽然，一只等急了的画眉替他吹响了下课铃。',
+  },
+  ink: {
+    title: '星字帖', herbs: ['xiaoguang', 'chilong'],
+    request: '摆渡人送来一匣碎星，想请学塾替小龙做本字帖。',
+    text: '小龙用尾尖蘸着星光，写了个大大的「山」。先生把字帖举到窗前，银河里的船纷纷掉了头。摆渡人在岸那边笑着喊：「这座新山，可有名字？」',
+  },
+  envelope: {
+    title: '潮汐邮筒', herbs: ['shuangyue', 'xuelu'],
+    request: '渡娘捞起一封没有地址的信，想和邮差去问问潮水。',
+    text: '信上只写着「给昨夜替我掌灯的人」。邮差跟着渡娘挨家敲门，人人都说自己点过灯。他们索性把信贴在渡口。第二天，信纸四周画满了小小的灯花。',
+  },
+  echo: {
+    title: '水上和声', herbs: ['shuangyue', 'tianxi'],
+    request: '笛师缺一位伴奏，渡娘说镜池深处住着一位老朋友。',
+    text: '笛师吹一声，水底就跟一声。他悄悄换了个调，水底却仍吹着原来的曲子。渡娘笑了：「听出来了？那是去年你来时，落在池底的半支歌。」',
+  },
+  ferry: {
+    title: '换船一夜', herbs: ['shuangyue', 'chilong'],
+    request: '今晚，镜池渡娘和星河摆渡人打算互换一趟船。',
+    text: '天亮时，两条船在月影里碰了头。渡娘带回一篮认错路的星星，摆渡人捧着一尾银鱼。两人交换乘客，才发现鱼鳞和星星上，印着同一枚小小的渡口章。',
+  },
+  wing: {
+    title: '风的回执', herbs: ['xuelu', 'tianxi'],
+    request: '邮差要给风送信，笛师说能替他讨一张回执。',
+    text: '邮差把信念给竹林，笛师把笛子横在窗台上。整整一夜没有动静。清早，一枚竹叶从笛孔探出头来，叶尖上别着他昨日吹跑的那顶帽子。',
+  },
+  trail: {
+    title: '龙爪邮戳', herbs: ['xuelu', 'chilong'],
+    request: '摆渡人替小龙谋了份差事，邮差正缺个盖戳的帮手。',
+    text: '小龙每盖一封，便把爪子往邮差袖上擦一擦。傍晚摆渡人来接它，顺着半空一行发亮的脚印找去，找到了两位在云上睡着的邮差。',
+  },
+  dawn: {
+    title: '银河早班船', herbs: ['tianxi', 'chilong'],
+    request: '摆渡人总叫不醒小龙，请笛师为第一班船写一支晨曲。',
+    text: '笛声从船头走到船尾，小龙只翻了个身。笛师俯下去，学着它的呼噜吹了两声。小龙睁圆了眼，往旁边挪了一挪，给这位新朋友腾出半只枕头。',
+  },
+} as const satisfies Record<string, { title: string; herbs: [HerbId, HerbId]; request: string; text: string }>
+
+// 十组相遇集齐后，图鉴里才出现寄给种花人的最后一张请帖。
+export const FAIR_ENDING = '第十场花会散了，你留在田里收拾花盆。山脚忽然亮起一行小灯。渡娘摇船，笛师领路，邮差递过一张请帖，落款是一枚龙爪印。孩子们把你拉到桌边，碗底压着一张字帖。那个歪歪扭扭的「春」字，终于写完了。'
+
+export type FairId = keyof typeof FAIRS
+export const FAIR_IDS = Object.keys(FAIRS) as FairId[]
+const FAIR_COUNT = 2
+
+export function dewCapacity(s: GameState) {
+  return s.storyFairs.length ? FAIR_DEW : LETTER_QI
+}
+
+export function fairMissing(s: GameState, id: FairId) {
+  return FAIRS[id].herbs.reduce((n, herb) => n + Math.max(0, FAIR_COUNT - s.inventory[herb]), 0)
+}
+
+// 首选尚未收录且库存缺口最小的主题。实际接取必须按编号查回原组合。
+export function fairOffers(s: GameState, month = monthOf(s.day)): CommissionOffer[] {
+  if (s.storyReplies.length !== REPLY_TOTAL || month < REPLY_TOTAL + 2) return []
+  return [...FAIR_IDS].sort((a, b) =>
+    Number(s.storyFairs.includes(a)) - Number(s.storyFairs.includes(b)) || fairMissing(s, a) - fairMissing(s, b)
+  ).map(fair => {
+    const [herb, other] = FAIRS[fair].herbs
+    return {
+      id: `fair-${month}-${fair}`, herb, count: FAIR_COUNT, extra: { herb: other, count: FAIR_COUNT },
+      reward: { kind: 'dew', fair, month, amount: FAIR_DEW },
+    }
+  })
+}
+
+export function fairDetails(s: GameState, offer: CommissionOffer) {
+  if (offer.reward.kind !== 'dew') return null
+  const { fair } = offer.reward
+  const { title, request } = FAIRS[fair]
+  const repeat = s.storyFairs.includes(fair)
+  const first = s.storyFairs.length === 0
+  const price = first ? FAIR_COST.first : repeat ? FAIR_COST.repeat : FAIR_COST.newTheme
+  const balance = s.resources.stones - price
+  const dew = FAIR_DEW - s.letterDew
+  const benefit = [
+    !repeat && '收录小记', first && `灵露上限升至 ${FAIR_DEW} 滴`,
+    dew ? `灵露 +${dew}` : '灵露已满',
+  ].filter(Boolean).join(' · ')
+  return {
+    fair, title, request, repeat, first, price, benefit, balance, dew,
+    missing: balance < 0 ? `${-balance} 灵石` : '',
   }
 }

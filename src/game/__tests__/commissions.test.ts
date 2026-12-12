@@ -163,6 +163,8 @@ describe('灵植堂委托 · 交付', () => {
     expect(s.inventory[offer.herb]).toBe(3)
     if (offer.reward.kind === 'seed') {
       expect(s.seeds[offer.reward.herb]).toBe(seedsBefore[offer.reward.herb] + offer.reward.amount)
+    } else if (offer.reward.kind === 'dew' || offer.reward.kind === 'qi') {
+      throw new Error('普通委托不应生成来信或花会')
     } else {
       expect(s.resources[offer.reward.kind]).toBe(resBefore[offer.reward.kind] + offer.reward.amount)
     }

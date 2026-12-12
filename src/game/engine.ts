@@ -43,6 +43,7 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     gongfa: 1,
     storyArts: [],
     storyReplies: [],
+    storyFairs: [],
     letterDew: 0,
     fields: Array.from({ length: INITIAL.fields }, (_, i) => ({ id: i + 1, status: 'empty' as const, fertility: 1 })),
     seeds: { ...INITIAL.seeds },

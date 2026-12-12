@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { offerRewardText, snapshot } from '../commissions'
+import { commissionGaps, offerRewardText, snapshot } from '../commissions'
 import { MUTATION_STORIES } from '../constants'
 import { autofillQuotaPlan, availableStock, scrollUnneeded } from '../economy'
 import { applyAction, createInitialState } from '../engine'
 import { plantEstimate } from '../farming'
 import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate } from '../save'
-import { letterDetails, letterOffer, receivedLetters } from '../storyLetters'
+import { journeyGuidance } from '../journey'
+import { FAIRS, fairDetails, fairOffers, letterDetails, letterOffer, receivedLetters } from '../storyLetters'
 import type { GameState } from '../types'
 
 function master() {
@@ -214,5 +215,171 @@ describe('山中来信', () => {
     }
     g.commissions.acceptedThisMonth = false
     expect(validate(g)).toBe('BAD_SHAPE')
+  })
+})
+
+function collector() {
+  const g = master()
+  g.day = 331
+  g.storyReplies = [...g.storyArts, ...g.storyArts]
+  g.resources.insight = 0
+  g.inventory.xiaoguang = g.inventory.shuangyue = 2
+  g.letterDew = 3
+  return g
+}
+
+describe('山中花会', () => {
+  it('满十封才有十组搭配，不影响回访和普通抽签，首次推荐优先考虑备齐的花', () => {
+    const g = collector()
+    const before = structuredClone(g)
+    const fairs = fairOffers(g)
+    const pairs = fairs.map(o => [o.herb, o.extra!.herb].sort().join('-'))
+    expect(new Set(pairs).size).toBe(10)
+    for (const { herbs } of MUTATION_STORIES) expect(pairs.filter(p => p.split('-').includes(herbs[0]))).toHaveLength(4)
+    expect(fairDetails(g, fairs[0])).toMatchObject({ title: '一河灯火', missing: '', price: 1200, balance: 3800, dew: 5 })
+    expect(snapshot(g).offers).toContainEqual(letterOffer(g))
+    expect(journeyGuidance(g).tips.some(t => t.action === '查看花会')).toBe(true)
+    expect(g).toEqual(before)
+    g.inventory.xiaoguang = 0
+    g.inventory.chilong = 2
+    expect(fairDetails(g, fairOffers(g)[0])?.title).toBe('换船一夜')
+    g.storyReplies.pop()
+    expect(fairOffers(g)).toEqual([])
+    expect(accept(g, fairs[0].id).reason).toBe('INVALID_TARGET')
+  })
+
+  it('切换月份前已选定的主题和两组父本提示保留，放弃不结算，过期编号失效', () => {
+    const g = collector()
+    const offer = fairOffers(g).find(o => o.reward.kind === 'dew' && o.reward.fair === 'dawn')!
+    expect(accept(g, offer.id).ok).toBe(true)
+    expect(commissionGaps(g).map(x => x.parents)).toEqual([['tianxin', 'qingling'], ['longxue', 'zhuguo']])
+    expect(accept(g).ok).toBe(false)
+    nextMonth(g)
+    const restored = importCode(exportCode(g)).state!
+    expect(restored.commissions.active).toEqual(offer)
+    expect(accept(restored, fairOffers(restored)[0].id).ok).toBe(false)
+    const before = structuredClone(restored)
+    expect(applyAction(restored, { type: 'COMMISSION_ABANDON' }).ok).toBe(true)
+    expect(restored).toMatchObject({ storyFairs: [], resources: before.resources, inventory: before.inventory, letterDew: 3 })
+    expect(accept(restored).reason).toBe('NOT_ELIGIBLE')
+    nextMonth(restored)
+    expect(accept(restored, offer.id).reason).toBe('INVALID_TARGET')
+    g.inventory.tianxi = g.inventory.chilong = 2
+    expect(deliver(g).ok).toBe(true)
+    expect(g.storyFairs).toEqual(['dawn'])
+    expect(accept(g).ok).toBe(true)
+    expect(validate(g)).toBeNull()
+  })
+
+  it('锁定两种花的余量，缺料、缺钱或处于月末时无扣费或奖励', () => {
+    const g = collector()
+    expect(accept(g, fairOffers(g)[0].id).ok).toBe(true)
+    expect(availableStock(g)).toMatchObject({ xiaoguang: 0, shuangyue: 0 })
+    expect(autofillQuotaPlan(g)).toEqual({ qingling: 15 })
+    expect(scrollUnneeded(g)).toBe(true)
+    const reject = (reason: string) => {
+      const before = structuredClone(g)
+      expect(deliver(g).reason).toBe(reason)
+      expect(g).toEqual(before)
+    }
+    g.inventory.xiaoguang--
+    reject('NO_HERB')
+    g.inventory.xiaoguang++
+    g.inventory.shuangyue--
+    reject('NO_HERB')
+    g.inventory.shuangyue++
+    g.resources.stones = 1199
+    expect(journeyGuidance(g).tips.some(t => t.text.includes('举办还差 1 灵石'))).toBe(true)
+    reject('NO_STONES')
+    g.resources.stones++
+    g.phase = 'quota'
+    reject('INVALID_TARGET')
+    g.phase = 'day'
+    expect(deliver(g).ok).toBe(true)
+    expect(g.resources.stones).toBe(0)
+    reject('NOT_ELIGIBLE')
+  })
+
+  it('首场提高容量并返还四种父本，跨月回访仍按四点灵气和新容量结算', () => {
+    const g = collector()
+    const offer = fairOffers(g)[0]
+    const before = structuredClone(g)
+    expect(accept(g, offer.id).ok).toBe(true)
+    expect(offerRewardText(g, offer)).toContain('灵露上限升至 8 滴 · 灵露 +5')
+    expect(deliver(g).ok).toBe(true)
+    expect(g).toMatchObject({
+      letterDew: 8, storyFairs: ['lantern'], storyReplies: before.storyReplies,
+      resources: { ...before.resources, stones: 3800 }, inventory: { xiaoguang: 0, shuangyue: 0 },
+      ap: before.ap, rngState: before.rngState, fields: before.fields,
+    })
+    const seeds = { ...before.seeds }
+    for (const h of ['youming', 'jinling', 'yuejian', 'xuexin'] as const) seeds[h]++
+    expect(g.seeds).toEqual(seeds)
+    expect(g.log.some(entry => entry.text === FAIRS.lantern.text)).toBe(true)
+    nextMonth(g)
+    g.seeds.qingling = 1
+    expect(applyAction(g, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).ok).toBe(true)
+    expect(g.letterDew).toBe(5)
+    const visit = letterOffer(g)!
+    g.resources.qi = 9
+    g.resources.insight = 8
+    g.inventory[visit.herb] = g.inventory[visit.extra!.herb] = 2
+    expect(accept(g).ok).toBe(true)
+    expect(letterDetails(g, visit)?.dew).toBe(3)
+    expect(deliver(g).ok).toBe(true)
+    expect(g.letterDew).toBe(8)
+    expect(validate(g)).toBeNull()
+  })
+
+  it('已办的主题可重办，未办的排在前面，集齐十场后不再提示', () => {
+    const g = collector()
+    g.resources.stones = 23000
+    for (let n = 0; n < 10; n++) {
+      const offer = fairOffers(g)[0]
+      expect(fairDetails(g, offer)).toMatchObject({ repeat: false, price: n ? 2200 : 1200 })
+      g.inventory[offer.herb] = g.inventory[offer.extra!.herb] = 2
+      expect(accept(g, offer.id).ok).toBe(true)
+      expect(validate(g)).toBeNull()
+      expect(deliver(g).ok).toBe(true)
+      expect(g.storyFairs).toHaveLength(n + 1)
+      nextMonth(g)
+    }
+    expect(g.resources.stones).toBe(2000)
+    expect(journeyGuidance(g).tips.some(t => t.action === '查看花会')).toBe(false)
+    const replay = fairOffers(g)[0]
+    expect(fairDetails(g, replay)).toMatchObject({ repeat: true, price: 1600, dew: 0 })
+    g.inventory[replay.herb] = g.inventory[replay.extra!.herb] = 2
+    expect(accept(g, replay.id).ok).toBe(true)
+    const past = [...g.storyFairs]
+    expect(deliver(g).ok).toBe(true)
+    expect(g.resources.stones).toBe(400)
+    expect(g.storyFairs).toEqual(past)
+    expect(importCode(exportCode(g)).state).toEqual(g)
+  })
+
+  it('v20 的在途回访照常迁移，拒绝无资格、越界和伪造的花会记录', () => {
+    const g = collector()
+    expect(accept(g).ok).toBe(true)
+    const old = JSON.parse(JSON.stringify(g))
+    delete old.storyFairs
+    const upgraded = applyMigrations({ version: 20, savedAt: 1, game: old })
+    expect(upgraded.game).toEqual(g)
+    expect(validate(upgraded.game)).toBeNull()
+    const s = collector()
+    expect(validate({ ...s, storyFairs: ['lantern'] })).toBe('BAD_SHAPE')
+    s.day = 631
+    for (const storyFairs of [null, [0], ['unknown'], ['lantern', 'lantern'], ['toString']]) {
+      expect(validate({ ...s, storyFairs })).toBe('BAD_SHAPE')
+    }
+    expect(validate({ ...s, storyReplies: s.storyArts, storyFairs: ['lantern'] })).toBe('BAD_SHAPE')
+    expect(validate({ ...s, storyFairs: ['lantern'], letterDew: 9 })).toBe('BAD_SHAPE')
+    expect(validate({ ...s, letterDew: 5 })).toBe('BAD_SHAPE')
+    const offer = fairOffers(s)[0]
+    expect(accept(s, offer.id).ok).toBe(true)
+    for (const patch of [{ count: 1 }, { extra: undefined }, { herb: 'qingling' }, { id: 'bad' },
+      { reward: { ...offer.reward, fair: 'post' } }, { reward: { ...offer.reward, month: 1 } },
+      { reward: { ...offer.reward, amount: 80 } }, { reward: { kind: 'stones', amount: 2 } }]) {
+      expect(validate({ ...s, commissions: { ...s.commissions, active: { ...offer, ...patch } } })).toBe('BAD_SHAPE')
+    }
   })
 })

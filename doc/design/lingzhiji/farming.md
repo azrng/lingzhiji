@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: farming
 status: approved
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -100,6 +100,8 @@ empty ──PLANT──► growing ──progress ≥ 生长期──► mature 
 
 - 生长中卡片显示当日浇灌状态（「今日已浇灌 / 今日尚未浇灌」）与预计产量；生长中、成熟田右上角标显示当前灵植头像
 
+- 待收只统计建议现在收获的成熟田。可给委托补种邻株的成熟田列入待补种，已有配对且邻株还在生长的列入待相融。两侧都能配对时优先选已成熟的邻株，两边都未成熟时提示生长进度更快的一株。玩家仍可自行提前收获。
+
 播种弹层（点空田触发；库存随名称展示，列表项右侧为可种状态）：
 
 ```text
@@ -119,7 +121,7 @@ empty ──PLANT──► growing ──progress ≥ 生长期──► mature 
 
 | 场景 | 行为 |
 |---|---|
-| 境界达标但灵气不足 | 播种拒绝 `NO_QI`，提示灵气不足并附两个来源（任务堂合格 +3 每现实日一次、加速时光每满 3 天聚灵 +1；与 `reasonText.QI_SOURCES_TEXT` 同源，T88） |
+| 境界达标但灵气不足 | 播种拒绝 `NO_QI`，逐行列出缺口。弹窗与顶栏共用 `qiSources` 提示功课奖励、已参悟的吐纳回气和距离下次聚灵的加速天数。暂时无法加速时提示原因。 |
 | 开局全错只得 1 灵气 | 仍可种 1 块青灵草（PRD §13 引导口径），提示剩余灵气 |
 | 无生长中作物点灌注 | 拒绝 `NO_CROP`，不扣灵气 |
 | 同日播种多块 | 允许；错峰提示仅在日志提醒同日成熟风险，不做自动排产 |

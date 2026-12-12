@@ -32,7 +32,10 @@ describe('首轮修行与当前要事', () => {
     expect(journeyGuidance(game).firstAction).toBe('quiz')
     game.quizDaily.done = true
     expect(journeyGuidance(game).firstAction).toBe('time')
-    expect(journeyGuidance(game).firstJourney?.description).toContain('今日任务奖励已领')
+    game.meditationDays = 2
+    expect(journeyGuidance(game).firstJourney?.description).toContain('今日任务奖励已领，再累计加速 1 天')
+    expect(journeyGuidance(game, game.realDay.today + 1).firstAction).toBe('quiz')
+    expect(game.quizDaily.done).toBe(true)
   })
 
   it('单株先熟时引导等待，混合田况只推荐收取不破坏相融的田', () => {

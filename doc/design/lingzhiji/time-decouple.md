@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: time-decouple
 status: approved
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 relations:
   - doc/requirements/lingzhiji/time-decouple.md
   - doc/design/lingzhiji/core-loop.md
@@ -15,6 +15,10 @@ relations:
 ---
 
 # 时间解耦与节奏压缩设计（T49）
+
+> 2026-12-13 更新（T119）。载入另一页存档、成功导入或重开后，即使游戏日期相同，也从 60 秒重新计时。清除旧加速确认和等候选择，手记以新存档为起点，只提示本次跨日新产生的事件。留在原页继续时保留原倒计时和预览，导入失败也保留当前进度。
+>
+> 加速预览按实际停下时的田况、库存和灵气列出可收获田、委托补种建议和相融等待时间。暂无成熟作物时显示最先成熟的一株和剩余天数。预计天数从停下当天算，灵雨或灌注可能缩短。小屏可滚动查看正文，取消和确认始终可见。勾选等候仍沿用原有停止条件，不自动收获或扣用材料。
 
 > T104 参悟《借月》后，每轮三天聚灵 2 点。加速余日、提前出关和上限截断规则不变，详见 [筑基后的功法参悟](progression.md)。
 

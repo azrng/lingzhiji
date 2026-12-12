@@ -54,16 +54,24 @@ export const useGameStore = create<GameStore>((set, get) => {
     }
   })
 
-  function saveGame(game: GameState, expected = snapshot, requireWrite = false): StoreResult {
+  function replaceProgress(game: GameState, saveError: string | null) {
+    // 只有成功换档才清掉旧页提示。晨露等本次载入新增的提示随后正常入队。
+    if (get().started) useUiStore.setState({ toasts: [], flash: null, choiceDismissedId: null })
+    set({ game, started: true, saveConflict: false, saveError, loadRevision: get().loadRevision + 1 })
+  }
+
+  function saveGame(game: GameState, expected = snapshot, mode: 'play' | 'new' | 'import' = 'play'): StoreResult {
     if (get().saveConflict) return { ok: false, reason: 'SAVE_CHANGED' }
     const saved = persist(game, undefined, expected)
     if (!saved.ok && saved.reason === 'SAVE_CHANGED') {
       if (get().started) set({ saveConflict: true })
       return saved
     }
-    if (!saved.ok && requireWrite) return saved
+    if (!saved.ok && mode === 'import') return saved
     if (saved.ok) snapshot = saved.raw
-    set({ game, started: true, saveError: saved.ok ? null : SAVE_ERROR })
+    const saveError = saved.ok ? null : SAVE_ERROR
+    if (mode === 'play') set({ game, started: true, saveError })
+    else replaceProgress(game, saveError)
     return { ok: true }
   }
 
@@ -78,10 +86,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (!saved.ok && saved.reason === 'SAVE_CHANGED') return saved
       if (saved.ok) raw = saved.raw
       else saveError = SAVE_ERROR
-      useUiStore.getState().pushToasts(freshLogEntries(loaded.state.log, state.log))
     }
     snapshot = raw
-    set({ game: state, started: true, saveConflict: false, saveError, loadRevision: get().loadRevision + 1 })
+    replaceProgress(state, saveError)
+    if (changed) useUiStore.getState().pushToasts(freshLogEntries(loaded.state.log, state.log))
     return { ok: true }
   }
 
@@ -94,7 +102,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     startNew: (characterId, expected) => {
       const game = { ...createInitialState(Date.now() >>> 0, Date.now()), characterId: characterId ?? get().game.characterId }
-      return saveGame(game, expected)
+      return saveGame(game, expected, 'new')
     },
 
     continueSaved: loadCurrent,
@@ -105,7 +113,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (!result.ok || !result.state) return { ok: false, reason: result.reason }
       // 导入后同样同步现实日；必须先写入成功再切换游戏，保存失败时保留当前页面和旧存档。
       const { state, changed } = syncRealDay(result.state, Date.now())
-      const saved = saveGame(state, expected, true)
+      const saved = saveGame(state, expected, 'import')
       if (!saved.ok) return saved
       if (changed) {
         // 与 continueSaved 同理：换档后 toast 基线重建，跨日日志（晨露等）显式入队

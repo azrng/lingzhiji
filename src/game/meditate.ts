@@ -3,11 +3,12 @@
 // 结果轨迹（meditateRunInfo，走引擎 runMeditationBatch 同一管线，与真实落盘确定性一致）。
 // 原型阶段的 Fake 与三态演示已随接引擎移除；引擎态恒有效，原型「存档异常」态不再存在。
 // T54 修订：入定闭关灵泉阵护田（不缺水）+ 闭关纳灵（每满 3 天聚灵一次），预演随之去掉缺水风险行。
-import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET } from './constants'
-import { commissionGaps, plannedPartners } from './commissions'
+import { dailyRewardClaimed } from './clock'
+import { DAY_CUT_HOUR, HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET, passQi } from './constants'
+import { commissionGaps, harvestAdvice } from './commissions'
 import { dayInMonth, monthOf, quotaProtected, quotaReserve } from './economy'
 import { runMeditationBatch, type MeditateRunInfo } from './engine'
-import { effDays, harvestStatus } from './farming'
+import { daysToMaturity, effDays, harvestStatus, waitingPartner } from './farming'
 import { quotaReminder } from './quotaAdvice'
 import { meditationQi, qiCap } from './progression'
 import { createRng } from './rng'
@@ -81,11 +82,25 @@ export function meditatePreview(g: GameState, days: number): MeditatePreviewInfo
 export function accelerationBlock(g: GameState) {
   if (g.encounter.pendingChoice) return '请先处理待决机缘'
   if (dayInMonth(g.day) >= MONTH_DAYS - 1) return '已接近月末，请准备后继续'
-  const { ready } = harvestStatus(g.fields)
+  if (!g.fields.some(f => f.status === 'mature')) return null
+  const { ready, kept, collect } = harvestAdvice(g)
   if (!ready.length) return null
-  const keep = plannedPartners(commissionGaps(g)).filter(p => ready.includes(p.partner))
-  if (keep.length) return `${keep.map(p => p.partner).join('、')} 号田已熟，可先补种相邻灵植${g.ap ? '或收获' : '，行动力恢复后也可收获'}`
+  if (kept.length) {
+    const other = collect.length ? `，${collect.join('、')} 号田${g.ap ? '' : '恢复行动力后'}可收获` : ''
+    return `${kept.join('、')} 号田已熟，可先补种相邻灵植${other || (g.ap ? '或收获' : '，行动力恢复后也可收获')}`
+  }
   return g.ap ? `请先收获 ${ready.join('、')} 号田` : '请先进入次日恢复行动力，再收获成熟灵草'
+}
+
+// 顶栏和播种弹窗只推荐能执行的聚灵操作，功课资格与任务堂按同一现实日判断。
+export function qiSources(g: GameState, today: number) {
+  const quiz = dailyRewardClaimed(g, today) ? `今日功课奖励已领，凌晨 ${DAY_CUT_HOUR} 点刷新` : `任务堂合格 +${passQi(g.gongfa)}（每日一次）`
+  const night = g.storyArts.includes('night')
+    ? (g.tunaUsedToday || !g.ap || g.phase === 'quota' ? '次日吐纳 +1，' : '吐纳 +1，') : ''
+  const blocked = accelerationBlock(g)
+  const meditation = blocked ? `加速暂停，${blocked}`
+    : `再累计加速 ${MEDITATE_QI_EVERY - g.meditationDays} 天聚灵 +${meditationQi(g)}`
+  return `${night}${quiz}。${meditation}`
 }
 
 // 短加速保留原有三天跨度。等待收成时跳过单独成熟的父本，按实际日结检查可收获状态。
@@ -115,12 +130,24 @@ export function accelerationPlan(g: GameState, mode: 'short' | 'harvest' = 'shor
   const days = preview.advancedDays
   const reason = stops.join('、') || (days === untilPrep ? '接近月末' : '已达单次上限')
   const due = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY) * meditationQi(g)
-  const { ready, waiting, paired } = harvestStatus(draft.fields)
+  // 以停下当天的田况、种子、灵石和聚灵入账计算，不沿用出发前的缺口。
+  const gaps = commissionGaps(draft)
+  const { ready, waiting, paired, collect, kept } = harvestAdvice(draft, gaps)
+  const keepHints = gaps.flatMap(({ source, hint }) =>
+    source?.kind === 'complete' && kept.includes(source.best.partner) && hint ? [hint] : [])
+  const waitHints = waiting.map(id => {
+    const partner = waitingPartner(draft, id)!
+    return `${id} 号田先熟，再等约 ${partner.days} 天，${partner.field} 号田成熟后可相融`
+  })
+  const next = !ready.length && !waiting.length && draft.fields
+    .filter(f => f.status === 'growing')
+    .sort((a, b) => daysToMaturity(draft, a) - daysToMaturity(draft, b))[0]
+  const nextHint = next ? `${next.id} 号田的${HERB_BY_ID[next.herb!].name}还需约 ${daysToMaturity(draft, next)} 天成熟` : ''
   const remaining = MEDITATE_QI_EVERY - draft.meditationDays
   return {
     days, reason, remaining, monthDay: preview.newMonthDay,
     qiGain: preview.qiGain, capped: due > 0 && !preview.qiGain, overflow: due - preview.qiGain,
-    ready, waiting, paired, quotaHint: quotaReminder(draft),
+    ready, waiting, paired, collect, keepHints, waitHints, nextHint, quotaHint: quotaReminder(draft),
   }
 }
 

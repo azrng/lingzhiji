@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { MEDITATE_QI_EVERY, MONTH_DAYS } from '../game/constants'
 import { meditationQi, qiCap } from '../game/progression'
 import { dayInMonth } from '../game/economy'
 import { accelerationBlock, accelerationPlan } from '../game/meditate'
@@ -15,6 +16,12 @@ export default function ActionPanel() {
   const [waitHarvest, setWaitHarvest] = useState(false)
   const [failHint, setFailHint] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (!failHint) return
+    const timer = window.setTimeout(() => setFailHint(null), 2500)
+    return () => window.clearTimeout(timer)
+  }, [failHint])
+
   const night = g.storyArts.includes('night') && !g.tunaUsedToday && g.ap > 0
     ? (g.resources.qi < qiCap(g.realm) ? ' · 灵气 +1' : ' · 灵气已满')
     : ''
@@ -29,7 +36,6 @@ export default function ActionPanel() {
   const tryAct = (run: () => { ok: boolean; reason?: string }) => {
     const r = run()
     setFailHint(r.ok ? null : (r.reason ? REASON_TEXT[r.reason] ?? r.reason : '无法执行'))
-    if (!r.ok) setTimeout(() => setFailHint(null), 2500)
   }
 
   return (
@@ -78,33 +84,40 @@ export default function ActionPanel() {
       </div>
 
       {accelerateOpen && plan && (
-        <Modal title="加速时光" onClose={() => setAccelerateOpen(false)}>
+        <Modal title="加速时光" onClose={() => setAccelerateOpen(false)} footer={<>
+          <Btn className="!min-h-11" variant="secondary" onClick={() => setAccelerateOpen(false)}>取消</Btn>
+          <Btn className="!min-h-11" onClick={() => {
+            tryAct(() => act({ type: 'MEDITATE', days: plan.days }))
+            setAccelerateOpen(false)
+          }}>加速 {plan.days} 天</Btn>
+        </>}>
           {!noGrowing && (
             <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-800">
               <input type="checkbox" aria-label="等到可收获" aria-describedby="harvest-wait-note" checked={waitHarvest} onChange={e => setWaitHarvest(e.target.checked)} className="size-5 shrink-0 accent-primary-700" />
-              <span>等到可收获<span id="harvest-wait-note" className="mt-0.5 block text-xs text-gray-600">可相融的两株会等到一起成熟。最晚停在第 29 天，未勾选时最多推进 3 天。</span></span>
+              <span>等到可收获<span id="harvest-wait-note" className="mt-0.5 block text-xs leading-5 text-gray-600">两株同熟可相融，最晚到第 29 天。未勾选时最多加速 3 天。</span></span>
             </label>
           )}
           <div aria-live="polite" className="space-y-2 text-sm leading-6 text-gray-700">
-            <p>将推进 <b>{plan.days} 天</b>，到本月第 {plan.monthDay} 天。<br />停止原因：{plan.reason}。</p>
-            {plan.ready.length > 0 && <p className="text-primary-800">
-              {plan.ready.join('、')} 号田可收获{plan.paired.length === plan.ready.length
+            <div>
+              <p className="text-base font-medium text-info-600">将推进 <b className="text-primary-800">{plan.days} 天</b>，到本月第 {plan.monthDay} 天</p>
+              <p className="text-gray-600">停止原因：{plan.reason}</p>
+            </div>
+            {plan.collect.length > 0 && <p className="text-primary-800">
+              {plan.collect.join('、')} 号田可收获{plan.paired.length === plan.collect.length
                 ? '并相融' : plan.paired.length ? `，其中 ${plan.paired.join('、')} 号田可相融` : ''}。
             </p>}
-            {plan.waiting.length > 0 && <p>{plan.waiting.join('、')} 号田先熟，等邻株成熟再收可相融。</p>}
+            {plan.keepHints.map(hint => <p key={hint} className="rounded-lg bg-gold-pale px-3 py-2 text-gold-ink">{hint}。</p>)}
+            {plan.waitHints.map(hint => <p key={hint} className="text-gold-ink">{hint}。</p>)}
+            {plan.nextHint && <p>推进后，{plan.nextHint}。</p>}
             {plan.quotaHint && <p className="text-gold-ink">推进后 · {plan.quotaHint}</p>}
             <p className="text-primary-700">
               {plan.qiGain > 0 && `本次聚灵 +${plan.qiGain} · `}
               {plan.overflow > 0 && <span className="text-warning-500">灵气上限溢出 {plan.overflow} 点。</span>}
-              加速后再积累 {plan.remaining} 天可聚灵。
+              再累计加速 {plan.remaining} 天可聚灵{plan.monthDay + plan.remaining > MONTH_DAYS - 1 && '（可跨月）'}。
             </p>
           </div>
           {g.pendingTomorrow.infusionDouble && <p className="mt-2 text-sm text-warning-500">今日灌注翻倍，推进后本次效果结束。</p>}
-          <p className="mt-2 text-xs leading-5 text-gray-600">期间免缺水，事件照常发生。累计加速三天聚灵 {meditationQi(g)} 点。</p>
-          <div className="mt-5 flex justify-end gap-3">
-            <Btn variant="secondary" onClick={() => setAccelerateOpen(false)}>取消</Btn>
-            <Btn onClick={() => { tryAct(() => act({ type: 'MEDITATE', days: plan.days })); setAccelerateOpen(false) }}>加速 {plan.days} 天</Btn>
-          </div>
+          <p className="mt-2 text-xs leading-5 text-gray-600">期间免缺水，事件照常发生。每加速 {MEDITATE_QI_EVERY} 天聚灵 {meditationQi(g)} 点。</p>
         </Modal>
       )}
     </section>

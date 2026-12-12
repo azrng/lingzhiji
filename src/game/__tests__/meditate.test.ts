@@ -189,6 +189,20 @@ describe('meditateRunInfo：与 dispatch MEDITATE 同源一致', () => {
     expect(validate(after)).toBeNull()
   })
 
+  it('两侧父本未熟时提示先熟的邻株，预计天数从停止当天算起', () => {
+    const game = createInitialState(1)
+    const growing = { status: 'growing', curYield: 4, dry: 0, halved: false }
+    Object.assign(game.fields[0], growing, { herb: 'chisui', progress: 1 })
+    Object.assign(game.fields[1], growing, { herb: 'ninglu', progress: 6 })
+    Object.assign(game.fields[2], growing, { herb: 'chisui', progress: 9 })
+    const plan = accelerationPlan(game)!
+    expect(plan).toMatchObject({
+      days: 1, collect: [], waiting: [2], waitHints: ['2 号田先熟，再等约 2 天，3 号田成熟后可相融'],
+    })
+    const next = dispatch(game, { type: 'MEDITATE', days: plan.days }).state
+    expect(accelerationPlan(next, 'harvest')).toMatchObject({ days: 2, paired: [2, 3], waitHints: [] })
+  })
+
   it('等候时不会错过购买的聚灵符、丹成、奇遇和定额准备日', () => {
     const g = planted(1)
     g.fields[0].progress = 0

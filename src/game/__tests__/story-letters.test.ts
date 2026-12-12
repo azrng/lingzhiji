@@ -4,7 +4,7 @@ import { ENCOUNTER_BY_ID, EVENTS, HERBS, MUTATION_STORIES } from '../constants'
 import { createRng } from '../rng'
 import { autofillQuotaPlan, availableStock, scrollUnneeded } from '../economy'
 import { applyAction, applyEncounter, applyEvent, createInitialState } from '../engine'
-import { accelerationBlock } from '../meditate'
+import { accelerationBlock, accelerationPlan } from '../meditate'
 import { plantEstimate } from '../farming'
 import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate } from '../save'
 import { journeyGuidance } from '../journey'
@@ -284,6 +284,29 @@ describe('山中花会', () => {
     expect(fairGapHint(g, commissionGaps(g)[0])).toContain('1 号田可收')
     expect(deliver(g).reason).toBe('NO_HERB')
     expect(g.resources.stones).toBe(5000)
+  })
+
+  it('加速后同熟时区分需补种的父本和普通田，按入账灵气提示缺口', () => {
+    const g = collector()
+    g.inventory.shuangyue = 0
+    g.resources.qi = 0
+    g.meditationDays = 2
+    expect(accept(g, fairOffers(g)[0].id).ok).toBe(true)
+    Object.assign(g.fields[0], { herb: 'yuejian', status: 'growing', curYield: 4, progress: 4, dry: 0, halved: false })
+    Object.assign(g.fields[2], { herb: 'qingling', status: 'growing', curYield: 4, progress: 3, dry: 0, halved: false })
+    expect(commissionGaps(g)[0].hint).toContain('还缺 2 灵气')
+    const before = structuredClone(g)
+    for (const mode of ['short', 'harvest'] as const) {
+      expect(accelerationPlan(g, mode)).toMatchObject({
+        days: 1, qiGain: 2, ready: [1, 3], collect: [3], waiting: [],
+        keepHints: ['留住 1 号田，在 2 号田补种雪芯兰（买种需 27 灵石）'],
+      })
+    }
+    expect(g).toEqual(before)
+    expect(applyAction(g, { type: 'MEDITATE', days: 1 }).ok).toBe(true)
+    expect(accelerationBlock(g)).toContain('1 号田已熟，可先补种相邻灵植，3 号田可收获')
+    expect(commissionGaps(g)[0].hint).not.toContain('还缺')
+    expect(applyAction(g, { type: 'HARVEST', fieldId: 1 }).ok).toBe(true)
   })
 
   it('父本在相邻田里时，区分等待同熟和可取种', () => {

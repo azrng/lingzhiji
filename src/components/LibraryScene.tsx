@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { dailyRewardClaimed } from '../game/clock'
 import { QUIZ_PASS } from '../game/constants'
 import { canStudyAny } from '../game/progression'
 import { dueWordsForLib, lessonReward, rewardText } from '../game/quiz'
@@ -82,7 +83,7 @@ function LibraryLearning({ today }: { today: number }) {
 
   return (
     <>
-      <LibraryLessonCard rewarded={g.quizDaily.done && today === g.realDay.today} lib={g.learning.currentLib} due={records[g.learning.currentLib].due}
+      <LibraryLessonCard rewarded={dailyRewardClaimed(g, today)} lib={g.learning.currentLib} due={records[g.learning.currentLib].due}
         passReward={rewardText(lessonReward(g, QUIZ_PASS))} onOpen={() => setQuizOpen(true)} />
       <StudyRecords records={records} initialLib={session?.lib ?? g.learning.currentLib} session={session} onReview={openReview} />
     </>

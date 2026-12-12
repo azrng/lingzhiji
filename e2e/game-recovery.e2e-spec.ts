@@ -14,6 +14,99 @@ async function resume(page: Page) {
   await page.getByRole('button', { name: '继续修行', exact: true }).click()
 }
 
+test('同一天换档撤销旧加速、重新计时，不重播另一页的历史提示', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.install({ time: new Date('2026-12-13T03:00:00Z') })
+  await start(page)
+  await page.evaluate(key => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    const { game } = save
+    game.rngState = 1
+    Object.assign(game.fields[0], { status: 'growing', herb: 'qingling', progress: 4, dry: 0, halved: false, curYield: 5 })
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await page.clock.pauseAt(new Date('2026-12-13T03:01:00Z'))
+  await resume(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const preview = page.getByRole('dialog', { name: '加速时光' })
+  const wait = preview.getByRole('checkbox', { name: '等到可收获' })
+  const timer = page.locator('header')
+  await expect(timer).toContainText('约 60 秒后自动进入下一日')
+  await page.clock.runFor(56_000)
+  await expect(timer).toContainText('约 4 秒后自动进入下一日')
+  await button('加速时光').click()
+  await wait.check()
+  await expect(preview).toContainText('将推进 1 天')
+
+  const other = await context.newPage()
+  await other.goto('/lingzhiji/')
+  const replace = (progress: number) => other.evaluate(({ key, progress }) => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    save.game.fields[0].progress = progress
+    save.game.log.unshift({ day: 1, kind: 'event', title: '另一页的事件', text: '已经发生' })
+    localStorage.setItem(key, JSON.stringify(save))
+  }, { key: SAVE_KEY, progress })
+  await replace(2)
+  await button('留在此页继续').click()
+  await expect(wait).toBeChecked()
+  await expect(preview).toContainText('将推进 1 天')
+  await page.clock.runFor(6_000)
+  await expect(timer).toContainText('剩余 4 秒')
+
+  await replace(0)
+  await expect(button('载入最新存档')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(preview).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(preview).toHaveCount(0)
+  await page.clock.runFor(500)
+  await expect(timer).toContainText('约 60 秒后自动进入下一日')
+  await expect(page.getByRole('status').filter({ hasText: '另一页的事件' })).toHaveCount(0)
+  await page.clock.runFor(5_000)
+  await expect(timer).toContainText('约 55 秒后自动进入下一日')
+  await button('加速时光').click()
+  await expect(wait).not.toBeChecked()
+  await expect(preview).toContainText('将推进 3 天')
+  await expect(preview).toContainText('1 号田的青灵草还需约 2 天成熟')
+  await button('加速 3 天').click()
+  await expect(timer).toContainText('第 1 月 · 第 4 天')
+  await expect(page.getByRole('status').filter({ hasText: '入定 3 天' })).toBeVisible()
+})
+
+test('凌晨四点跨日时，播种、顶栏和首轮指引同步任务堂奖励状态，查看提示不写档', async ({ page }) => {
+  const boundary = await page.evaluate(() => new Date(2026, 11, 13, 4).getTime())
+  await page.clock.setFixedTime(new Date(boundary - 30_000))
+  await start(page)
+  await page.evaluate(key => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    save.game.resources.qi = 0
+    save.game.quizDaily.done = true
+    save.game.firstJourney.dismissed = false
+    save.game.meditationDays = 2
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await resume(page)
+  const stored = () => page.evaluate(key => localStorage.getItem(key), SAVE_KEY)
+  const before = await stored()
+  const qi = page.locator('header [title^="灵气来源"]')
+  await expect(qi).toHaveAttribute('title', /今日功课奖励已领.*再累计加速 1 天/)
+  await expect(page.getByText(/今日任务奖励已领，再累计加速 1 天/)).toBeVisible()
+  await page.getByRole('button', { name: '1 号灵田，选择种子' }).click()
+  const seed = page.getByRole('group', { name: '青灵草播种方案' })
+  await expect(seed).toContainText('还缺 1 点')
+  const hint = page.getByRole('dialog').getByText(/补充灵气/)
+  await expect(hint).toContainText('今日功课奖励已领')
+  await page.clock.setFixedTime(new Date(boundary))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(hint).toContainText('任务堂合格 +3')
+  await expect(qi).toHaveAttribute('title', /任务堂合格 \+3/)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /任务堂 · 今日可领奖励/ })).toBeVisible()
+  await page.getByRole('button', { name: '前往任务堂' }).click()
+  await expect(page.getByRole('dialog', { name: '任务堂' })).toBeVisible()
+  expect(await stored()).toBe(before)
+})
+
 test('载入另一页的月末库存后清空预填和欠缴确认，按新库存结算', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { assetUrl } from '../assetUrl'
+import { dailyRewardClaimed } from '../game/clock'
 import { emergencyEligible } from '../game/economy'
 import { dueCount } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
@@ -32,7 +33,7 @@ export default function SceneNav({ today }: { today: number }) {
   // 丹成可领徽记（T72，DES-LINGZHIJI-ALCHEMY-001 §3.3 口径）：成丹才亮在洞府页签上，炼制中不亮
   const brewing = g.alchemy.brewing
   const alchemyDone = brewing !== null && g.day >= brewing.doneDay
-  const rewarded = g.quizDaily.done && today === g.realDay.today
+  const rewarded = dailyRewardClaimed(g, today)
   const due = dueCount(g.learning.cards, today)
   // quota 强制大殿（scenes.md §2.2）：高亮也跟着落在大殿，避免「高亮灵田、人在大殿」的错位
   const active: SceneId = quota ? 'hall' : scene

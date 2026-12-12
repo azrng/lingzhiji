@@ -4,14 +4,14 @@ import { useUiStore } from '../stores/useUiStore'
 import JourneyGuidance from './JourneyGuidance'
 
 // 所有入口只导航到现有功能；消耗和结算仍由原有界面发起。
-export default function JourneyPanel() {
+export default function JourneyPanel({ today }: { today: number }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const setScene = useUiStore((s) => s.setScene)
   const setQuizOpen = useUiStore((s) => s.setQuizOpen)
   const setLibraryTab = useUiStore((s) => s.setLibraryTab)
   const setChoiceDismissedId = useUiStore((s) => s.setChoiceDismissedId)
-  const { firstJourney, firstAction, tips } = journeyGuidance(g)
+  const { firstJourney, firstAction, tips } = journeyGuidance(g, today)
 
   const navigate = (id: string, trigger?: HTMLButtonElement) => {
     if (id === 'finish') { act({ type: 'JOURNEY_DISMISS' }); return }

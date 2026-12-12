@@ -1,7 +1,8 @@
-import { commissionGaps, plannedPartners, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
-import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
+import { commissionGaps, harvestAdvice, fairCropHint, offerPreview, offerText, offerRewardText } from './commissions'
+import { dailyRewardClaimed } from './clock'
+import { HERB_BY_ID, HERBS, HYBRIDS, MEDITATE_QI_EVERY, QUOTA_TARGET, REDEEM_COST } from './constants'
 import { dayInMonth, emergencyEligible, quotaConverted, seedPrice } from './economy'
-import { firstMutationRemaining, harvestStatus, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
+import { firstMutationRemaining, mutationStories, neighborFields, plantingQi, seasonalMutation } from './farming'
 import { FAIR_IDS, fairDetails, letterDetails, letterFunding, letterOffer, REPLY_TOTAL } from './storyLetters'
 import { quotaReminder } from './quotaAdvice'
 import { meditationQi } from './progression'
@@ -138,23 +139,22 @@ function commissionTip(g: GameState, gaps: ReturnType<typeof commissionGaps>): J
 }
 
 // 提示只读取已有状态，库存和定额口径与大殿、委托界面保持一致。
-export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | null; firstAction: string; tips: JourneyTip[] } {
+export function journeyGuidance(g: GameState, today = g.realDay.today): { firstJourney: FirstJourney | null; firstAction: string; tips: JourneyTip[] } {
   const tips: JourneyTip[] = []
   if (g.encounter.pendingChoice) tips.push({ id: 'encounter', text: '有一份机缘等待抉择，处理后时间继续流转。', action: '处理机缘' })
-  const { ready, waiting, paired } = harvestStatus(g.fields)
   const gaps = commissionGaps(g)
+  const { ready, waiting, paired, kept, collect } = harvestAdvice(g, gaps)
   const reminder = quotaReminder(g)
   const waitingText = waiting.length ? `${waiting.join('、')} 号田${reminder ? '已熟，邻株成熟后可相融' : '请等邻株成熟再收'}` : ''
-  const kept = plannedPartners(gaps).map(p => p.partner).filter(id => ready.includes(id))
-  const ordinary = ready.filter(id => !paired.includes(id) && !kept.includes(id))
+  const ordinary = collect.filter(id => !paired.includes(id))
   const readyText = [
     paired.length && `${paired.join('、')} 号田可相融`,
     ordinary.length && (waiting.length || paired.length || kept.length ? `${ordinary.join('、')} 号田已成熟` : `${ordinary.length} 块灵田已成熟`),
   ].filter(Boolean).join('，')
   if (ready.length || waiting.length) {
-    const collect = readyText && readyText + (g.ap ? '，等待收获' : '，行动力恢复后可收获')
+    const pickup = readyText && readyText + (g.ap ? '，等待收获' : '，行动力恢复后可收获')
     const held = kept.length ? `${kept.join('、')} 号田已熟，可留作委托相融` : ''
-    tips.push({ id: 'mature', text: [collect, held, waitingText].filter(Boolean).join('。') + '。', action: '查看灵田' })
+    tips.push({ id: 'mature', text: [pickup, held, waitingText].filter(Boolean).join('。') + '。', action: '查看灵田' })
   }
   const monthDay = dayInMonth(g.day)
   const quota = quotaConverted(g.inventory)
@@ -166,9 +166,12 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
     if (g.firstJourney.harvested) {
       firstJourney = { step: 4, total: 4, title: '为收成安排去处', description: `仓库已备 ${quota}/${QUOTA_TARGET} 当量，${quota < QUOTA_TARGET ? '继续种植可补足定额。' : '多余收成可去坊市出售。'}`, action: '知道了' }
       firstAction = 'finish'
-    } else if (ready.length) {
-      firstJourney = { step: 3, total: 4, title: '收获成熟的灵草', description: g.ap > 0 ? `可收获 ${ready.join('、')} 号田。` : '灵草已成熟，行动力不足；进入次日后再收获。', action: g.ap > 0 ? '查看灵田' : '查看时间' }
+    } else if (collect.length) {
+      firstJourney = { step: 3, total: 4, title: '收获成熟的灵草', description: g.ap > 0 ? `可收获 ${collect.join('、')} 号田。` : '灵草已成熟，行动力不足；进入次日后再收获。', action: g.ap > 0 ? '查看灵田' : '查看时间' }
       firstAction = g.ap > 0 ? 'field' : 'time'
+    } else if (kept.length) {
+      firstJourney = { step: 3, total: 4, title: '为相融留一株', description: `${kept.join('、')} 号田已熟，可先在邻田补种委托所需的灵植。`, action: '查看灵田' }
+      firstAction = 'field'
     } else if (waiting.length) {
       firstJourney = { step: 3, total: 4, title: '等候灵植相融', description: '两株都成熟时，收获其中一株可得杂交种。', action: '查看时间' }
       firstAction = 'time'
@@ -186,12 +189,13 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
         firstJourney = { step: 1, total: 4, title: '先准备一枚灵种', description: emergency ? '当前符合应急领种条件，可领取青灵草种子。' : affordable ? '目前没有可种的种子，可前往坊市购买。' : '目前没有可种的种子；查看仓库和坊市，安排资源后再播种。', action: emergency ? '查看应急领种' : '前往坊市' }
         firstAction = emergency ? 'global' : 'market'
       } else if (!usable.some((herb) => plantingQi(g, herb.id) <= g.resources.qi)) {
-        const qiDescription = !g.quizDaily.done ? '任务堂答错也有灵气，也可累计加速三天聚灵。'
+        const rewarded = dailyRewardClaimed(g, today)
+        const qiDescription = !rewarded ? '去任务堂完成功课，即使未合格也能获得灵气。'
           : g.encounter.pendingChoice ? '今日任务奖励已领，请先处理待决机缘，再安排时间获取灵气。'
           : monthDay >= 29 ? '今日任务奖励已领，月末临近；请先准备结算，再安排时间获取灵气。'
-          : `今日任务奖励已领，累计加速三天可得 ${meditationQi(g)} 点灵气。`
-        firstJourney = { step: 1, total: 4, title: '先积攒灵气', description: qiDescription, action: !g.quizDaily.done ? '前往任务堂' : g.encounter.pendingChoice ? '处理机缘' : '查看时间' }
-        firstAction = !g.quizDaily.done ? 'quiz' : g.encounter.pendingChoice ? 'encounter' : 'time'
+          : `今日任务奖励已领，再累计加速 ${MEDITATE_QI_EVERY - g.meditationDays} 天可得 ${meditationQi(g)} 点灵气。`
+        firstJourney = { step: 1, total: 4, title: '先积攒灵气', description: qiDescription, action: !rewarded ? '前往任务堂' : g.encounter.pendingChoice ? '处理机缘' : '查看时间' }
+        firstAction = !rewarded ? 'quiz' : g.encounter.pendingChoice ? 'encounter' : 'time'
       } else {
         firstJourney = { step: 1, total: 4, title: '种下第一株灵草', description: '点空田选种，播种不耗行动力。', action: '查看灵田' }
         firstAction = 'field'

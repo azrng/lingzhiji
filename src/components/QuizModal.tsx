@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadPrefs, playSfx, setBgmScene, speak } from '../audio'
+import { dailyRewardClaimed } from '../game/clock'
 import { QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE, REVIEW_LIMIT } from '../game/constants'
 import { canFormSession, entryOf, LIBS, normalize } from '../game/wordbank'
 import { dueWordsForLib, isCorrectChoice, LESSON_CULTIVATION, lessonReward, rewardText } from '../game/quiz'
@@ -16,7 +17,7 @@ import { Btn } from './ui'
 // 作答前可用每日限次提示（quiz-hint.md）：选择题排除一项、拼写露首字母；渡劫界面不开放
 export default function QuizModal({ today }: { today: number }) {
   const session = useGameStore((s) => s.game.quizDaily.session)
-  const done = useGameStore((s) => s.game.quizDaily.done && s.game.realDay.today === today)
+  const done = useGameStore((s) => dailyRewardClaimed(s.game, today))
   const setQuizOpen = useUiStore((s) => s.setQuizOpen)
   // 任务堂 BGM：进入切学习曲，离开回灵田曲（audio-impl.md §3.3）；卸载回调同时覆盖中断恢复路径
   useEffect(() => {

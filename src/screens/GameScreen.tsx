@@ -83,6 +83,8 @@ export default function GameScreen() {
       const elapsed = now - last
       last = now
       const state = useGameStore.getState()
+      // 旧计时器可能在换档或切日后、清理前再触发一次，不让它替新进度日结。
+      if (state.loadRevision !== loadRevision || state.game.day !== game.day) return
       const ui = useUiStore.getState()
       // 弹窗判定只在这里查一次：暂停计时与顶栏提示共用，保证提示与实际暂停原因一致
       const modalOpen = !!document.querySelector('[data-game-modal]')
@@ -103,16 +105,17 @@ export default function GameScreen() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', resetClock)
     }
-  }, [game.day])
+  }, [game.day, loadRevision])
 
   // 日志差量 → toast：dispatch 更新 game 后，与上次快照比对新增条目
-  const lastLogRef = useRef<string[] | null>(null)
+  const lastLogRef = useRef<{ revision: number; entries: string[] } | null>(null)
   useEffect(() => {
     const current = game.log.map((entry) => JSON.stringify(entry))
-    const previous = lastLogRef.current
-    lastLogRef.current = current
-    // 首次渲染只建立基线；日志满 50 条后，长度不变也要识别新增条目。
-    if (previous === null) return
+    const last = lastLogRef.current
+    lastLogRef.current = { revision: loadRevision, entries: current }
+    // 两页存档往往有共同的旧日志。换档时重新建立基线，跨日新增通知由载入流程单独发送。
+    if (!last || last.revision !== loadRevision) return
+    const previous = last.entries
     let overlap = Math.min(previous.length, current.length)
     while (overlap > 0 && !current.slice(current.length - overlap).every((entry, index) => entry === previous[index])) {
       overlap -= 1
@@ -123,7 +126,7 @@ export default function GameScreen() {
     }
     const fresh = game.log.slice(0, current.length - overlap).reverse()
     if (fresh.length) pushToasts(fresh)
-  }, [game.log, pushToasts])
+  }, [game.log, loadRevision, pushToasts])
 
   // 渡劫会话存在则自动开屏（T83）：刷新/他页恢复时接续进行中的天劫；平时入口在 TopBar 雷云状态条
   useEffect(() => {
@@ -154,7 +157,7 @@ export default function GameScreen() {
   }, [effectiveScene])
   // 灵田：操作条排在要事与田块之前，首屏即可浇灌 / 吐纳 / 加速；要事条目增减不改变操作条的位置
   const sceneBody = effectiveScene === 'field' ? (
-    <><JourneyPanel /><FieldGrid key={loadRevision} /></>
+    <><JourneyPanel today={today} /><FieldGrid key={loadRevision} today={today} /></>
   ) : effectiveScene === 'market' ? (
     <SceneFrame id="market" label="坊市" sub="灵物往来：种子与灵草，在这里各得其所。">
       <MarketContent key={loadRevision} />
@@ -177,7 +180,7 @@ export default function GameScreen() {
         <SceneNav today={today} />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
           <main className="flex-1 flex flex-col gap-3 min-w-0">
-            {effectiveScene === 'field' && <ActionPanel />}
+            {effectiveScene === 'field' && <ActionPanel key={loadRevision} />}
             <div className="flex-1">
               <EventToasts />
               <div className="flex flex-col gap-3">{sceneBody}</div>

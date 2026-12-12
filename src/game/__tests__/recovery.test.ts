@@ -39,6 +39,26 @@ describe('开始页存档恢复', () => {
 })
 
 describe('多标签页写入保护', () => {
+  it('同日导入和重开会重置计时，普通行动、无效导码和写入失败不切换进度', () => {
+    let raw: string | null = null
+    const setItem = vi.fn((_key: string, value: string) => { raw = value })
+    vi.stubGlobal('localStorage', { getItem: () => raw, setItem })
+    const store = useGameStore.getState()
+    const revision = () => useGameStore.getState().loadRevision
+    expect(store.startNew(undefined, null).ok).toBe(true)
+    const before = revision()
+    const code = exportCode(useGameStore.getState().game)
+    expect(store.act({ type: 'TUNA' }).ok).toBe(true)
+    expect(store.importSaved('无效').ok).toBe(false)
+    setItem.mockImplementationOnce(() => { throw new Error('空间不足') })
+    expect(store.importSaved(code).reason).toBe('SAVE_FAILED')
+    expect(revision()).toBe(before)
+    expect(store.importSaved(code).ok).toBe(true)
+    expect(revision()).toBe(before + 1)
+    expect(store.startNew().ok).toBe(true)
+    expect(revision()).toBe(before + 2)
+  })
+
   it('无存储事件且写入时间相同时也拦截旧页，确认后可继续本页进度', () => {
     const first = createInitialState(5)
     const before = JSON.stringify({ version: SAVE_VERSION, savedAt: 1, game: first })

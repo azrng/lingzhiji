@@ -4,7 +4,7 @@
 import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, LETTER_COST, MONTH_DAYS, QUOTA_TARGET, seasonOf } from './constants'
 import { availableStock, convertRate, dayInMonth, monthOf, quotaConverted, saleSurplus, seedPrice, sellPrice } from './economy'
 import { FAIR_IDS, fairDetails, fairOffers, letterDetails, letterOffer, REPLY_TOTAL } from './storyLetters'
-import { effDays, fieldEstimate, gainQi, harvestStatus, hybridForField, hybridPartner, neighborFields, plantEstimate, plantingQi } from './farming'
+import { daysToMaturity, fieldEstimate, gainQi, harvestStatus, hybridForField, hybridPartner, neighborFields, plantEstimate, plantingQi } from './farming'
 import { addLog } from './log'
 import type { Rng } from './rng'
 import type { CommissionOffer, CommissionReward, CommissionsState, Field, GameState, HerbId, ReasonCode } from './types'
@@ -157,10 +157,6 @@ export function offerItems(offer: CommissionOffer): { herb: HerbId; count: numbe
   return [{ herb: offer.herb, count: offer.count }, ...(offer.extra ? [offer.extra] : [])]
 }
 
-function daysToMaturity(s: GameState, field: Field) {
-  return field.status === 'mature' ? 0 : Math.max(1, effDays(field.herb!, s.gongfa) - (field.progress ?? 0))
-}
-
 type PartnerOption = {
   field: number
   id: HerbId
@@ -269,6 +265,15 @@ export function commissionGaps(s: GameState, offer = s.commissions.active) {
 
 export function plannedPartners(gaps: ReturnType<typeof commissionGaps>) {
   return gaps.flatMap(({ source }) => source?.kind === 'complete' ? [source.best] : [])
+}
+
+// 加速前后与田间共用同一份收获建议。缺一株即可相融的成熟田仍允许手收，单独列为建议保留。
+export function harvestAdvice(s: GameState, gaps = commissionGaps(s)) {
+  const status = harvestStatus(s.fields)
+  const partners = plannedPartners(gaps)
+  const kept = status.ready.filter(id => partners.some(p => p.partner === id))
+  const collect = status.ready.filter(id => !kept.includes(id))
+  return { ...status, partners, kept, collect }
 }
 
 // 花材已有着落且暂无余粮时才考虑用空田筹款，不动杂交种。只按本次实际需要支出的种价估算。

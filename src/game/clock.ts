@@ -17,6 +17,11 @@ export function currentRealDay(): number {
   return realDayIndex(Date.now())
 }
 
+// 画面可能已跨过凌晨四点，存档需等下一次有效操作才会同步。查询奖励时不发晨露、不写档。
+export function dailyRewardClaimed(s: GameState, today: number) {
+  return s.quizDaily.done && today === s.realDay.today
+}
+
 // 索引 → 该现实日对应的本地日历日（取正午，避开日切 4 点与 DST 边界），供日历热力图渲染
 export function indexToDate(idx: number): Date {
   const utc = new Date(idx * 86_400_000)

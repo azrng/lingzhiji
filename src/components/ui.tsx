@@ -106,12 +106,13 @@ export function useModalFocus(dialogRef: RefObject<HTMLDivElement | null>, onClo
 }
 
 export function Modal({
-  title, onClose, children, wide = false,
+  title, onClose, children, wide = false, footer,
 }: {
   title: string
   onClose?: () => void
   children: ReactNode
   wide?: boolean
+  footer?: ReactNode
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   useModalFocus(dialogRef, onClose)
@@ -119,13 +120,15 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-40 bg-gray-900/40 flex items-center justify-center p-4">
       <div ref={dialogRef} data-game-modal tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`bg-gray-50 rounded-2xl shadow-lg w-full ${wide ? 'max-w-2xl' : 'max-w-md'} flex flex-col max-h-[88vh]`}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+        <div className={`flex items-center justify-between px-6 py-4 border-b border-gray-200 ${footer ? '[@media(max-height:420px)]:py-1' : ''}`}>
           <h3 className="font-serif text-lg text-info-600 tracking-widest">{title}</h3>
           {onClose && <button onClick={onClose} aria-label={`关闭${title}`} className="text-gray-500 hover:text-gray-700 text-xl leading-none min-w-11 min-h-11">
             ×
           </button>}
         </div>
-        <div className="px-6 py-5 overflow-y-auto">{children}</div>
+        {/* 长预览只滚动正文，横屏仍能查看并取消确认。 */}
+        <div className={`px-6 py-5 overflow-y-auto ${footer ? 'overscroll-contain [@media(max-height:420px)]:py-2' : ''}`}>{children}</div>
+        {footer && <div className="shrink-0 flex flex-wrap justify-end gap-3 border-t border-gray-200 px-6 py-3 [@media(max-height:420px)]:py-1">{footer}</div>}
       </div>
     </div>
   )

@@ -7,7 +7,7 @@ import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import CalendarModal from './CalendarModal'
 import { assetUrl } from '../assetUrl'
-import { qiSources } from './reasonText'
+import { qiSources } from '../game/meditate'
 import { Pips, Sprite } from './ui'
 
 // 顶部状态栏：日期、境界与修为进度、资源、道心入口、设置入口
@@ -82,7 +82,7 @@ export default function TopBar({ today, secondsLeft, modalBlocking, scenePause }
         <Res col={0} row={0} label="灵石" value={g.resources.stones} />
         <Res col={1} row={0} label="贡献" value={g.resources.contribution} />
         {/* 与 Res 同构（上行图标+数值、下行二字标签），上限并入数值展示保证上限变化时当前值清晰 */}
-        <div title={`灵气来源：${qiSources(g)}；播种与灌注消耗；当前上限 ${QI_CAP[g.realm]}`}>
+        <div title={`灵气来源：${qiSources(g, today)}；播种与灌注消耗；当前上限 ${QI_CAP[g.realm]}`}>
           <div className="flex items-center gap-1.5">
             <Sprite sheet="resource-icons-sheet.webp" cols={4} rows={2} col={2} row={0} size={18} />
             <b className="text-info-600 tabular-nums">{g.resources.qi}/{QI_CAP[g.realm]}</b>

@@ -2,12 +2,13 @@ import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
-import { commissionGaps, fairCropPlan, plannedPartners } from '../game/commissions'
+import { commissionGaps, fairCropPlan, harvestAdvice, plannedPartners } from '../game/commissions'
 import { dewCapacity } from '../game/storyLetters'
 import PurchaseButton from './PurchaseButton'
 import type { HerbId } from '../game/types'
-import { effDays, fieldEstimate, firstMutationRemaining, harvestStatus, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation } from '../game/farming'
-import { qiSources, REASON_TEXT } from './reasonText'
+import { effDays, fieldEstimate, firstMutationRemaining, hybridForField, hybridPartner, hybridSeedCount, plantEstimate, plantingQi, seasonalMutation, waitingPartner } from '../game/farming'
+import { qiSources } from '../game/meditate'
+import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
 
@@ -22,15 +23,14 @@ const FIREFLIES = [
 ]
 
 // 灵田格：空田 / 生长中 / 成熟 / 被收回 四态；空田点击弹出播种弹层
-export default function FieldGrid() {
+export default function FieldGrid({ today }: { today: number }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   const [planting, setPlanting] = useState<number | null>(null)
   const hasConfiscated = g.fields.some((field) => field.status === 'confiscated')
   const reclaimReason = hasConfiscated ? '请先赎回被收回的灵田' : g.ap < 2 ? REASON_TEXT.NO_AP : null
   const growing = g.fields.filter((field) => field.status === 'growing').length
-  const { ready, waiting } = harvestStatus(g.fields)
-  const partners = plannedPartners(commissionGaps(g))
+  const { collect, waiting, kept, partners } = harvestAdvice(g)
 
   return (
     <section id="journey-fields" tabIndex={-1} className="field-garden relative rounded-3xl border border-primary-200/80 p-3 sm:p-4">
@@ -39,7 +39,7 @@ export default function FieldGrid() {
           <h1 className="font-serif text-xl sm:text-2xl tracking-widest text-primary-900">我的灵田</h1>
         </div>
         <div className="rounded-full border border-primary-200 bg-gray-50/90 px-2 py-1.5 sm:px-4 text-xs text-primary-800">
-          灵田 {g.fields.length} / {FIELD_CAP[g.realm]} · 生长 {growing} · 待收 {ready.length}{waiting.length > 0 && ` · 待相融 ${waiting.length}`}
+          灵田 {g.fields.length} / {FIELD_CAP[g.realm]} · 生长 {growing} · 待收 {collect.length}{kept.length > 0 && ` · 待补种 ${kept.length}`}{waiting.length > 0 && ` · 待相融 ${waiting.length}`}
         </div>
       </div>
       {(g.letterDew > 0 || g.storyFairs.length > 0) && <p className="mb-3 text-sm text-primary-800">
@@ -61,7 +61,7 @@ export default function FieldGrid() {
             <span className="text-xs text-gray-600">{reclaimReason ?? `上限 ${FIELD_CAP[g.realm]} 块`}</span>
           </button>
         )}
-        {planting !== null && <PlantModal fid={planting} onClose={() => setPlanting(null)} />}
+        {planting !== null && <PlantModal today={today} fid={planting} onClose={() => setPlanting(null)} />}
       </div>
       {/* M3 氛围层（roadmap-assets.md #2/#3）：灵田雾带 + 萤火，纯装饰不拦截交互；雾带 URL 经 CSS 变量注入 */}
       <div className="fx-mist-layer" style={{ '--mist-url': `url(${assetUrl('fx-mist.webp')})` } as CSSProperties} aria-hidden />
@@ -91,7 +91,7 @@ function FieldCard({ fid, companion, onPlant }: {
   const herbIdx = f.herb ? HERBS.findIndex((h) => h.id === f.herb) : 0
   const hybrid = hybridForField(g.fields, fid)
   const readyHybrid = hybridForField(g.fields, fid, true)
-  const waiting = f.status === 'mature' && hybrid && !readyHybrid
+  const waiting = f.status === 'mature' && hybrid && !readyHybrid ? waitingPartner(g, fid) : undefined
   const herbPortrait = herb && (
     <span className="absolute right-3 top-3 overflow-hidden rounded-full border-2 border-gray-50 shadow-md" aria-label={herb.name} role="img">
       <HerbSprite herb={herb} size={52} />
@@ -224,7 +224,10 @@ function FieldCard({ fid, companion, onPlant }: {
       )}
       {hybrid && (
         <p className="mt-2 text-xs text-gold-ink bg-gold-pale rounded-lg py-2 px-2 text-center">
-          {readyHybrid ? `与 ${readyHybrid.partnerId} 号田相融，收获可得${g.codex[readyHybrid.id].unlocked ? HERB_BY_ID[readyHybrid.id].name + '种子' : '新杂交种'} ×${hybridSeedCount(g, readyHybrid.id)}` : `与 ${hybrid.partnerId} 号田相邻，等两株成熟再收`}
+          {readyHybrid
+            ? `与 ${readyHybrid.partnerId} 号田相融，收获可得${g.codex[readyHybrid.id].unlocked ? HERB_BY_ID[readyHybrid.id].name + '种子' : '新杂交种'} ×${hybridSeedCount(g, readyHybrid.id)}`
+            : waiting ? `再等约 ${waiting.days} 天，${waiting.field} 号田成熟后可相融`
+              : `与 ${hybrid.partnerId} 号田相邻，等两株成熟再收`}
         </p>
       )}
     </div>
@@ -232,7 +235,7 @@ function FieldCard({ fid, companion, onPlant }: {
 }
 
 // 播种弹层：当前境界可种的灵植照常展示；更高境界的折叠预览（T59 O3——15 草平铺滚动过长）
-function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
+function PlantModal({ today, fid, onClose }: { today: number; fid: number; onClose: () => void }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
   // 买种后购买按钮会消失，让键盘操作接着落到同一行。暂时不能播种时也能读到原因。
@@ -278,13 +281,14 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     return unlocked.sort((a, b) => rank(a) - rank(b))
   })
   const locked = visible.filter((h) => g.realm < h.realm).sort((a, b) => a.realm - b.realm)
+  const needsQi = listed.some(h => plantingQi(g, h.id) > g.resources.qi)
   const renderRow = (h: (typeof HERBS)[number]) => {
     const qi = plantingQi(g, h.id)
     const reason =
       g.realm < h.realm
         ? `需${REALM_NAMES[h.realm]}`
         : g.resources.qi < qi
-          ? `灵气不足（${g.resources.qi}/${qi}），${qiSources(g)}`
+          ? `灵气不足（${g.resources.qi}/${qi}），还缺 ${qi - g.resources.qi} 点`
           : g.seeds[h.id] < 1
             ? h.hybrid ? '种子库存不足 · 通过相邻灵植相融获得' : '种子库存不足 · 可在下方购买'
             : null
@@ -373,6 +377,11 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
             {field.fertility === 2
               ? '已收过但还没出异株的灵草，在肥沃田应季换种，这茬必出变异。'
               : '上茬收获后，换种青灵草或月见蔓可养地。肥沃后可应季换种培育异株。'}
+          </p>
+        )}
+        {needsQi && (
+          <p className="rounded-lg bg-primary-50 px-3 py-2 text-xs leading-5 text-primary-800">
+            补充灵气 · {qiSources(g, today)}
           </p>
         )}
         {listed.map(renderRow)}

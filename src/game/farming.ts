@@ -10,6 +10,10 @@ import type { CodexEntry, Field, GameState, HerbId, ReasonCode } from './types'
 export const effDays = (herb: HerbId, gongfa: number) =>
   Math.max(1, HERB_BY_ID[herb].days - (gongfa >= 2 ? 1 : 0))
 
+export function daysToMaturity(s: GameState, field: Field) {
+  return field.status === 'mature' ? 0 : Math.max(1, effDays(field.herb!, s.gongfa) - (field.progress ?? 0))
+}
+
 // ---- 种田深化纯函数（farming-depth.md §3.2–3.4，供引擎结算与 UI 展示共用）----
 
 // 相邻田（按 id 升序紧邻口径，§3.3）：田 id 差 1 且都存在
@@ -25,14 +29,15 @@ export function hybridForField(fields: Field[], fieldId: number, matureOnly = fa
   return hybridPartner(fields, fieldId, field.herb, matureOnly)
 }
 
-// 配方顺序决定优先级，左右两边都有同一父本时优先配已成熟的田。
+// 两侧同种时，优先配已成熟的田。若都还在生长，提前提示更早成熟的那一株。
 export function hybridPartner(fields: Field[], fieldId: number, herb: HerbId, matureOnly = false) {
   const neighbors = neighborFields(fields, fieldId)
   for (const recipe of HYBRIDS) {
     if (!recipe.parents.includes(herb)) continue
     const other = recipe.parents.find(id => id !== herb)
     const matches = neighbors.filter(n => n.herb === other && (n.status === 'mature' || (!matureOnly && n.status === 'growing')))
-    const partner = matches.find(n => n.status === 'mature') ?? matches[0]
+    const partner = matches.find(n => n.status === 'mature')
+      ?? matches.sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0))[0]
     if (partner) return { ...recipe, partnerId: partner.id }
   }
 }
@@ -51,6 +56,12 @@ export function harvestStatus(fields: Field[]) {
     ready.push(field.id)
   }
   return { ready, waiting, paired }
+}
+
+export function waitingPartner(s: GameState, fieldId: number) {
+  const pair = hybridForField(s.fields, fieldId)
+  const neighbor = pair && s.fields.find(f => f.id === pair.partnerId)
+  if (neighbor?.status === 'growing') return { field: neighbor.id, days: daysToMaturity(s, neighbor) }
 }
 
 // 物候修正：适季 +1 / 反季 −1 / 灵韵全季 0（§3.4）

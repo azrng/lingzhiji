@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: herb-codex
 status: approved
-last_updated: 2026-11-24
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/herb-codex.md
   - doc/design/lingzhiji/farming.md
@@ -59,7 +59,9 @@ HARVEST（farming.ts 收获分支）:
   mutants = 0
   for i in 1..yield:            // 逐株独立判定（存档 rngState，确定性）
     if rng.next() < MUTATION_RATE (0.03): mutants++
-  if field.mutationGuaranteed: mutants = max(mutants, 1)   // 灵田异变奇遇保底
+  remaining = max(1, 30 - codex[herb].harvested)
+  if field.mutationGuaranteed or (codex[herb].mutants == 0 and yield >= remaining):
+    mutants = max(mutants, 1)   // 两种保底都不额外消耗随机数
   收获量 = yield + mutants        // 每变异株即「该株 ×2」，等效且免库存变体
   if mutants > 0: codex[herb].mutants += mutants; 日志/飘字「✨变异！」（motion-pack 粒子）
 ```
@@ -67,26 +69,27 @@ HARVEST（farming.ts 收获分支）:
 **变异株不作为独立库存物品**（关键取舍）：若做独立物品，库存 / 坊市卖价 / 委托当量 / 定额全链路都要加变体维度，收益只是「能囤变异株」；v1 把变异价值即时兑现（+1 株）+ 图鉴留痕，经济链路零污染。二期若要展示柜再扩。
 
 - 高株产草（如月见蔓 5 株）变异机会多于低株产草——株多机会多，叙事自洽
-- 灵田异变奇遇：兑现时给随机生长中田置 `mutationGuaranteed`（新田块字段），下次收获消费；无生长中田则无事发生（沿奇遇无目标惯例）
+- 灵田异变对目标田设置 `mutationGuaranteed`，本次收获后清除。已有保底的田跳过，若无合适目标则给种子。目标和空田选择见 [机缘抉择](encounter-choices.md#33-选项与目标)。
+- 首次变异进度来自同种累计收获（含上品），事件赠草和相融赠种不计。已有变异的旧档直接展示小记，尚未变异却已收满 30 株的旧档在下次有产量时保底。存档结构不变。
 - 入定快进不涉及变异（收获是玩家动作，入定不收田）
 
 ### 3.3 图鉴状态与口径
 
 ```text
-s.codex: Record<HerbId, { unlocked: boolean; mutants: number }>
+s.codex: Record<HerbId, { unlocked: boolean; harvested: number; mutants: number }>
 ```
 
 - 解锁口径「获得过」：任何库存入账点（HARVEST / 事件 inventory+ / 奇遇 / 散修易货）统一置位——实施时把库存入账收口为一个 helper（现有 harvest、applyEvent 两处直改库存，收口顺带消重）
 - 收集度派生：`unlocked 计数 / HERBS.length`、`mutants>0 计数 / HERBS.length`，不冗余存总数
 - 存档 v7（与奇遇共享窗口，先落地者定号）：迁移时按当时库存反推 `unlocked`（有库存即解锁），`mutants` 归零——旧档不丢基础收集感，变异从零计
 
-### 3.4 图鉴弹层（唯一新界面）
+### 3.4 洞府图鉴
 
-- 入口：修行卡「图鉴」按钮（「仓库」旁，沿 T51 仓库只读弹层先例）；弹层可滚动、按境界分组、点击条目展开详情
-- 条目三态：未解锁（立绘剪影 + 名称「？？？'）/ 已解锁（立绘 + 特质 + 适播季 + 生长期 + 境界 + 卖价参考 + 已收计数）/ 变异徽记（✨ + 变异累计数）
+- 洞府图鉴按境界分组，未解锁时显示剪影，已解锁时显示特质、物候、收获累计与首次变异剩余株数。
+- 首次变异时记录异株名和小记。图鉴从 `MUTATIONS` 读取对应内容。20 种集齐时显示完成提示，此后仍可自然变异。
 
 ```text
-┌ 灵植图鉴 ─────────────── 收集 6/15 · 变异 1/15 ┐
+┌ 灵植图鉴 ─────────────── 收集 6/20 · 变异 1/20 ┐
 │ ▾ 练气一层                                       │
 │   ▣ 青灵草 ✨×1   已收 23 · 固氮 · 生发季 · 5 天  │
 │   ▣ 凝露花        已收 12 · 喜湿 · 长养季 · 7 天  │
@@ -117,8 +120,8 @@ s.codex: Record<HerbId, { unlocked: boolean; mutants: number }>
 ## 5. 验证方式
 
 1. vitest：逐株变异确定性（同 rngState 同结果）、保底消费一次即失效、codex 解锁/徽记口径（奇遇入账也算解锁）、v6→v7 迁移（库存反推 + 新键补齐）、15 草全链路（买种/播种/收获/卖出/委托池）
-2. sim 500 局：新价格表 + 变异 +3% 期望增量下，定额达成率与筑基月数不劣化；变异频次分布符合 3%/株
-3. e2e/smoke：图鉴弹层三态、收获变异飘字、修行卡入口
+2. sim 500 局：新价格表 + 逐株随机与首次保底并行时，定额达成率与筑基月数不劣化；排除保底后的逐株随机率符合 3%
+3. e2e/smoke：洞府图鉴三态、首次变异进度、收获异株小记与刷新恢复
 
 ## 6. 实施时同步项（阶段 1 清单）
 

@@ -1,9 +1,9 @@
 import { CSSProperties, ReactNode, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
-import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES } from '../game/constants'
+import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES, REDEEM_COST } from '../game/constants'
 import { seedPrice } from '../game/economy'
-import { effDays, harvestStatus, harvestYield, hybridForField, hybridPartner, plantEstimate } from '../game/farming'
+import { effDays, firstMutationRemaining, harvestStatus, harvestYield, hybridForField, hybridPartner, plantEstimate } from '../game/farming'
 import { qiSources, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
@@ -176,11 +176,11 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         <span className="text-3xl">🔒</span>
         <div className="text-sm text-gray-700">灵田被收回</div>
         {f.refundSeed && <div className="text-xs text-gray-600">作物已折为 {HERB_BY_ID[f.refundSeed].name}种退还</div>}
-        <Btn variant="secondary" onClick={() => act({ type: 'RECLAIM', fieldId: fid })} disabled={g.resources.contribution < 100} className="!py-1.5">
-          赎回 · 100 贡献
+        <Btn variant="secondary" onClick={() => act({ type: 'RECLAIM', fieldId: fid })} disabled={g.resources.contribution < REDEEM_COST} className="!py-1.5">
+          赎回 · {REDEEM_COST} 贡献
         </Btn>
-        {g.resources.contribution < 100 && (
-          <div className="text-xs text-error-500">贡献不足（{g.resources.contribution}/100）</div>
+        {g.resources.contribution < REDEEM_COST && (
+          <div className="text-xs text-error-500">还差 {REDEEM_COST - g.resources.contribution} 贡献，可做功课或缴足定额积攒</div>
         )}
       </div>
     )
@@ -202,6 +202,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         {f.status !== 'empty' && f.status !== 'confiscated' && f.shadeBoost && (
           <span className="ml-1.5 rounded-md border border-gold px-1 text-[10px] text-gold-ink fx-glow-gold" title="播种时邻着高秆灵草，本茬已计入产量 +1">相生</span>
         )}
+        {f.mutationGuaranteed && <span className="ml-1 text-xs font-medium text-gold-ink">收获必出变异</span>}
         {hybrid && <span className="ml-1 rounded-md border border-gold px-1 text-xs text-gold-ink">{readyHybrid ? '可相融' : '相融待成熟'}</span>}
       </div>
       <div className="flex flex-1 items-center">{body}</div>
@@ -242,6 +243,7 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
       h.nitrogen && '固氮', h.wet && '喜湿', h.shade && '喜阴', h.insectWard && '驱虫', h.deepRoot && '深根', h.allSeason && '灵韵',
     ].filter(Boolean).join(' · ')
     const estimate = plantEstimate(g, field, h.id)
+    const remaining = firstMutationRemaining(g.codex[h.id])
     const sAdj = estimate.season
     const partner = hybridPartner(g.fields, fid, h.id)
     const unlocked = g.realm >= h.realm
@@ -270,6 +272,9 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
                 预计 {estimate.yieldCount} 株 · {estimate.net === null ? `市值 ${estimate.value}` : `净收 ${estimate.net}`} 灵石
               </div>}
               {unlocked && estimate.shade > 0 && <div>高秆相生 +1</div>}
+              {unlocked && remaining !== null && remaining <= estimate.yieldCount && (
+                <div className="text-gold-ink">再收 {remaining} 株必出首次变异</div>
+              )}
               {unlocked && partner && <div className="text-gold-ink">可与 {partner.partnerId} 号田相融</div>}
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState, dispatch } from '../engine'
-import { HYBRIDS } from '../constants'
+import { HERBS, HYBRIDS } from '../constants'
 import { journeyGuidance } from '../journey'
 import { applyMigrations, SAVE_VERSION, exportCode, importCode, validate, type SaveData } from '../save'
 
@@ -66,7 +66,34 @@ describe('首轮修行与当前要事', () => {
     expect(journeyGuidance(g).tips.map(t => t.id)).toEqual(['quota'])
     g.day = 1
     for (const { id } of HYBRIDS) g.codex[id].harvested = 1
+    g.codex.qingling.harvested = 28
+    expect(journeyGuidance(g).tips[0].text).toContain('青灵草再收至多 2 株')
+    for (const { id } of HERBS) g.codex[id].mutants = 1
+    g.codex.chilong.mutants = 0
+    expect(journeyGuidance(g).tips[0].text).toContain('龙血藤与朱果相融')
+    g.codex.chilong.mutants = 1
+    g.codex.ziyun.mutants = 0
+    expect(journeyGuidance(g).tips[0]).toMatchObject({ id: 'market', action: '前往坊市' })
+    g.codex.ziyun.mutants = 1
     expect(journeyGuidance(g).tips).toEqual([])
+  })
+
+  it('灵田被收回导致田号不相邻时先提示赎回，有杂交种可直接播种则不催赎', () => {
+    let g = createInitialState(8)
+    g.realm = 9
+    g.fields[1].status = 'confiscated'
+    g.resources.contribution = 76
+    expect(journeyGuidance(g).tips[0].text).toContain('赎回 2 号田还差 24 贡献')
+    g.seeds.tianxi = 1
+    expect(journeyGuidance(g).tips[0].text).toContain('种下天息草')
+    g.seeds.tianxi = 0
+    for (const { id } of HERBS) Object.assign(g.codex[id], { unlocked: true, harvested: 5, mutants: 1 })
+    g.codex.chilong.mutants = 0
+    g.resources.contribution = 100
+    expect(journeyGuidance(g).tips[0].text).toContain('花 100 贡献赎回 2 号田')
+    g = dispatch(g, { type: 'RECLAIM', fieldId: 2 }).state
+    expect(g.resources.contribution).toBe(0)
+    expect(journeyGuidance(g).tips[0].text).toContain('龙血藤与朱果相融')
   })
 
   it('要事按机缘、成熟、定额、委托的优先级派生，并按库存计算缺口', () => {

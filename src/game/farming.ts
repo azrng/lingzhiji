@@ -1,10 +1,10 @@
 // 灵田种植（farming.md + farming-depth.md）：全部函数在 engine 已克隆的 draft 上就地修改，返回失败原因或 null
-import { DAILY_AP, FIELD_CAP, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
+import { DAILY_AP, FIELD_CAP, FIRST_MUTATION_AT, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, MUTATIONS, REDEEM_COST, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
 import { monthOf, seedPrice, sellPrice } from './economy'
 import { addLog } from './log'
 import { gainCultivation, qiCap } from './progression'
 import type { Rng } from './rng'
-import type { Field, GameState, HerbId, ReasonCode } from './types'
+import type { CodexEntry, Field, GameState, HerbId, ReasonCode } from './types'
 
 // 生长期 = 基础天数 −（Lv2 凝神诀 1 天），最低 1 天
 export const effDays = (herb: HerbId, gongfa: number) =>
@@ -147,6 +147,11 @@ export function water(s: GameState): ReasonCode | null {
   return null
 }
 
+// 旧档已超过门槛时，下次有收成即兑现。事件送草和相融赠种不累计。
+export function firstMutationRemaining(entry: CodexEntry): number | null {
+  return entry.mutants > 0 ? null : Math.max(1, FIRST_MUTATION_AT - entry.harvested)
+}
+
 // 收获：1 AP/块；产量顺序（farming.md §3.7）：事件→缺水已在日终处理，收获时应用功法加成；
 // 取整后掷上品（PRD §6）：20% 概率灵性涌现额外 +1 株。
 // 地力透支修为减半已随 T49 时间解耦删除（real-day.md §3.5 移除）
@@ -163,12 +168,20 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   const units = base + prime
   let mutants = 0
   for (let i = 0; i < units; i++) if (rng.next() < MUTATION_RATE) mutants++
-  if (field.mutationGuaranteed) mutants = Math.max(mutants, 1)
+  const entry = s.codex[def.id]
+  const remaining = firstMutationRemaining(entry)
+  if (field.mutationGuaranteed || (remaining !== null && units >= remaining)) mutants = Math.max(mutants, 1)
+  const discovered = remaining !== null && mutants > 0
   const got = units + mutants
   const expGain = Math.ceil(def.exp * got)
   gainHerb(s, field.herb!, got) // 图鉴解锁（口径「获得过」）
-  s.codex[field.herb!].harvested += got // 收获计数只计收获入账（事件/易货不算）
-  s.codex[field.herb!].mutants += mutants
+  entry.harvested += got
+  entry.mutants += mutants
+  if (discovered) {
+    const variant = MUTATIONS[def.id]
+    const complete = Object.values(s.codex).every(c => c.mutants > 0)
+    addLog(s, { kind: 'event', icon: '✨', title: `图鉴新录 · ${variant.name}`, text: variant.note + (complete ? ' 异株图鉴已集齐！' : '') })
+  }
   const hybrid = hybridForField(s.fields, fieldId, true)
   if (hybrid) {
     const first = !s.codex[hybrid.id].unlocked
@@ -232,10 +245,10 @@ export function tuna(s: GameState, rng: Rng): ReasonCode | null {
 export function reclaim(s: GameState, fieldId: number): ReasonCode | null {
   const field = s.fields.find((f) => f.id === fieldId)
   if (!field || field.status !== 'confiscated') return 'INVALID_TARGET'
-  if (s.resources.contribution < 100) return 'NO_CONTRIBUTION'
-  s.resources.contribution -= 100
+  if (s.resources.contribution < REDEEM_COST) return 'NO_CONTRIBUTION'
+  s.resources.contribution -= REDEEM_COST
   s.fields[s.fields.indexOf(field)] = { id: field.id, status: 'empty', fertility: field.fertility, lastCrop: field.lastCrop }
-  addLog(s, { kind: 'settle', icon: '🔓', title: '赎回灵田', text: `${fieldId} 号田重归名下（贡献 −100）` })
+  addLog(s, { kind: 'settle', icon: '🔓', title: '赎回灵田', text: `${fieldId} 号田重归名下（贡献 −${REDEEM_COST}）` })
   return null
 }
 

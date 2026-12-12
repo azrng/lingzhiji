@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyAction, createInitialState, runMeditationBatch } from '../engine'
 import { applyMigrations, SAVE_VERSION, validate, type SaveData } from '../save'
+import { encounterOptions } from '../encounterOptions'
 import { createRng } from '../rng'
 import type { EncounterId, GameState } from '../types'
 
@@ -100,12 +101,50 @@ describe('抉择结算：ENCOUNTER_CHOOSE（encounter-choices.md §3.2/§3.3）'
     expect(s.resources.stones).toBe(50 + 15)
   })
 
-  it('目标缺失走「无事发生」附注，选择仍消耗：fieldMutation 无生长中田', () => {
-    const s = meditating(10, 'fieldMutation')
+  it.each(['fieldMutation', 'ancientSpring'] as const)('%s 空田有种可取，收益与预览一致且只结算一次', (id) => {
+    const s = meditating(10, id)
     runMeditationBatch(s, createRng(s.rngState), 1)
+    const before = s.seeds.ninglu
+    expect(encounterOptions(s, id)?.[0].text).toBe('凝露花种子 ×1')
     expect(applyAction(s, { type: 'ENCOUNTER_CHOOSE', option: 0 }).ok).toBe(true)
     expect(s.encounter.pendingChoice).toBeNull()
-    expect(s.log[0].text).toContain('田里没有生长中的灵草')
+    expect(applyAction(s, { type: 'ENCOUNTER_CHOOSE', option: 0 }).ok).toBe(false)
+    expect(s.seeds.ninglu).toBe(before + 1)
+  })
+
+  it.each([0, 1] as const)('加速结束时唯一一块田刚成熟仍可兑现选项 %i', option => {
+    const s = meditating(10, 'fieldMutation')
+    Object.assign(s.fields[0], { status: 'growing', herb: 'qingling', curYield: 5, progress: 4, dry: 0 })
+    runMeditationBatch(s, createRng(s.rngState), 1)
+    expect(s.fields[0].status).toBe('mature')
+    const before = s.fields[0].curYield!
+    const preview = encounterOptions(s, 'fieldMutation')![option].text
+    expect(preview).toContain('1 号田 · 青灵草')
+    expect(applyAction(s, { type: 'ENCOUNTER_CHOOSE', option }).ok).toBe(true)
+    expect(s.log[0].text).toBe(preview)
+    expect(s.fields[0].curYield).toBe(before + option * 2)
+    expect(!!s.fields[0].mutationGuaranteed).toBe(option === 0)
+  })
+
+  it('优先补齐杂交异株，已有保底不重复指定，筑基后只补已知配方的父本', () => {
+    const s = createInitialState(1)
+    s.realm = 9
+    Object.assign(s.fields[0], { status: 'growing', herb: 'qingling', curYield: 5 })
+    Object.assign(s.fields[1], { status: 'mature', herb: 'chilong', curYield: 2 })
+    const first = () => encounterOptions(s, 'fieldMutation')![0].text
+    expect(first()).toContain('2 号田')
+    s.fields[1].mutationGuaranteed = true
+    expect(first()).toContain('1 号田')
+    s.codex.qingling.harvested = 29
+    expect(first()).not.toContain('天息草')
+    s.codex.tianxi.unlocked = true
+    s.codex.tianxi.harvested = 5
+    expect(first()).toBe('天心莲种子 ×1，可用于培育天息草')
+    s.encounter.pendingChoice = 'youngBeast'
+    applyAction(s, { type: 'ENCOUNTER_CHOOSE', option: 0 })
+    expect(s.seeds.tianxi).toBe(0)
+    expect(s.seeds.tianxin).toBe(1)
+    expect(first()).not.toContain('天息草')
   })
 
   it('无挂起时选择拒绝（INVALID_TARGET）；月末定额相被全局门控拒绝', () => {

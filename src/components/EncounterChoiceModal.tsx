@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { ENCOUNTER_BY_ID, ENCOUNTER_CHOICES } from '../game/constants'
+import { ENCOUNTER_BY_ID } from '../game/constants'
+import { encounterOptions } from '../game/encounterOptions'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
 import { Btn, Sprite, useModalFocus } from './ui'
@@ -15,13 +16,14 @@ export default function EncounterChoiceModal() {
 
   const id = g.encounter.pendingChoice!
   const def = ENCOUNTER_BY_ID[id]
-  const options = ENCOUNTER_CHOICES[id as keyof typeof ENCOUNTER_CHOICES]
+  const options = encounterOptions(g, id)
   const closeRef = useRef<HTMLDivElement>(null)
   useModalFocus(closeRef, () => setChoiceDismissedId(id))
 
+  if (!options) return null
   return (
     <div className="fixed inset-0 z-[60] bg-gray-900/50 flex items-center justify-center p-4">
-      <div ref={closeRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={`机缘待决 · ${def.name}`} className="w-full max-w-md rounded-2xl bg-gray-50 p-6 shadow-lg flex flex-col gap-4">
+      <div ref={closeRef} data-game-modal tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={`机缘待决 · ${def.name}`} className="w-full max-w-md max-h-full overflow-y-auto rounded-2xl bg-gray-50 p-6 shadow-lg flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <Sprite sheet="encounter-card-sheet.webp" cols={3} rows={1} col={def.tier === 'legendary' ? 2 : 1} size={56} />
           <h3 className="font-serif text-lg text-info-600 tracking-widest">机缘待决 · {def.name}</h3>
@@ -40,7 +42,7 @@ export default function EncounterChoiceModal() {
           ))}
         </div>
         <div className="flex justify-end">
-          <Btn variant="secondary" className="!min-h-9" onClick={() => setChoiceDismissedId(id)}>暂且搁下</Btn>
+          <Btn variant="secondary" className="!min-h-11" onClick={() => setChoiceDismissedId(id)}>暂且搁下</Btn>
         </div>
       </div>
     </div>

@@ -49,7 +49,7 @@ export interface Field {
   curYield?: number // 当茬当前产量
   dry?: number // 连续缺水天数
   halved?: boolean // 本茬是否已因缺水减产
-  mutationGuaranteed?: boolean // 灵田异变奇遇保底：下茬收获必出变异株（encounters.md，换茬清除）
+  mutationGuaranteed?: boolean // 灵田异变奇遇保底：当茬收获必出变异株（encounters.md，换茬清除）
   refundSeed?: HerbId // 被收回时退还的种子
 }
 

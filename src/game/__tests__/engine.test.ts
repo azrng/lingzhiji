@@ -237,6 +237,29 @@ describe('事件效果解释器与月度灵潮（core-loop.md §3.4 / PRD §11�
     expect(Object.values(s.inventory).every((n) => n === 0)).toBe(true)
   })
 
+  it('每月第 21 天起只让灵雀取走定额外的整株，未达标也不扣', () => {
+    const s = started()
+    const bird = () => applyEvent(s, eventOf('bird'), createRng(1))
+    s.day = 20
+    s.inventory.qingling = 15
+    bird()
+    expect(s.inventory.qingling).toBe(14)
+    s.day = 21
+    bird()
+    expect(s.inventory.qingling).toBe(14)
+    expect(s.log[0].text).toContain('护仓')
+    expect(s.log[0].text).not.toContain('−1')
+    s.inventory.ninglu = 1
+    s.day = 60
+    bird()
+    expect([s.inventory.qingling, s.inventory.ninglu]).toEqual([13, 1])
+    bird()
+    expect(s.inventory.qingling).toBe(13)
+    s.day = 61
+    bird()
+    expect(s.inventory.qingling + s.inventory.ninglu).toBe(13)
+  })
+
   it('灵潮 6 月周期轮转：tideOf 第 7 月回到灵雨之月', () => {
     expect(tideOf(1).name).toBe('灵雨之月')
     expect(tideOf(3).name).toBe('虫潮之月')

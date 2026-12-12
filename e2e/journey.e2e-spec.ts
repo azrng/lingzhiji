@@ -203,6 +203,18 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(market.getByRole('button', { name: '出售 ×1', exact: true }))
     await expect(market.getByText('持有灵石 59')).toBeVisible()
     await expect(market.getByText('留足定额可卖 0 株')).toHaveCount(2)
+    await page.evaluate(key => {
+      const save = JSON.parse(localStorage.getItem(key)!)
+      save.game.day = 21
+      save.game.inventory.qingling = 16
+      save.game.inventory.ninglu = 0
+      localStorage.setItem(key, JSON.stringify(save))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(page.getByRole('button', { name: '坊市场景' }))
+    await clickButton(market.getByRole('button', { name: '出售', exact: true }))
+    await expect(market.getByText(/刚好达标，宗门护仓至月末/)).toBeVisible()
   })
 
   test('杂交父本一株先熟时避免误收，双成熟后才推荐收获', async ({ page }) => {
@@ -686,7 +698,10 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 导航页签切藏经阁并定位到委托页签（场景态瞬态，重进默认委托页）
     await clickButton(nav.getByRole('button', { name: '藏经阁场景' }))
     await expect(library.getByText(/青灵草 ×2/)).toBeVisible()
+    await expect(library.getByText('还缺 青灵草 2 株')).toBeVisible()
     await clickButton(library.getByRole('button', { name: '接取', exact: true }))
+    await expect(library.getByText(/材料未齐/)).toBeVisible()
+    await expect(library.getByText(/0 → -2/)).toHaveCount(0)
     // 库存 0：交付缺口禁用；放弃不扣库存，本月资格已消耗
     await expect(library.getByRole('button', { name: '交付', exact: true })).toBeDisabled()
     await clickButton(library.getByRole('button', { name: '放弃委托' }))
@@ -703,6 +718,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(page.getByRole('button', { name: '继续修行' }))
     await clickButton(nav.getByRole('button', { name: '藏经阁场景' }))
     await clickButton(library.getByRole('button', { name: '接取', exact: true }))
+    await expect(library.getByText('2 → 0')).toBeVisible()
     await clickButton(library.getByRole('button', { name: '交付', exact: true }))
     await expect(library.getByText(/✓ 交付成功：灵石 \+30/)).toBeVisible()
     const saved = await readSave(page)
@@ -715,6 +731,76 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(quizDialog.getByText('今日功课')).toBeVisible()
     await clickButton(quizDialog.getByRole('button', { name: '关闭任务堂' }))
     await expect(quizDialog).toBeHidden()
+  })
+
+  test('筑基后完成五种杂交可按异株提示去坊市补种，未清定额优先', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      const game = data.game
+      game.realm = 9
+      game.tribulation.status = 'done'
+      game.milestoneShown = true // 已在筑基后经营多月，成绩单已看过
+      game.cultivation = 600
+      game.day = 21
+      for (const id of Object.keys(game.codex)) {
+        game.codex[id] = { unlocked: true, harvested: 12, mutants: 1 }
+      }
+      game.codex.ziyun = { unlocked: true, harvested: 29, mutants: 0 }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const tasks = page.getByLabel('当前要事')
+    await expect(tasks.getByText(/距月末 9 天，定额还差 15 当量/)).toBeVisible()
+    await expect(tasks.getByText(/异株已收集/)).toHaveCount(0)
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      data.game.inventory.qingling = 15
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await expect(tasks.getByText(/异株已收集 19\/20。紫云芝再收至多 1 株/)).toBeVisible()
+    await clickButton(tasks.getByRole('button', { name: '前往坊市' }))
+    await expect(page.locator('section[aria-label="坊市场景"]')).toBeVisible()
+  })
+
+  test('手机灵田异变可作用于成熟田，搁下重载后兑现，图鉴保留异株小记', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      Object.assign(data.game.fields[0], { status: 'mature', herb: 'qingling', progress: 5, curYield: 5, dry: 0, halved: false })
+      data.game.encounter.pendingChoice = 'fieldMutation'
+      data.game.codex.ninglu = { unlocked: true, harvested: 24, mutants: 0 }
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    const resume = async () => {
+      await page.reload()
+      await clickButton(page.getByRole('button', { name: '继续修行' }))
+    }
+    await resume()
+    const card = page.getByRole('alertdialog', { name: '机缘待决 · 灵田异变' })
+    const mutate = card.getByRole('button', { name: /1 号田 · 青灵草，本次收获必出变异/ })
+    await expect(mutate).toBeVisible()
+    await page.setViewportSize({ width: 568, height: 320 })
+    await clickButton(card.getByRole('button', { name: '暂且搁下' }))
+    await expect(card).toBeHidden()
+    await resume()
+    await clickButton(mutate)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByText('收获必出变异', { exact: true })).toBeVisible()
+    await clickButton(page.getByRole('button', { name: '收获 · 1 行动力' }))
+    await resume()
+    await expect(card).toBeHidden()
+    await clickButton(page.getByRole('button', { name: '洞府场景' }))
+    const cave = page.locator('section[aria-label="洞府场景"]')
+    await clickButton(cave.getByRole('button', { name: '图鉴页' }))
+    await expect(cave.getByText('听风青')).toBeVisible()
+    await expect(cave.getByText(/山谷无风时/)).toBeVisible()
+    await expect(cave.getByText('首株变异 · 最多再收 6 株')).toBeVisible()
+    await expect(cave.getByText('倒悬珠')).toHaveCount(0)
   })
 
   test('入定挂起抉择：出关弹二选一卡，选择结算、搁下持久（DES-LINGZHIJI-ECHOICE-001）', async ({ page }) => {

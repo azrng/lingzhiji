@@ -1,11 +1,12 @@
 // 引擎（core-loop.md）：初始状态、动作分发与日结算五步管线。
 // dispatch 克隆状态后交各模块就地修改，永不抛异常，失败返回 reason（architecture.md §5）。
-import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_CHOICES, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, LOG_MAX, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
+import { ENCOUNTERS, ENCOUNTER_BY_ID, ENCOUNTER_COOLDOWN, ENCOUNTER_P, EVENTS, EVENT_CHANCE, DAILY_AP, GONGFA_COST, HERB_BY_ID, HERBS, INITIAL, LOG_MAX, MARKET_EVENTS, MARKET_EVENT_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS, QUOTA_TARGET, TOMORROW_HINTS, seasonDefOf, seasonOf, tideOf, topRealmHerb, topRealmSeedHerb, type EncounterDef, type EncounterTier, type EventDef, type EventEffect, type MarketEventDef } from './constants'
 import { realDayIndex } from './clock'
 import * as alchemy from './alchemy'
 import * as commissions from './commissions'
 import { convertRate, dayInMonth, monthOf } from './economy'
 import * as economy from './economy'
+import { encounterOptions } from './encounterOptions'
 import * as farming from './farming'
 import { addLog } from './log'
 import { clampResources, gainCultivation } from './progression'
@@ -77,9 +78,9 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
 function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang = false): string {
   switch (eff.kind) {
     case 'yield': {
-      // 目标选取走 PRNG；无生长中田则无事发生（日志附注说明，避免「产量 −1」与实际效果不符）
       const growing = s.fields.filter((f) => f.status === 'growing')
-      const t = eff.randomField && growing.length ? pick(rng, growing) : null
+      const t = eff.fieldId !== undefined ? s.fields.find(f => f.id === eff.fieldId)
+        : growing.length ? pick(rng, growing) : null
       if (!t) return '田里没有生长中的灵草'
       // 驱虫护邻（farming-depth.md §3.3）：负向产量事件的目标田相邻有驱虫灵草 → 产量无损，日志附注
       const ward = eff.delta < 0 && farming.insectWard(s.fields, t.id)
@@ -102,7 +103,7 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
           f.status = 'mature'
         }
       }
-      return protectedField ? '宵光花免受阵法波动' : ''
+      return protectedField ? '宵光花免受阵法波动，其他生长中的灵植进度 −1' : ''
     }
     case 'resource':
       // 灵气走 gainQi 统一上限截断；其余资源受 applyAction 出口钳制（下限 0）
@@ -121,7 +122,13 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       //   稀有草仍要亲手种；走入账收口置图鉴解锁）
       const owned = Object.entries(s.inventory).filter(([, n]) => n > 0)
       const inRealm = HERBS.filter((h) => !h.hybrid && h.realm <= s.realm).map((h) => [h.id, s.inventory[h.id]] as [string, number])
-      const pool: [string, number][] = eff.delta < 0 ? owned : inRealm
+      let pool: [string, number][] = eff.delta < 0 ? owned : inRealm
+      if (eff.delta < 0 && owned.length && economy.quotaProtected(s.day)) {
+        // 按整株折算，避免散修用一株低阶草换走支撑全部定额的高阶草。
+        const surplus = economy.quotaConverted(s.inventory) - QUOTA_TARGET
+        pool = owned.filter(([id]) => convertRate(HERB_BY_ID[id as HerbId]) * -eff.delta <= surplus)
+        if (!pool.length) return '宗门护仓，定额所需的灵草已留存'
+      }
       const t = pool.length ? pick(rng, pool) : null
       if (!t) return eff.delta < 0 ? '仓库空空如也' : '田里没有你种得下的灵草'
       if (eff.delta > 0) farming.gainHerb(s, t[0] as HerbId, eff.delta)
@@ -138,10 +145,8 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
       return ''
     }
     case 'mutation': {
-      // 灵田异变保底（encounters.md §4.2）：随机生长中田置标记，下茬收获必出变异株；换茬清除
-      const growing = s.fields.filter((f) => f.status === 'growing')
-      const t = eff.randomField && growing.length ? pick(rng, growing) : null
-      if (!t) return '田里没有生长中的灵草'
+      const t = s.fields.find(f => f.id === eff.fieldId)
+      if (!t) return '田里没有可异变的灵草'
       t.mutationGuaranteed = true
       return ''
     }
@@ -157,9 +162,11 @@ function applyEffect(s: GameState, eff: EventEffect, rng: Rng, protectXiaoguang 
 }
 
 // 随机事件结算（core-loop.md §3.4）：按 EventDef.effect 通用执行（数据驱动，新增事件只加表项）
-export function applyEvent(s: GameState, ev: EventDef, rng: Rng): void {
+export function applyEvent(s: GameState, ev: EventDef, rng: Rng): string {
   const note = applyEffect(s, ev.effect, rng, ev.id === 'formation')
-  addLog(s, { kind: 'event', evPos: ev.pos, evSheet: ev.sheet, icon: ev.icon, title: `事件 · ${ev.name}`, text: note ? `${ev.desc}（${note}）` : ev.desc, neg: ev.negative })
+  const text = note || ev.desc
+  addLog(s, { kind: 'event', evPos: ev.pos, evSheet: ev.sheet, icon: ev.icon, title: `事件 · ${ev.name}`, text, neg: ev.negative })
+  return text
 }
 
 // ---- 奇遇（encounters.md §3.1/§3.2，随存档 v7）：预掷入队 + 次日兑现，预告=必然 ----
@@ -167,20 +174,22 @@ export function applyEvent(s: GameState, ev: EventDef, rng: Rng): void {
 const ENCOUNTER_ICON: Record<EncounterTier, string> = { common: '✨', special: '🌟', legendary: '☄️' }
 
 // 奇遇兑现：效果走与事件共用的解释器；特殊/传说档兑现时置冷却（game 日），传说档留痕全存档限一次
-export function applyEncounter(s: GameState, def: EncounterDef, rng: Rng): void {
-  const note = applyEffect(s, def.effect, rng)
+export function applyEncounter(s: GameState, def: EncounterDef, rng: Rng): string {
+  // 手动过日仍自动结算。灵田相关奇遇与抉择卡的第一项共用目标和空田补偿。
+  const option = def.id === 'fieldMutation' || def.id === 'ancientSpring' ? encounterOptions(s, def.id)?.[0] : undefined
+  const note = applyEffect(s, option?.effect ?? def.effect, rng)
   if (def.tier !== 'common') s.encounter.cooldowns[def.id] = s.day + ENCOUNTER_COOLDOWN
   if (def.tier === 'legendary' && !s.encounter.seenOnce.includes(def.id)) s.encounter.seenOnce.push(def.id)
-  addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `奇遇 · ${def.name}`, text: note ? `${def.desc}（${note}）` : def.desc })
+  const text = note || option?.text || def.desc
+  addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `奇遇 · ${def.name}`, text })
+  return text
 }
 
-// 挂起机缘结算（encounter-choices.md §3.2，随存档 v10）：玩家在抉择卡选中选项后走此入口——
-// effect 复用 applyEffect 解释器（目标缺失走「无事发生」附注，选择仍消耗）；冷却/限次沿兑现口径
-// 在选择时置位；选项内容运行时查 ENCOUNTER_CHOICES 固定表，rng 只在入账类效果内部使用
+// 挂起机缘在选择时结算并置冷却与限次，预览和入账使用相同田况。
 export function chooseEncounter(s: GameState, option: 0 | 1, rng: Rng): ReasonCode | null {
   const id = s.encounter.pendingChoice
   if (!id) return 'INVALID_TARGET'
-  const pair = ENCOUNTER_CHOICES[id as keyof typeof ENCOUNTER_CHOICES]
+  const pair = encounterOptions(s, id)
   const opt = pair?.[option]
   if (!opt) return 'INVALID_TARGET'
   const def = ENCOUNTER_BY_ID[id]
@@ -239,8 +248,8 @@ function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false, 
   // 1. 随机事件：30% 触发 1 个，按当月灵潮调制后的权重抽取（core-loop.md §3.4）
   if (rng.next() < EVENT_CHANCE) {
     const ev = drawEvent(rng, monthOf(s.day))
-    applyEvent(s, ev, rng)
-    if (trace) trace.event = ev
+    const desc = applyEvent(s, ev, rng)
+    if (trace) trace.event = { ...ev, desc }
   }
   // 1b. 兑现昨日入队的奇遇（encounters.md §3.1）：与日常事件相互独立、可同日并存；
   //     已入队者在月末（第 4 步提前返回）前照常兑现。冷却与限次在结算时置位——
@@ -253,12 +262,12 @@ function endDay(s: GameState, rng: Rng, trace?: EndDayTrace, dryExempt = false, 
       s.encounter.pendingChoice = def.id
       addLog(s, { kind: 'event', icon: ENCOUNTER_ICON[def.tier], title: `机缘待决 · ${def.name}`, text: `${def.hint ?? def.desc}（出关后抉择）` })
       if (trace) {
-        trace.encounter = def
+        trace.encounter = { ...def, desc: def.hint ?? '等待抉择' }
         trace.encounterPending = true
       }
     } else {
-      applyEncounter(s, def, rng)
-      if (trace) trace.encounter = def
+      const desc = applyEncounter(s, def, rng)
+      if (trace) trace.encounter = { ...def, desc }
     }
   }
   // 2. 全田自然生长 +1（灵雨已在事件步 +1，合计 +2）
@@ -624,9 +633,4 @@ export function dispatch(state: GameState, action: GameAction): { ok: boolean; s
   return { ok: r.ok, state: s, reason: r.reason }
 }
 
-// 供 UI 预览定额选择折算合计（economy.md §3.3）
-export function quotaConverted(plan: Partial<Record<string, number>>): number {
-  let sum = 0
-  for (const [id, n] of Object.entries(plan)) sum += convertRate(HERB_BY_ID[id as keyof typeof HERB_BY_ID]) * (n ?? 0)
-  return sum
-}
+export { quotaConverted } from './economy'

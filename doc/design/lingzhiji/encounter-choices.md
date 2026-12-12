@@ -30,14 +30,12 @@ relations:
 ### 3.1 数据结构
 
 ```ts
-// types.ts
 interface EncounterChoiceOption { label: string; text: string; effect: EventEffect }
-interface PendingChoice { id: EncounterId; options: [EncounterChoiceOption, EncounterChoiceOption] }
-// EncounterState 扩展
-pendingChoice: PendingChoice | null
+// 只保存待决机缘编号
+interface EncounterState { pendingChoice: EncounterId | null }
 ```
 
-选项表放 `constants.ts`（`ENCOUNTER_CHOICES: Record<EncounterId, [EncounterChoiceOption, EncounterChoiceOption]>`）——effect 复用 EventEffect 联合，解释器零改动。
+基础选项表在 `constants.ts`。`encounterOptions.ts` 根据当前田况、图鉴和境界计算实际选项。弹窗和结算共用此函数，搁下后重新打开会反映新的田况。
 
 ### 3.2 管线改动（engine.ts）
 
@@ -45,7 +43,7 @@ pendingChoice: PendingChoice | null
 endDay 1b 步（现 applyEncounter 直结算）：
   if (s.encounter.pendingChoice) 照常自动结算（挂起上限 1：已占位时不挂）
   else if (入定管线 && def.tier !== 'common'):
-    s.encounter.pendingChoice = { id, options: ENCOUNTER_CHOICES[def.id] }
+    s.encounter.pendingChoice = def.id
     日志「机缘待决 · <名>」（入定折叠保留清单加此前缀）
   else 照常 applyEncounter
 runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关摘要显示「机缘待决」行）
@@ -54,16 +52,20 @@ runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关�
 - 手动 END_DAY 路径不挂（endDay 不知道调用方——加参数 `fromMeditation`，入定管线传 true）
 - 挂起时立即从新奇遇候选中排除同一机缘。玩家选择后才开始计算冷却，传说机缘同时标记为已领取。
 
-### 3.3 选项表（初版文案，12 条）
+### 3.3 选项与目标
 
 | id | 选项 A | 选项 B |
 |---|---|---|
 | hermitSeeds | 收下赠种（seed topRealm×2） | 改要盘缠（stones +25） |
-| fieldMutation | 引异变入田（mutation 保底） | 稳住灵田（随机田 curYield +2） |
-| youngBeast | 救治幼兽（cultivation +5、insight +5） | 索取谢礼（stones +18） |
+| fieldMutation | 指定当茬保底变异，无目标时取种 | 优先选已成熟田，基础产量 +2。空田时灵石 +12 |
+| youngBeast | 救治幼兽（修为 +5、心得 +5），筑基后跟随幼兽寻种 | 索取谢礼（stones +18） |
 | buriedCache | 独占遗藏（stones +30） | 上缴宗门（contribution +12） |
-| masterCave | 参悟遗刻（cultivation +25） | 搬空宝藏（insight +22、stones +15） |
-| ancientSpring | 引泉入田（growth 全田 +3） | 汲泉修炼（cultivation +18） |
+| masterCave | 参悟遗刻（修为 +25），筑基后寻访旧药圃取种 | 搬空宝藏（insight +22、stones +15） |
+| ancientSpring | 生长中田进度 +3，无生长中田则取种 | 修为 +18，筑基后淘洗灵砂得灵石 +36 |
+
+灵田异变从生长中和成熟田中选择。已有保底或按当前产量已能触发首次变异保底的田跳过。优先未记录变异的杂交草，再选未记录变异的普通草，最后考虑已记录的草。同档按田号。增产优先成熟田。卡片显示田号、草名和结果，横屏可滚动。
+
+上述取种选项给一枚境界内最高档普通种子。筑基后优先寻找已发现、未出变异、当前无种且未在田中的杂交草，补给一枚当前缺少且未种的父本种子。杂交种只能通过相融获得。神秘修士仍只给普通种子两枚。
 
 ### 3.4 UI（EncounterChoiceModal，唯一新 UI）
 
@@ -73,7 +75,7 @@ runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关�
 
 ### 3.5 存档 v10
 
-- v9 → v10：`pendingChoice: null` 补空；导入校验：pendingChoice 为 null 或 { id 白名单, options 长度 2 且每项 label/text 非空串 }（options 是客户端生成固定表，不入档也可——**简化拍板：入档只存 id，options 运行时查表**。校验最薄）
+- v9 → v10 补 `pendingChoice: null`。后续只接受空值或可抉择机缘白名单内的编号，目标和选项不入档。
 
 ## 4. 界面原型
 
@@ -101,7 +103,7 @@ runMeditationBatch：挂起时 trace.encounter 记录但标记 pending（出关�
 |---|---|
 | 出关落 quota | 卡延到定额结算后首个 day 相（App 渲染条件天然保证） |
 | 挂起后又遇特殊档 | 第二个照常自动结算（上限 1 口径） |
-| 选择时目标缺失 | 效果走「无事发生」附注，日志如实记录 |
+| 选择时目标缺失 | 按 §3.3 替换为可兑现的备选项，日志记录实际收益 |
 | 搁下后多日不选 | 每次进游戏 day 相首弹（不腐烂） |
 
 ## 6. 验证方式

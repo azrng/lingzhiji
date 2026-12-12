@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: farming
 status: approved
-last_updated: 2026-12-05
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/architecture.md
@@ -68,6 +68,7 @@ empty ──PLANT──► growing ──progress ≥ 生长期──► mature 
 - 前置：田为 `mature`（`NOT_MATURE`）且 AP ≥1（`NO_AP`）
 - 产量 = `curYield` ×（Lv3 ? 1.15 : 1），向上取整；虫害致 0 则保持 0（功法加成不恢复 0）
 - 上品（2026-11-15 新增，PRD §6）：功法加成取整后按 `HARVEST_PRIME_CHANCE`（20%）掷 PRNG，命中额外 +1 株并在日志注明灵性涌现；修为按最终株数计。收获函数需接收引擎传入的 PRNG
+- 逐株变异在上品结算后判定，首次变异保底与田块保底合并。变异增量计入库存和修为。结算顺序见 [图鉴设计](herb-codex.md#32-稀有变异收获结算点)。
 - 入账：灵草入仓库；修为 = 每株修为 × 产量，走 `progression.gainCultivation()` 统一入口（可能触发突破）
 - 产出去向（T63 起）：卖出（坊市，主去向）/ 缴纳定额 / 委托交付之外，新增**炼丹坊**——高阶草可作丹方材料转化为大额修为/心得（`alchemy.md` §3.1），收获不再是唯一增值路径
 - 相融结算（2026-11-24 新增，herb-hybrid.md §3.3 为权威口径，此处仅挂链接）：收获时若本株与相邻株构成 HYBRIDS 配方且邻株亦成熟 → 额外获得杂交种子（首发现 ×2），确定性判定不掷 rng、不占额外 AP；收获主流程其余步骤不变

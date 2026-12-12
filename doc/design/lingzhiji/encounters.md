@@ -4,7 +4,7 @@ doc_type: design
 module: lingzhiji
 feature: encounters
 status: approved
-last_updated: 2026-11-24
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/encounters.md
   - doc/design/lingzhiji/core-loop.md
@@ -72,24 +72,25 @@ endDay:
 |---|---|---|---|---|
 | sparrowGuide | 灵雀引路 | 普通 | inventory +2（境界内随机灵草） | — |
 | stoneVein | 灵石矿脉 | 普通 | stones +15 | — |
-| wandererTrade | 散修易货 | 普通 | bundle [inventory −1, inventory +1]（仓库空无事） | — |
+| wandererTrade | 散修易货 | 普通 | bundle [inventory −1, inventory +1]，护仓期只从定额外取草 | — |
 | hermitSeeds | 神秘修士赠种 | 特殊 | seed（境界内最高档）×2 | 山道尽头似有人影伫立，袖间隐有种子清香 |
-| fieldMutation | 灵田异变 | 特殊 | mutationGuaranteed（随机生长中田下茬保底变异，无则无事；联动 herb-codex §3.2，待拍板） | 夜里田垄灵光隐隐，似有异变将生 |
+| fieldMutation | 灵田异变 | 特殊 | 当茬保底变异，无合适田则赠种，目标见 encounter-choices §3.3 | 夜里田垄灵光隐隐，似有异变将生 |
 | youngBeast | 救助幼兽 | 特殊 | bundle [cultivation +5, insight +5] | 后山传来微弱哀鸣，似有生灵受伤 |
 | buriedCache | 掘得遗藏 | 特殊 | stones +30 | 整理田埯时挖到一角残破图卷 |
 | masterCave | 祖师遗府 | 传说 | bundle [cultivation +25, insight +15] | 梦中似有钟声自云雾深处传来 |
-| ancientSpring | 上古灵泉 | 传说 | growth +3（全田） | 井底灵光大涨，泉眼隐隐轰鸣 |
+| ancientSpring | 上古灵泉 | 传说 | 生长中田进度 +3，无生长中田则赠种 | 井底灵光大涨，泉眼隐隐轰鸣 |
 
 数值均为初版建议值（对照锚：日常正向事件修为 +3 / 灵石 +8 / 心得 +5），sim 500 局验证后定稿。
 
-### 3.4 效果类型（EventEffect 新增 2 个 kind）
+### 3.4 奇遇效果类型
 
 | kind | 结构 | 说明 |
 |---|---|---|
 | `seed` | `{ herb, amount }` | 种子入账 `s.seeds[herb] += amount`（commissions 奖励同款语义） |
-| `bundle` | `{ effects: EventEffect[] }` | 顺序循环结算既有 `applyEvent` 分支，组合效果不再新增定制 kind |
+| `mutation` | `{ fieldId }` | 结算时指定生长中或已成熟的田，当前一茬保底变异。 |
+| `bundle` | `{ effects: EventEffect[] }` | `applyEffect` 按顺序结算，易货首段未扣草时停止。 |
 
-（原为 3 个 kind，含 `yieldMult`；灵田异变改为保底变异联动 herb-codex 后移除，产量翻倍语义由变异结算承接。）
+已有的增产效果 `yield` 可以指定田号。日常随机事件未指定田号时仍只在生长中田里抽选。
 其余效果全复用现有 7 种。`hermitSeeds` 的 herb 在结算时按当前境界可种最高档解析（不存死值，跨境界存档迁移安全）。赠种只赠普通灵植（2026-11-24 起 `topRealmSeedHerb` 显式排除 `hybrid` 杂交种——杂交种唯一获取途径是相融育种，见 herb-hybrid.md §3.4）。
 
 ### 3.5 存档 v6→v7（save.md migrations 链追加）
@@ -133,8 +134,8 @@ loading / empty / error / no-permission 状态不适用：无新界面与请求�
 
 | 场景 | 行为 |
 |---|---|
-| 仓库空 + 散修易货 | bundle 第一段无目标 → 整体无事，日志记「仓库空空，散修摇头而去」附言（沿 T53 空仓附注口径） |
-| 无生长中田 + 灵田异变 | 无事；冷却照记（防SL式重掷刷概率——rngState 决定性本身已杜绝） |
+| 空仓或护仓后无可用整株 | 易货整笔跳过。日志与加速记录说明原因，护仓规则见 economy §3.3。 |
+| 灵田异变或上古灵泉遇到空田 | 自动结算按抉择第一项赠种，正常计冷却或限次 |
 | 特殊档全冷却 / 传说用尽 | 档内池空无事，不降级 |
 | 月末日终 | 不掷新队列不出预告；已入队者下次日结算兑现 |
 | 入定跨月出关 | 出关日无伏笔；定额结算后首个日终恢复掷点 |

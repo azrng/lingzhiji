@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, REALM_NAMES } from '../game/constants'
+import { firstMutationRemaining } from '../game/farming'
+import { FIRST_MUTATION_AT, HERBS, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATIONS, MUTATION_RATE, REALM_NAMES } from '../game/constants'
 import { convertRate } from '../game/economy'
 import type { Herb } from '../game/types'
 import { useGameStore } from '../stores/useGameStore'
@@ -23,9 +24,9 @@ export default function CodexContent() {
 
   return (
     <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
-      <div className="rounded-xl border border-gold bg-gold-pale px-4 py-3 text-sm text-gold-ink flex items-center justify-between">
+      <div className="rounded-xl border border-gold bg-gold-pale px-4 py-3 text-sm text-gold-ink flex flex-wrap gap-x-2 items-center justify-between">
         <span>收集 <b>{unlocked} / {HERBS.length}</b> 种灵植</span>
-        <span className={mutated === 0 ? 'opacity-50' : ''}>✨ 变异 <b>{mutated} / {HERBS.length}</b> 种</span>
+        <span className={mutated === 0 ? 'opacity-50' : ''}>✨ {mutated === HERBS.length ? '异株集齐' : '变异'} <b>{mutated} / {HERBS.length}</b> 种</span>
       </div>
       <p className="mt-2 flex items-center gap-2 text-xs text-gray-600">
         <span>杂交灵植：发现 {foundHybrids}/{HYBRIDS.length} · 已培育 {raisedHybrids}/{HYBRIDS.length}</span>
@@ -44,7 +45,7 @@ export default function CodexContent() {
           </div>
         ))}
       </div>
-      <p className="text-xs text-gray-600 mt-4">获得任意一株即解锁条目；变异株在收获时随机涌现（灵田异变可保底）</p>
+      <p className="text-xs text-gray-600 mt-4">每株有 {MUTATION_RATE * 100}% 概率变异。同种灵植累计收获 {FIRST_MUTATION_AT} 株必出首次变异，灵田异变可提前获得。</p>
     </div>
   )
 }
@@ -65,23 +66,28 @@ function CodexRow({ herb }: { herb: Herb }) {
   const trait = [
     herb.nitrogen && '固氮', herb.wet && '喜湿', herb.shade && '喜阴', herb.insectWard && '驱虫', herb.deepRoot && '深根', herb.allSeason && '灵韵', herb.id === 'xiaoguang' && '宵光·免阵法回退',
   ].filter(Boolean).join(' / ') || '无特质'
+  const remaining = firstMutationRemaining(c)
+  const variant = MUTATIONS[herb.id]
   const root = HERB_ROOTS[herb.id]
   const hybrid = HYBRIDS.find((item) => item.id === herb.id)
   return (
     <div className="flex items-center gap-3 rounded-xl bg-gray-100 px-3 py-2">
       <HerbSprite herb={herb} size={34} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-gray-800 flex items-center gap-2">
+      <div className="flex-1 min-w-0 space-y-1">
+        <div className="text-sm font-medium text-gray-800 flex flex-wrap items-center gap-x-2">
           {herb.name}
           {c.mutants > 0 && <span className="text-xs text-gold-ink" title="收获过的变异株累计">✨×{c.mutants}</span>}
+          <span className="text-xs text-gray-600">已收 {c.harvested} 株 · 折算 {convertRate(herb)}</span>
         </div>
-        <div className="text-xs text-gray-500 truncate">
+        <div className="text-xs leading-5 text-gray-600">
           {trait} · {herb.seasons.length === 0 ? '全季' : '适播 ' + herb.seasons.length + ' 季'} · {herb.days} 天 · 卖 {herb.sell} 灵石
         </div>
-        {root && <div className="text-xs text-primary-700">词根 {root.root}（{root.meaning}）· {root.examples}</div>}
-        {hybrid && <div className="text-xs text-primary-700">相融：{hybrid.parents.map((id) => `${HERB_BY_ID[id].name} ${HERB_ROOTS[id]?.root}（${HERB_ROOTS[id]?.meaning}）`).join(' × ')}{g.realm < 9 ? ' · 筑基后可播种' : ''}</div>}
+        {root && <div className="text-xs leading-5 text-primary-700">词根 {root.root}（{root.meaning}）· {root.examples}</div>}
+        {hybrid && <div className="text-xs leading-5 text-primary-700">相融：{hybrid.parents.map((id) => `${HERB_BY_ID[id].name} ${HERB_ROOTS[id]?.root}（${HERB_ROOTS[id]?.meaning}）`).join(' × ')}{g.realm < 9 ? ' · 筑基后可播种' : ''}</div>}
+        {remaining === null
+          ? <p className="mt-1 text-xs leading-5 text-gold-ink"><b>{variant.name}</b> · {variant.note}</p>
+          : <p className="mt-1 text-xs text-gray-600">首株变异 · 最多再收 {remaining} 株</p>}
       </div>
-      <div className="text-xs text-gray-600 shrink-0">已收 {c.harvested} 株 · 折算 {convertRate(herb)}</div>
     </div>
   )
 }

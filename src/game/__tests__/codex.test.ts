@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { HERBS, HERB_BY_ID, MUTATION_RATE } from '../constants'
 import { applyAction, createInitialState } from '../engine'
+import { firstMutationRemaining, harvest } from '../farming'
 import { createRng } from '../rng'
 import { seedPrice } from '../economy'
 import { SAVE_VERSION, applyMigrations, validate, type SaveData } from '../save'
@@ -77,6 +78,36 @@ describe('稀有变异（herb-codex.md §3.2）', () => {
     applyAction(s, { type: 'HARVEST', fieldId: 1 })
     expect(s.codex.qingling.mutants).toBeGreaterThanOrEqual(1)
     expect(s.log[0].text).toContain('异变灵株')
+  })
+
+  it.each([
+    [28, 1, false, 0], [29, 1, false, 1], [29, 1, true, 1], [47, 0, false, 0], [47, 1, false, 1],
+  ] as const)('已收 %i 株，本茬 %i，奇遇 %s，首变保底 %i', (prior, amount, guaranteed, bonus) => {
+    const s = planted(1)
+    const entry = s.codex.qingling
+    entry.harvested = prior
+    Object.assign(s.fields[0], { status: 'mature', curYield: amount, mutationGuaranteed: guaranteed })
+    let draws = 0
+    harvest(s, 1, { next: () => { draws++; return 0.99 }, state: () => 0 })
+    expect(draws).toBe(amount + 1)
+    expect(s.inventory.qingling).toBe(amount + bonus)
+    expect(entry.mutants).toBe(bonus)
+    expect(entry.harvested).toBe(prior + amount + bonus)
+    expect(firstMutationRemaining(entry)).toBe(bonus ? null : 1)
+    expect(s.log.some(l => l.title === '图鉴新录 · 听风青')).toBe(!!bonus)
+  })
+
+  it('首次异株集齐只记录一次，之后没有重复保底', () => {
+    const s = planted(1)
+    for (const h of HERBS) if (h.id !== 'qingling') s.codex[h.id].mutants = 1
+    s.codex.qingling.harvested = 29
+    s.ap = 2
+    for (const id of [1, 2]) {
+      Object.assign(s.fields[id - 1], { status: 'mature', herb: 'qingling', curYield: 1 })
+      harvest(s, id, { next: () => 0.99, state: () => 0 })
+    }
+    expect(s.codex.qingling.mutants).toBe(1)
+    expect(s.log.filter(l => l.text.includes('异株图鉴已集齐'))).toHaveLength(1)
   })
 
   it('大样本频次：3%/株量级（5000 掷样，±1.5% 容差）', () => {

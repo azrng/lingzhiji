@@ -2,7 +2,7 @@
 // 月初在 advanceDay 生成选项（境界可播种池 + 确定性 rng，结果入档刷新不重抽）；
 // 接取/交付/放弃为 0 AP 引擎动作。定额储备不在快照单列：视图用 convertRate 对 inventory 求合计（与大殿定额面板 QuotaPanel 同口径）。
 import { COMMISSION_OFFERS, COMMISSION_QUOTA_EQUIV, COMMISSION_SEED_REWARD, HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, seasonOf } from './constants'
-import { convertRate, monthOf } from './economy'
+import { convertRate, monthOf, quotaConverted, sellPrice } from './economy'
 import { addLog } from './log'
 import type { Rng } from './rng'
 import type { CommissionOffer, CommissionReward, CommissionsState, GameState, HerbId, ReasonCode } from './types'
@@ -18,11 +18,15 @@ export function defaultCommissions(): CommissionsState {
 // 灵石/心得按 1:1、贡献折半（贡献日收入约为灵石一半的稀缺度）、种子固定枚数；类型由生成时 rng 抽取。
 // T58 防哑弹：当前灵气连 1 株该草都种不下时排除 seed 档（种子对无灵气玩家即时价值为零，换即时资源）；
 // 月中灵气恢复后生成的委托不受影响
-function rewardOf(s: GameState, herb: HerbId, count: number, rng: Rng, extra?: { herb: HerbId; count: number }): CommissionReward {
+function rewardOf(s: GameState, herb: HerbId, count: number, rng: Rng, prior: CommissionOffer[], extra?: { herb: HerbId; count: number }): CommissionReward {
   const value = HERB_BY_ID[herb].sell * count + (extra ? HERB_BY_ID[extra.herb].sell * extra.count : 0)
-  const kinds = (['stones', 'contribution', 'insight', 'seed'] as const).filter(
-    (k) => k !== 'seed' || (!HERB_BY_ID[herb].hybrid && s.resources.qi >= HERB_BY_ID[herb].qi),
-  )
+  // 每月仅有两份，灵石与贡献始终可选。避开同种奖励，满级后不再派发心得。
+  const kinds = (['stones', 'contribution', 'insight', 'seed'] as const).filter(k => {
+    if (prior.some(o => o.reward.kind === k)) return false
+    if (k === 'insight') return s.gongfa < 5
+    if (k === 'seed') return !HERB_BY_ID[herb].hybrid && s.resources.qi >= HERB_BY_ID[herb].qi
+    return true
+  })
   const kind = kinds[Math.floor(rng.next() * kinds.length)]
   switch (kind) {
     case 'stones':
@@ -36,8 +40,7 @@ function rewardOf(s: GameState, herb: HerbId, count: number, rng: Rng, extra?: {
   }
 }
 
-// 月初生成选项：第一份全池随机；第二份优先**当令池**（当季适播 ∩ 境界池，空则回落全池）
-// ——T61 趣味走查 P2：委托带轻主题（当令草更好种，接取决策多一层物候考量）。
+// 月初第一份从普通草全池抽取，第二份优先相融配方与已持有的杂交草，其次当令草。
 // 数量 ≈COMMISSION_QUOTA_EQUIV 当量（±1 株，下限 2）；id 由「月 + 灵草」构成，每月互异天然唯一
 export function rollOffers(s: GameState, month: number, rng: Rng): CommissionOffer[] {
   const realmPool = HERBS.filter((h) => !h.hybrid && s.realm >= h.realm)
@@ -49,16 +52,18 @@ export function rollOffers(s: GameState, month: number, rng: Rng): CommissionOff
       // 第二份优先提供能种植的父本组合；筑基后可出现已拥有的杂交草。
       const pairs = HYBRIDS.filter((recipe) => recipe.parents.every((id) => HERB_BY_ID[id].realm <= s.realm))
       const hybrids = HYBRIDS.filter((recipe) => s.realm >= 9 && s.codex[recipe.id].unlocked && (s.seeds[recipe.id] > 0 || s.inventory[recipe.id] > 0))
-      const options = [...pairs.map((recipe) => ({ kind: 'pair' as const, recipe })), ...hybrids.map((recipe) => ({ kind: 'hybrid' as const, recipe }))]
+      // 不挤占第一份所需的库存，有未发现配方时优先给出线索。仅有一组可种时保留它。
+      const distinct = pairs.filter(r => r.parents.every(id => !taken.has(id)))
+      const available = distinct.length ? distinct : pairs
+      const unknown = available.filter(r => !s.codex[r.id].unlocked)
+      const recipes = unknown.length ? unknown : available
+      const options = [...recipes.map((recipe) => ({ kind: 'pair' as const, recipe })), ...hybrids.map((recipe) => ({ kind: 'hybrid' as const, recipe }))]
       if (options.length) {
         const selected = options[Math.floor(rng.next() * options.length)]
         const herb = selected.kind === 'pair' ? selected.recipe.parents[0] : selected.recipe.id
         const count = Math.max(1, Math.ceil(COMMISSION_QUOTA_EQUIV / (selected.kind === 'pair' ? 2 : 1) / convertRate(HERB_BY_ID[herb])))
         const extra = selected.kind === 'pair' ? { herb: selected.recipe.parents[1], count: Math.max(1, Math.ceil(COMMISSION_QUOTA_EQUIV / 2 / convertRate(HERB_BY_ID[selected.recipe.parents[1]]))) } : undefined
-        offers.push({ id: `m${month}-${herb}-${selected.recipe.id}`, herb, count, ...(extra ? { extra } : {}), reward: rewardOf(s, herb, count, rng, extra) })
-        // 组合草也登记 taken，防止第三份抽中与第二份重复的草（同草两份仅 id 不同，展示重复）
-        taken.add(herb)
-        if (extra) taken.add(extra.herb)
+        offers.push({ id: `m${month}-${herb}-${selected.recipe.id}`, herb, count, ...(extra ? { extra } : {}), reward: rewardOf(s, herb, count, rng, offers, extra) })
         continue
       }
     }
@@ -69,7 +74,7 @@ export function rollOffers(s: GameState, month: number, rng: Rng): CommissionOff
     const herb = final[Math.floor(rng.next() * final.length)]
     taken.add(herb.id)
     const count = Math.max(2, Math.ceil(COMMISSION_QUOTA_EQUIV / convertRate(herb)) + (rng.next() < 0.5 ? 0 : 1))
-    offers.push({ id: `m${month}-${herb.id}`, herb: herb.id, count, reward: rewardOf(s, herb.id, count, rng) })
+    offers.push({ id: `m${month}-${herb.id}`, herb: herb.id, count, reward: rewardOf(s, herb.id, count, rng, offers) })
   }
   return offers
 }
@@ -118,6 +123,16 @@ export function abandon(s: GameState): ReasonCode | null {
 // 与旧单草委托共用展示和扣减口径。
 export function offerItems(offer: CommissionOffer): { herb: HerbId; count: number }[] {
   return [{ herb: offer.herb, count: offer.count }, ...(offer.extra ? [offer.extra] : [])]
+}
+
+// 接取前后共用相同的仓库快照。缺料时不展示无法执行的负数余额。
+export function offerPreview(s: GameState, offer: CommissionOffer) {
+  const items = offerItems(offer)
+  const missing = items.filter(i => s.inventory[i.herb] < i.count)
+    .map(i => `${HERB_BY_ID[i.herb].name} ${i.count - s.inventory[i.herb]} 株`).join('、')
+  const value = items.reduce((sum, i) => sum + sellPrice(s, i.herb) * i.count, 0)
+  const cost = items.reduce((sum, i) => sum + convertRate(HERB_BY_ID[i.herb]) * i.count, 0)
+  return { missing, value, cost, after: missing ? null : quotaConverted(s.inventory) - cost }
 }
 
 export function offerText(offer: CommissionOffer): string {

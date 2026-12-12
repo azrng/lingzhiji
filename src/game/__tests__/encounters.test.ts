@@ -99,6 +99,17 @@ describe('效果边界（encounters.md §3.4/§5）', () => {
     expect(s.log[0].text).toContain('仓库空空如也')
   })
 
+  it('月末护仓会中止整笔易货，价值高但只有一株也不能换走', () => {
+    const s = createInitialState(1)
+    s.day = 28
+    s.inventory.longxue = 1
+    const before = { ...s.inventory }
+    applyEncounter(s, ENCOUNTER_BY_ID.wandererTrade, stubRng(0.5))
+    expect(s.inventory).toEqual(before)
+    expect(s.log[0].text).toContain('护仓')
+    expect(s.log[0].text).not.toContain('易得')
+  })
+
   it('wandererTrade 有库存时随机换株（一减一增，总量守恒）', () => {
     const s = createInitialState(1)
     s.inventory.qingling = 3
@@ -126,11 +137,12 @@ describe('效果边界（encounters.md §3.4/§5）', () => {
     expect(gained.every((id) => ['ziyun', 'chisui', 'jinling'].includes(id))).toBe(true)
   })
 
-  it('fieldMutation 置随机生长中田保底标记；无生长中田无事', () => {
+  it('fieldMutation 有田保底，空田获得种子', () => {
     const s = createInitialState(1)
     applyEncounter(s, ENCOUNTER_BY_ID.fieldMutation, stubRng(0.5))
     expect(s.fields.every((f) => !f.mutationGuaranteed)).toBe(true)
-    expect(s.log[0].text).toContain('田里没有生长中的灵草')
+    expect(s.log[0].text).toContain('凝露花种子 ×1')
+    expect(s.seeds.ninglu).toBe(createInitialState(1).seeds.ninglu + 1)
     s.resources.qi = 5
     expect(applyAction(s, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).ok).toBe(true)
     applyEncounter(s, ENCOUNTER_BY_ID.fieldMutation, stubRng(0.5))

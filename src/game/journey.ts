@@ -1,11 +1,23 @@
-import { offerItems } from './commissions'
-import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET } from './constants'
-import { convertRate, dayInMonth, emergencyEligible, seedPrice } from './economy'
-import { harvestStatus } from './farming'
+import { offerPreview } from './commissions'
+import { HERB_BY_ID, HERBS, HYBRIDS, QUOTA_TARGET, REDEEM_COST } from './constants'
+import { dayInMonth, emergencyEligible, quotaConverted, quotaProtected, seedPrice } from './economy'
+import { firstMutationRemaining, harvestStatus, neighborFields } from './farming'
 import type { GameState } from './types'
 
 export interface JourneyTip { id: string; text: string; action: string }
 export interface FirstJourney { step: number; total: number; title: string; description: string; action: string }
+
+// 灵田被收回后，剩余田号可能互不相邻。只在确实需要相融时提示赎回。
+function missingPairTip(g: GameState): string | null {
+  const usable = g.fields.filter(f => f.status !== 'confiscated')
+  if (usable.some(f => neighborFields(usable, f.id).length)) return null
+  const locked = g.fields.find(f => f.status === 'confiscated' && neighborFields(usable, f.id).length)
+  if (!locked) return null
+  const short = REDEEM_COST - g.resources.contribution
+  return short > 0
+    ? `相融需要相邻灵田。赎回 ${locked.id} 号田还差 ${short} 贡献，可做功课或缴足定额积攒。`
+    : `花 ${REDEEM_COST} 贡献赎回 ${locked.id} 号田，就有相邻灵田可用于相融。`
+}
 
 // 筑基后只在空闲时提示下一种尚未培育的灵植。已在田里生长的品种不重复催种。
 function hybridGoal(g: GameState): string | null {
@@ -17,11 +29,32 @@ function hybridGoal(g: GameState): string | null {
   // 优先利用田里已有的父本，双亲已种在一起时由田格提示等待。
   const pair = remaining.find(({ parents }) => parents.some(id => g.fields.some(f => f.herb === id))) ?? remaining[0]
   if (!pair) return null
+  const blocked = missingPairTip(g)
+  if (blocked) return blocked
   const [a, b] = pair.parents
   if (g.fields.some(f => f.herb === a && g.fields.some(n => n.herb === b && Math.abs(n.id - f.id) === 1))) {
     return `${progress}等${HERB_BY_ID[a].name}与${HERB_BY_ID[b].name}都成熟后，收一株即可相融。`
   }
   return `${progress}试着把${HERB_BY_ID[a].name}与${HERB_BY_ID[b].name}种在编号相连的田里。`
+}
+
+// 五种杂交草都收过后，优先追踪最接近首株变异、且不在田里的品种。
+function mutationGoal(g: GameState): JourneyTip | null {
+  if (HYBRIDS.some(h => !g.codex[h.id].harvested)) return null
+  const missing = HERBS.filter(h => !g.codex[h.id].mutants)
+  const candidates = missing.filter(h => !g.fields.some(f => f.herb === h.id))
+    .sort((a, b) => g.codex[b.id].harvested - g.codex[a.id].harvested)
+  const next = candidates.find(h => g.seeds[h.id]) ?? candidates[0]
+  if (!next) return null
+  const progress = `异株已收集 ${HERBS.length - missing.length}/${HERBS.length}。`
+  const hybrid = HYBRIDS.find(h => h.id === next.id)
+  if (!g.seeds[next.id] && hybrid) {
+    const parents = hybrid.parents.map(id => HERB_BY_ID[id].name).join('与')
+    return { id: 'field', text: missingPairTip(g) ?? `${progress}让${parents}相融，再培育${next.name}的变异株。`, action: '查看灵田' }
+  }
+  const text = `${progress}${next.name}再收至多 ${firstMutationRemaining(g.codex[next.id])} 株必出首次变异。`
+  if (g.seeds[next.id]) return { id: 'field', text, action: '查看灵田' }
+  return { id: 'market', text: text + `种价 ${seedPrice(g, next.id)} 灵石。`, action: '前往坊市' }
 }
 
 // 提示只读取已有状态，库存和定额口径与大殿、委托界面保持一致。
@@ -40,13 +73,13 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
     tips.push({ id: 'mature', text: [collect, waitingText].filter(Boolean).join('。') + '。', action: '查看灵田' })
   }
   const monthDay = dayInMonth(g.day)
-  const quota = HERBS.reduce((sum, herb) => sum + g.inventory[herb.id] * convertRate(herb), 0)
-  if (monthDay >= 25 && quota < QUOTA_TARGET) {
+  const quota = quotaConverted(g.inventory)
+  if (quotaProtected(g.day) && quota < QUOTA_TARGET) {
     tips.push({ id: 'quota', text: `距月末 ${30 - monthDay} 天，定额还差 ${QUOTA_TARGET - quota} 当量。`, action: '查看定额' })
   }
   if (g.commissions.active) {
-    const missing = offerItems(g.commissions.active).map((item) => ({ ...item, short: Math.max(0, item.count - g.inventory[item.herb]) })).filter((item) => item.short > 0)
-    const text = missing.length ? `委托还差 ${missing.map((item) => `${HERB_BY_ID[item.herb].name} ${item.short} 株`).join('、')}。` : '委托材料已备齐，可以交付。'
+    const { missing } = offerPreview(g, g.commissions.active)
+    const text = missing ? `委托还差 ${missing}。` : '委托材料已备齐，可以交付。'
     tips.push({ id: 'commission', text, action: '查看委托' })
   }
 
@@ -89,8 +122,9 @@ export function journeyGuidance(g: GameState): { firstJourney: FirstJourney | nu
     }
   }
   if (!tips.length && !firstJourney && g.realm >= 9 && g.fields.some(f => f.status === 'empty')) {
-    const goal = hybridGoal(g)
-    if (goal) tips.push({ id: 'field', text: goal, action: '查看灵田' })
+    const hybrid = hybridGoal(g)
+    const goal = hybrid ? { id: 'field', text: hybrid, action: '查看灵田' } : mutationGoal(g)
+    if (goal) tips.push(goal)
   }
   return { firstJourney, firstAction, tips: tips.slice(0, 3) }
 }

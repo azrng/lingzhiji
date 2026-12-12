@@ -2,7 +2,7 @@
 // 库存校验零消耗、交付只奖励一次、放弃无惩罚、0 AP 与月末门控
 import { describe, expect, it } from 'vitest'
 import { applyAction, createInitialState } from '../engine'
-import { snapshot } from '../commissions'
+import { offerPreview, snapshot } from '../commissions'
 import { HERB_BY_ID, QUOTA_TARGET } from '../constants'
 import type { GameState } from '../types'
 
@@ -64,6 +64,31 @@ describe('灵植堂委托 · 月初生成', () => {
       }
     }
     expect(herb1NingluHerb2).toBeGreaterThan(0) // 两种形态都应出现
+  })
+
+  it('两份委托奖励不同，功法满级后不再开出心得，组合优先避开单草', () => {
+    for (let seed = 1; seed <= 80; seed++) {
+      const s = month2Start(seed)
+      s.realm = 9
+      s.gongfa = 5
+      nextMonth(s)
+      const [single, pair] = s.commissions.offers
+      expect(pair.reward.kind).not.toBe(single.reward.kind)
+      expect([single.reward.kind, pair.reward.kind]).not.toContain('insight')
+      expect([pair.herb, pair.extra?.herb]).not.toContain(single.herb)
+    }
+  })
+
+  it('委托比较用实时卖价，按基础价算定额，缺料时不虚报负库存', () => {
+    const s = createInitialState(1)
+    const offer = { id: 'm1-test', herb: 'qingling', count: 2, extra: { herb: 'ninglu', count: 1 }, reward: { kind: 'stones', amount: 20 } } as const
+    s.market.current = 'sectPurchase'
+    s.inventory.qingling = 1
+    expect(offerPreview(s, offer)).toEqual({ missing: '青灵草 1 株、凝露花 1 株', value: 21, cost: 4, after: null })
+    s.inventory.qingling = 17
+    s.inventory.ninglu = 1
+    expect(offerPreview(s, offer)).toEqual({ missing: '', value: 21, cost: 4, after: 15 })
+    expect(s.inventory.qingling).toBe(17)
   })
 
   it('T58 防哑弹：灵气不足时奖励排除种子档；灵气足够时种子档照常可出', () => {

@@ -23,7 +23,7 @@ export default function QuotaPanel() {
   const [error, setError] = useState<string | null>(null)
   const autoPlan = autofillQuotaPlan(g.inventory)
   const autoConverted = quotaConverted(autoPlan)
-  const ownedTotal = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
+  const ownedTotal = quotaConverted(g.inventory)
   const ok = converted >= QUOTA_TARGET
   const firstMonth = month === 1
 

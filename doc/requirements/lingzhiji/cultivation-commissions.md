@@ -4,7 +4,7 @@ doc_type: requirement
 module: lingzhiji
 feature: cultivation-commissions
 status: approved
-last_updated: 2026-11-18
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/v0.1-prd.md
   - doc/design/lingzhiji/farming-depth.md
@@ -22,7 +22,7 @@ relations:
 ## 2. 范围
 
 - 在主游戏页提供「灵植委托」入口和委托面板。
-- 月初展示少量可选委托；委托要求交付一种已解锁灵草，完成后获得现有资源或种子奖励。
+- 每月两份委托的奖励种类不同，功法满级后新委托不再奖励心得。可交单草或配方要求的两种父本。接取前可比较当前市价、奖励和缺口。材料齐全后显示交付后的定额储备，缺料时保留原库存。
 - 委托库存扣除前预览对当月宗门定额储备的影响。
 - 活跃委托持久化，刷新或导入存档后可继续处理。
 

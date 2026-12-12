@@ -128,14 +128,14 @@ export type EventId =
 // 事件效果描述（core-loop.md §3.4）：即时类立即结算，持续类写入 pendingTomorrow。
 // seed / mutation / bundle 三类为奇遇新增（encounters.md §3.4），日常事件暂不使用
 export type EventEffect =
-  | { kind: 'yield'; delta: number; randomField: boolean } // 当茬产量增减；randomField = 随机一块生长中田
+  | { kind: 'yield'; delta: number; fieldId?: number } // 无指定田号的日常事件随机选生长中田
   | { kind: 'growth'; delta: number } // 全部生长中田进度增减，钳制 ≥0，达成熟立即停驻
   | { kind: 'resource'; resource: 'stones' | 'contribution' | 'insight' | 'qi'; amount: number } // qi 走上限截断
   | { kind: 'cultivation'; amount: number } // 修为入账（gainCultivation 统一入口）
   | { kind: 'inventory'; delta: number } // 仓库随机灵草增减
   | { kind: 'infusionDouble' } // 持续：明日灌注翻倍
   | { kind: 'seed'; herb: HerbId | 'topRealm'; amount: number } // 种子入账；topRealm = 境界内最高档（结算期解析）
-  | { kind: 'mutation'; randomField: boolean } // 随机生长中田置保底变异（下茬收获必出变异株，换茬清除）
+  | { kind: 'mutation'; fieldId?: number } // 灵田异变按当前田况指定田号，换茬后清除
   | { kind: 'bundle'; effects: EventEffect[] } // 组合效果：顺序结算，无目标的子段中止后续（整体无事）
 
 export interface EventDef {
@@ -152,16 +152,16 @@ export interface EventDef {
 
 export const EVENTS: EventDef[] = [
   { id: 'rain', name: '灵雨', weight: 10, pos: [0, 0], desc: '全田生长 +2 天', effect: { kind: 'growth', delta: 1 } },
-  { id: 'butterfly', name: '灵蝶授粉', weight: 10, pos: [1, 0], desc: '随机田当茬产量 +1', effect: { kind: 'yield', delta: 1, randomField: true } },
+  { id: 'butterfly', name: '灵蝶授粉', weight: 10, pos: [1, 0], desc: '随机田当茬产量 +1', effect: { kind: 'yield', delta: 1 } },
   { id: 'senior', name: '师姐路过指点', weight: 10, pos: [2, 0], desc: '修为 +3', effect: { kind: 'cultivation', amount: 3 } },
   { id: 'stones', name: '拾得散落灵石', weight: 10, pos: [3, 0], desc: '灵石 +8', effect: { kind: 'resource', resource: 'stones', amount: 8 } },
   { id: 'spring', name: '灵泉涌出', weight: 10, pos: [4, 0], desc: '明日灌注效果翻倍', effect: { kind: 'infusionDouble' } },
   { id: 'elder', name: '长老巡视嘉许', weight: 10, pos: [0, 1], desc: '贡献 +5', effect: { kind: 'resource', resource: 'contribution', amount: 5 } },
-  { id: 'beast', name: '灵兽来访', weight: 2, pos: [0, 0], sheet: 'event-icons-sheet-extra.webp', icon: '🦌', desc: '随机生长中田当茬产量 +2', effect: { kind: 'yield', delta: 2, randomField: true } },
+  { id: 'beast', name: '灵兽来访', weight: 2, pos: [0, 0], sheet: 'event-icons-sheet-extra.webp', icon: '🦌', desc: '随机生长中田当茬产量 +2', effect: { kind: 'yield', delta: 2 } },
   { id: 'dream', name: '仙人残梦', weight: 2, pos: [1, 0], sheet: 'event-icons-sheet-extra.webp', icon: '🌙', desc: '心得 +5', effect: { kind: 'resource', resource: 'insight', amount: 5 } },
   { id: 'surge', name: '灵气涌动', weight: 2, pos: [2, 0], sheet: 'event-icons-sheet-extra.webp', icon: '🌊', desc: '灵气 +2', effect: { kind: 'resource', resource: 'qi', amount: 2 } },
   { id: 'theft', name: '灵石失窃', weight: 2, negative: true, pos: [3, 0], sheet: 'event-icons-sheet-extra.webp', icon: '🦝', desc: '灵石 −5', effect: { kind: 'resource', resource: 'stones', amount: -5 } },
-  { id: 'pest', name: '虫害', weight: 13, negative: true, pos: [1, 1], desc: '随机生长中田产量 −1', effect: { kind: 'yield', delta: -1, randomField: true } },
+  { id: 'pest', name: '虫害', weight: 13, negative: true, pos: [1, 1], desc: '随机生长中田产量 −1', effect: { kind: 'yield', delta: -1 } },
   { id: 'bird', name: '灵雀偷食', weight: 13, negative: true, pos: [2, 1], desc: '仓库随机灵草 −1', effect: { kind: 'inventory', delta: -1 } },
   { id: 'formation', name: '阵法波动', weight: 13, negative: true, pos: [3, 1], desc: '生长中作物进度 −1 天', effect: { kind: 'growth', delta: -1 } },
 ]
@@ -207,7 +207,7 @@ export const ENCOUNTERS: EncounterDef[] = [
   { id: 'stoneVein', name: '灵石矿脉', tier: 'common', desc: '灵石 +15', effect: { kind: 'resource', resource: 'stones', amount: 15 } },
   { id: 'wandererTrade', name: '散修易货', tier: 'common', desc: '以随机灵草一株易得另一株', effect: { kind: 'bundle', effects: [{ kind: 'inventory', delta: -1 }, { kind: 'inventory', delta: 1 }] } },
   { id: 'hermitSeeds', name: '神秘修士赠种', tier: 'special', desc: '赠当前境界可种最高档种子 ×2', hint: '山道尽头似有人影伫立，袖间隐有种子清香', effect: { kind: 'seed', herb: 'topRealm', amount: 2 } },
-  { id: 'fieldMutation', name: '灵田异变', tier: 'special', desc: '随机生长中田下茬收获保底出变异株', hint: '夜里田垄灵光隐隐，似有异变将生', effect: { kind: 'mutation', randomField: true } },
+  { id: 'fieldMutation', name: '灵田异变', tier: 'special', desc: '当茬保底变异，无合适灵植时获得种子', hint: '夜里田垄灵光隐隐，似有异变将生', effect: { kind: 'mutation' } },
   { id: 'youngBeast', name: '救助幼兽', tier: 'special', desc: '修为 +5、心得 +5', hint: '后山传来微弱哀鸣，似有生灵受伤', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 5 }, { kind: 'resource', resource: 'insight', amount: 5 }] } },
   { id: 'buriedCache', name: '掘得遗藏', tier: 'special', desc: '灵石 +30', hint: '整理田埯时挖到一角残破图卷', effect: { kind: 'resource', resource: 'stones', amount: 30 } },
   { id: 'masterCave', name: '祖师遗府', tier: 'legendary', desc: '修为 +25、心得 +15', hint: '梦中似有钟声自云雾深处传来', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 25 }, { kind: 'resource', resource: 'insight', amount: 15 }] } },
@@ -217,8 +217,7 @@ export const ENCOUNTERS: EncounterDef[] = [
 export const ENCOUNTER_BY_ID = Object.fromEntries(ENCOUNTERS.map((e) => [e.id, e])) as Record<EncounterId, EncounterDef>
 
 // ---- 入定挂起抉择（DES-LINGZHIJI-ECHOICE-001，随存档 v10）：特殊/传说档在入定中挂起，
-// 出关后弹二选一卡。每 id 一对固定选项（A 资源 / B 另类资源，无标准答案），effect 复用
-// EventEffect 联合走共用解释器（applyEffect 零改动）；存档只存 id，选项运行时查表。
+// 出关后弹二选一卡。存档只存机缘编号，具体目标与保底选项由 encounterOptions 按田况派生。
 // 挂起上限 1：已挂起时后续特殊档照常自动结算（第二个不挂，REQ §4 既定口径） ----
 export interface EncounterChoiceOption {
   label: string // 选项标题（按钮）
@@ -234,8 +233,8 @@ export const ENCOUNTER_CHOICES: Record<ChoiceEncounterId, [EncounterChoiceOption
     { label: '改要盘缠', text: '灵石 +25', effect: { kind: 'resource', resource: 'stones', amount: 25 } },
   ],
   fieldMutation: [
-    { label: '引异变入田', text: '随机生长中田下茬保底变异（需有生长中田）', effect: { kind: 'mutation', randomField: true } },
-    { label: '稳住灵田', text: '随机生长中田当茬产量 +2', effect: { kind: 'yield', delta: 2, randomField: true } },
+    { label: '引异变入田', text: '当茬收获必出变异', effect: { kind: 'mutation' } },
+    { label: '稳住灵田', text: '当茬基础产量 +2', effect: { kind: 'yield', delta: 2 } },
   ],
   youngBeast: [
     { label: '救治幼兽', text: '修为 +5、心得 +5', effect: { kind: 'bundle', effects: [{ kind: 'cultivation', amount: 5 }, { kind: 'resource', resource: 'insight', amount: 5 }] } },
@@ -259,6 +258,31 @@ export const CHOICE_ENCOUNTER_IDS = Object.keys(ENCOUNTER_CHOICES) as ChoiceEnco
 
 // 稀有变异（herb-codex.md §3.2，T56）：收获时逐株独立判定概率；灵田异变奇遇保底至少 1 株
 export const MUTATION_RATE = 0.03
+export const FIRST_MUTATION_AT = 30
+
+// 异株只在首次收获变异时揭晓。沿用图鉴计数，不在仓库或存档另分品类。
+export const MUTATIONS: Record<HerbId, { name: string; note: string }> = {
+  qingling: { name: '听风青', note: '山谷无风时，叶尖仍朝着你的呼吸轻轻摆动。' },
+  ninglu: { name: '倒悬珠', note: '露珠从草根向上滚，在花心攒成一颗小月亮。' },
+  ziyun: { name: '小云海', note: '拨开芝盖，竟有一群蚁大的白鹤飞过。' },
+  chisui: { name: '赤脉参', note: '掌心捂热参根，细红的纹路便跟着心跳明灭。' },
+  longxue: { name: '潜鳞藤', note: '每逢落雨，藤上便多出一片朝向深潭的鳞。' },
+  jiuye: { name: '镜中莲', note: '数来只有九瓣，水里的倒影却开了第十瓣。' },
+  yuejian: { name: '逐月蔓', note: '昨夜忘了关窗，清晨藤梢已绕过半间书房。' },
+  xuexin: { name: '藏冬兰', note: '盛夏剥开一片花苞，里面还飘着去年的雪。' },
+  jinling: { name: '回音铃', note: '轻叩一声，沿着山路走出百步才听见回响。' },
+  xuanshen: { name: '墨衣参', note: '参须蘸水，在砚台边悄悄写了一个春字。' },
+  zhuguo: { name: '双日果', note: '果核一分为二，一半迎朝阳，一半追晚霞。' },
+  bisui: { name: '雨笛竹', note: '竹节天生七孔，一场骤雨便能奏完一曲。' },
+  youming: { name: '引路灯', note: '归山迟了，花影先你一步照亮石阶。' },
+  tianxin: { name: '无波莲', note: '落雨千点，唯独莲心那一寸水面纹丝不动。' },
+  zijinhu: { name: '藏星葫', note: '摘下葫芦轻轻一晃，瓶口漏出一线银河。' },
+  xiaoguang: { name: '长明芯', note: '熄灯后翻开图鉴，夹着花瓣的那页依然亮着。' },
+  shuangyue: { name: '缺月霜', note: '叶缘的薄霜随月盈亏，朔夜只剩一点银光。' },
+  xuelu: { name: '丹砂泪', note: '红露滴到纸上，晕成一枚小小的梅花印。' },
+  tianxi: { name: '四时息', note: '一呼一吸之间，四片叶子依次走过春夏秋冬。' },
+  chilong: { name: '衔火龙', note: '果壳裂开时，一缕小龙模样的暖烟钻进袖口。' },
+}
 // 吐纳灵光一闪（T61 趣味走查 P1-c）：额外 +1 修为的概率
 export const TUNA_INSPIRED_CHANCE = 0.15
 

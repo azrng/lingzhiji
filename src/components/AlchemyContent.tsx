@@ -1,7 +1,7 @@
 import { canBrew } from '../game/alchemy'
 import { assetUrl } from '../assetUrl'
-import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, HERBS, QUOTA_TARGET, REALM_NAMES } from '../game/constants'
-import { convertRate } from '../game/economy'
+import { ELIXIRS, ELIXIR_BY_ID, HERB_BY_ID, QUOTA_TARGET, REALM_NAMES } from '../game/constants'
+import { quotaConverted, quotaProtected } from '../game/economy'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, HerbSprite } from './ui'
@@ -17,7 +17,7 @@ export default function AlchemyContent() {
   const brewDef = brewing ? ELIXIR_BY_ID[brewing.recipe] : null
   const done = brewing !== null && g.day >= brewing.doneDay
   // 定额储备折算（T66 走查建议②）：跨档炼丹扣料会压低缴纳储备，与大殿定额面板（QuotaPanel）「库存折算合计」同口径实时展示
-  const stockConverted = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
+  const stockConverted = quotaConverted(g.inventory)
 
   return (
     <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6 flex flex-col gap-4">
@@ -63,9 +63,7 @@ export default function AlchemyContent() {
           const blocker = canBrew(g, def.id)
           const ok = blocker === null
           const reason = blocker === 'ALREADY_DONE' ? (done ? '请先领取成丹' : '丹炉使用中') : blocker && REASON_TEXT[blocker]
-          const after = stockConverted - Object.entries(def.herbs).reduce(
-            (sum, [id, n]) => sum + convertRate(HERB_BY_ID[id as keyof typeof HERB_BY_ID]) * (n ?? 0), 0,
-          )
+          const after = stockConverted - quotaConverted(def.herbs)
           return (
             <div
               key={def.id}
@@ -99,7 +97,7 @@ export default function AlchemyContent() {
                 {!locked && (
                   <span className={`mr-auto text-xs ${ok && after < QUOTA_TARGET ? 'text-warning-500' : 'text-gray-600'}`}>
                     {reason ?? `开炼后定额储备 ${after}/${QUOTA_TARGET}${after < QUOTA_TARGET ? ' · 需补足' : ''}`}
-                    {ok && after === QUOTA_TARGET && <span className="block text-warning-500">刚好达标，留意灵雀偷食，可多留一两株。</span>}
+                    {ok && after === QUOTA_TARGET && <span className="block text-warning-500">{quotaProtected(g.day) ? '刚好达标，宗门护仓至月末。' : '刚好达标，留意灵雀偷食，可多留一两株。'}</span>}
                   </span>
                 )}
                 {locked ? (

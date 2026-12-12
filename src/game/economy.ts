@@ -12,8 +12,16 @@ import type { GameState, Herb, HerbId, ReasonCode } from './types'
 export const monthOf = (day: number) => Math.ceil(day / MONTH_DAYS)
 export const dayInMonth = (day: number) => ((day - 1) % MONTH_DAYS) + 1
 
+// 月末十天只保护被动损耗，玩家主动使用库存仍照常扣料。
+export const quotaProtected = (day: number) => dayInMonth(day) > MONTH_DAYS - 10
+
 // 定额折算：⌊售价 ÷ 4⌋ 向下取整（对弟子不利方向，防高阶灵草套利缴纳）
 export const convertRate = (herb: Herb) => Math.floor(herb.sell / 4)
+
+// 仓库、定额计划和炼丹用料都按表价折算，不随坊市行情波动。
+export function quotaConverted(plan: Partial<Record<HerbId, number>>): number {
+  return HERBS.reduce((sum, h) => sum + convertRate(h) * (plan[h.id] ?? 0), 0)
+}
 
 // 种子价：练气六层起 9 折，单价向上取整（残卷不受影响）
 export function seedPrice(s: GameState, herb: HerbId): number {

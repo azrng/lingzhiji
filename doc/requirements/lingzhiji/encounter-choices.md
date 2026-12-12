@@ -4,7 +4,7 @@ doc_type: requirement
 module: lingzhiji
 feature: encounter-choices
 status: approved
-last_updated: 2026-11-21
+last_updated: 2026-12-12
 relations:
   - doc/requirements/lingzhiji/encounters.md
   - doc/design/lingzhiji/encounter-choices.md
@@ -46,7 +46,7 @@ relations:
 | 出关弹卡 | 出关回灵田后自动弹；落在月末时定额结算完成后的首个 day 相弹 |
 | 选择结算 | 选中的选项 effect 走共用解释器入账；冷却/限次在选择时置位（沿兑现口径） |
 | 未选持久 | 卡可关闭（「暂且搁下」）→ pendingChoice 保留，下次进游戏继续弹（不消失不腐烂） |
-| 确定性 | 选项内容固定（每 id 预写），rng 只在入账类效果内部使用 |
+| 确定性 | 每次打开按当前田况和境界预览，结算按相同规则确定目标。相同状态下反复打开得到相同结果 |
 
 ## 5. 边界场景
 
@@ -54,7 +54,7 @@ relations:
 |---|---|
 | 入定跨月出关落 quota | 卡延迟到定额结算后首个 day 相 |
 | 挂起期间玩家导出/导入存档 | pendingChoice 随档走，导入校验白名单 |
-| 两选项效果的目标缺失（如保底变异无生长中田） | 选项文案标注前置；效果结算沿「无事发生」附注惯例，选择仍消耗 |
+| 加速期间作物成熟或田间无作物 | 灵田异变可作用于成熟田。没有对应目标时按选项提供种子或灵石。上古灵泉无生长中田时可取种。 |
 | 传说档挂起 | seenOnce 仍限一次（选择时留痕） |
 
 ## 6. 验收标准

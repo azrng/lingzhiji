@@ -1,4 +1,4 @@
-import { convertRate } from '../game/economy'
+import { convertRate, quotaConverted, quotaProtected } from '../game/economy'
 import { HERBS, QUOTA_TARGET } from '../game/constants'
 import { useGameStore } from '../stores/useGameStore'
 import { useUiStore } from '../stores/useUiStore'
@@ -11,14 +11,14 @@ export default function WarehouseContent() {
   const setScene = useUiStore((s) => s.setScene)
   const g = useGameStore((s) => s.game)
   // 仓库折算合计（本月可缴能力）：与 MarketContent 出售页/QuotaPanel 同一公式
-  const ownedTotal = HERBS.reduce((a, h) => a + convertRate(h) * g.inventory[h.id], 0)
+  const ownedTotal = quotaConverted(g.inventory)
   const hasAny = HERBS.some((h) => g.inventory[h.id] > 0)
 
   return (
     <div className="rounded-2xl bg-gray-50/95 border border-gray-50 shadow-lg px-5 py-5 sm:px-6">
       <div className="rounded-xl border border-gold bg-gold-pale px-4 py-3 text-sm text-gold-ink">
         定额储备折算合计：<b>{ownedTotal} / {QUOTA_TARGET}</b> 株当量
-        <div className="text-xs mt-1">月末定额按仓库折算缴纳；委托交付、坊市出售都会减少储备</div>
+        <div className="text-xs mt-1">{quotaProtected(g.day) ? '宗门正在护仓' : '每月第 21 天起护仓'}，灵雀和散修只能取走定额外的灵草。出售、炼丹和交委托仍会消耗储备。</div>
       </div>
       {!hasAny ? (
         <div className="text-sm text-gray-600 text-center py-8">仓库空空如也 · 去灵田收获吧</div>

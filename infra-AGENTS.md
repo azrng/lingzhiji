@@ -1,7 +1,7 @@
 ---
 rule_id: infra-agents
-version: 3.30.0
-last_updated: 2026-11-29
+version: 3.38.1
+last_updated: 2026-12-11
 dependencies: [agents-root]
 ---
 

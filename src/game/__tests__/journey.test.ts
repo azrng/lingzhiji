@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState, dispatch } from '../engine'
+import { HYBRIDS } from '../constants'
 import { journeyGuidance } from '../journey'
 import { applyMigrations, SAVE_VERSION, exportCode, importCode, validate, type SaveData } from '../save'
 
@@ -7,8 +8,8 @@ describe('首轮修行与当前要事', () => {
   it('按真实状态引导，并只在成功收获后进入收成说明；刷新导码保留进度', () => {
     let game = createInitialState(1)
     game = dispatch(game, { type: 'TUTORIAL_DONE' }).state
-    expect(journeyGuidance(game).firstAction).toBe('quiz')
-    game.resources.qi = 1
+    expect(game.resources.qi).toBe(1)
+    expect(journeyGuidance(game).firstJourney?.step).toBe(1)
     expect(journeyGuidance(game).firstAction).toBe('field')
     game = dispatch(game, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).state
     expect(journeyGuidance(game).firstJourney?.title).toBe('等待灵草成熟')
@@ -27,9 +28,45 @@ describe('首轮修行与当前要事', () => {
     const skipped = dispatch(fresh, { type: 'TUTORIAL_DONE', skipJourney: true }).state
     expect(journeyGuidance(skipped).firstJourney).toBeNull()
     const game = dispatch(fresh, { type: 'TUTORIAL_DONE' }).state
+    game.resources.qi = 0
+    expect(journeyGuidance(game).firstAction).toBe('quiz')
     game.quizDaily.done = true
     expect(journeyGuidance(game).firstAction).toBe('time')
     expect(journeyGuidance(game).firstJourney?.description).toContain('今日任务奖励已领')
+  })
+
+  it('单株先熟时引导等待，混合田况只推荐收取不破坏相融的田', () => {
+    const g = createInitialState(13)
+    g.tutorialDone = true
+    Object.assign(g.fields[0], { herb: 'ninglu', status: 'mature' })
+    Object.assign(g.fields[1], { herb: 'chisui', status: 'growing', progress: 7 })
+    expect(journeyGuidance(g).firstAction).toBe('time')
+    expect(journeyGuidance(g).tips[0].text).toContain('等')
+    expect(journeyGuidance(g).tips[0].text).not.toContain('等待收获')
+    Object.assign(g.fields[2], { herb: 'qingling', status: 'mature' })
+    expect(journeyGuidance(g).tips[0].text).toContain('3 号田')
+    expect(journeyGuidance(g).tips[0].text).not.toContain('2 块灵田已成熟')
+    g.fields[1].status = 'mature'
+    expect(journeyGuidance(g).tips[0].text).toContain('相融')
+    expect(journeyGuidance(g).firstAction).toBe('field')
+  })
+
+  it('筑基后空闲时提示配方或未培育的种子，已有在田植株不重复推荐', () => {
+    const g = createInitialState(1)
+    g.realm = 9
+    Object.assign(g.fields[0], { herb: 'ninglu', status: 'growing' })
+    expect(journeyGuidance(g).tips[0].text).toContain('赤髓参与凝露花')
+    expect(journeyGuidance(g).tips[0].text).not.toContain('血露花')
+    g.codex.tianxi.unlocked = true
+    g.seeds.tianxi = 2
+    expect(journeyGuidance(g).tips[0].text).toContain('种下天息草')
+    Object.assign(g.fields[1], { herb: 'tianxi', status: 'growing' })
+    expect(journeyGuidance(g).tips[0].text).not.toContain('天息草')
+    g.day = 29
+    expect(journeyGuidance(g).tips.map(t => t.id)).toEqual(['quota'])
+    g.day = 1
+    for (const { id } of HYBRIDS) g.codex[id].harvested = 1
+    expect(journeyGuidance(g).tips).toEqual([])
   })
 
   it('要事按机缘、成熟、定额、委托的优先级派生，并按库存计算缺口', () => {

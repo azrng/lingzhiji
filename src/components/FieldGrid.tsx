@@ -2,9 +2,9 @@ import { CSSProperties, ReactNode, useState } from 'react'
 import { setHarvestAnchor } from '../fx'
 import { assetUrl } from '../assetUrl'
 import { FIELD_CAP, HERBS, HERB_BY_ID, REALM_NAMES } from '../game/constants'
-import { monthOf, seedPrice } from '../game/economy'
-import { effDays, hybridForField, seasonAdj } from '../game/farming'
-import { QI_SOURCES_TEXT, REASON_TEXT } from './reasonText'
+import { seedPrice } from '../game/economy'
+import { effDays, harvestStatus, harvestYield, hybridForField, hybridPartner, plantEstimate } from '../game/farming'
+import { qiSources, REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
 import { Btn, EXTRA_HERB_ASSETS_READY, HYBRID_ASSETS_READY, HerbSprite, Modal, Sprite } from './ui'
 
@@ -26,18 +26,16 @@ export default function FieldGrid() {
   const hasConfiscated = g.fields.some((field) => field.status === 'confiscated')
   const reclaimReason = hasConfiscated ? '请先赎回被收回的灵田' : g.ap < 2 ? REASON_TEXT.NO_AP : null
   const growing = g.fields.filter((field) => field.status === 'growing').length
-  const mature = g.fields.filter((field) => field.status === 'mature').length
+  const { ready, waiting } = harvestStatus(g.fields)
 
   return (
-    <section id="journey-fields" tabIndex={-1} className="field-garden relative rounded-3xl border border-primary-200/80 p-4 sm:p-5 lg:p-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <section id="journey-fields" tabIndex={-1} className="field-garden relative rounded-3xl border border-primary-200/80 p-3 sm:p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs tracking-[.2em] text-primary-700">青云宗 · 灵植堂</p>
-          <h1 className="mt-1 font-serif text-3xl tracking-widest text-primary-900">我的灵田</h1>
-          <p className="mt-1 text-sm text-gray-700">一方灵土，静待草木生长。</p>
+          <h1 className="font-serif text-xl sm:text-2xl tracking-widest text-primary-900">我的灵田</h1>
         </div>
-        <div className="rounded-full border border-primary-200 bg-gray-50/90 px-4 py-2 text-xs text-primary-800">
-          灵田 {g.fields.length} / {FIELD_CAP[g.realm]} · 生长 {growing} · 待收 {mature}
+        <div className="rounded-full border border-primary-200 bg-gray-50/90 px-2 py-1.5 sm:px-4 text-xs text-primary-800">
+          灵田 {g.fields.length} / {FIELD_CAP[g.realm]} · 生长 {growing} · 待收 {ready.length}{waiting.length > 0 && ` · 待相融 ${waiting.length}`}
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -82,6 +80,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
   const herbIdx = f.herb ? HERBS.findIndex((h) => h.id === f.herb) : 0
   const hybrid = hybridForField(g.fields, fid)
   const readyHybrid = hybridForField(g.fields, fid, true)
+  const waiting = f.status === 'mature' && hybrid && !readyHybrid
   const herbPortrait = herb && (
     <span className="absolute right-3 top-3 overflow-hidden rounded-full border-2 border-gray-50 shadow-md" aria-label={herb.name} role="img">
       <HerbSprite herb={herb} size={52} />
@@ -123,9 +122,9 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
   let body: ReactNode
   if (f.status === 'empty') {
     body = (
-      <button onClick={onPlant} aria-label={`${fid} 号灵田，选择种子`} className="w-full h-full min-h-44 flex flex-col items-center justify-center gap-1 group rounded-xl focus-visible:outline-2 focus-visible:outline-primary-600">
+      <button onClick={onPlant} aria-label={`${fid} 号灵田，选择种子`} className="w-full h-full sm:min-h-44 flex sm:flex-col items-center justify-center gap-1 group rounded-xl focus-visible:outline-2 focus-visible:outline-primary-600">
         <Sprite sheet="plot-states-sheet.webp" cols={2} rows={2} col={0} row={0} size={136} />
-        <span className="rounded-full border border-primary-200 bg-primary-50 px-4 py-1.5 text-sm text-primary-700 group-hover:bg-primary-100">＋ 选择种子</span>
+        <span className="shrink-0 rounded-full border border-primary-200 bg-primary-50 px-2 sm:px-4 py-1.5 text-sm text-primary-700 group-hover:bg-primary-100">＋ 选择种子</span>
       </button>
     )
   } else if (f.status === 'growing') {
@@ -143,10 +142,9 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         <div className="w-4/5 h-2 bg-gray-200 rounded-full overflow-hidden">
           <div className="h-full bg-herb rounded-full" style={{ width: `${pct}%` }} />
         </div>
-        <div className="text-xs text-gray-600">生长 {f.progress}/{eff} 天 · 预计产量 {f.curYield} 株</div>
-        <div className="text-xs text-primary-700">{g.wateredToday ? '今日已浇灌' : '今日尚未浇灌'}</div>
+        <div className="text-xs text-gray-600">生长 {f.progress}/{eff} 天 · 预计产量 {harvestYield(f.curYield!, g.gongfa)} 株</div>
+        <div className="text-xs text-primary-700">{herb?.wet ? '喜湿 · 免缺水减产' : g.wateredToday ? '今日已浇灌' : '今日尚未浇灌'}{f.halved && ' · 本茬已减产'}</div>
         {f.dry! > 0 && !f.halved && <div className="text-xs text-warning-500" title="未浇灌日累计：连续缺水第 3 天产量减半一次；浇灌后清零（凝露花喜湿免疫）">⚠ 缺水 {f.dry} 天</div>}
-        {f.halved && <div className="text-xs text-error-500">已减产</div>}
       </div>
     )
   } else if (f.status === 'mature') {
@@ -156,7 +154,7 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         {/* 成熟摇摆：仅待收状态，田格间按 id 错相（motion-pack.md §3.3）；植株用 T40 图集成熟列 + 光晕呼吸 */}
         {growthCrop(3, (((fid * 7) % 35) / 10).toFixed(1), true)}
         <div className="text-sm font-medium text-gray-800">{herb!.name} · 成熟</div>
-        <div className="text-xs text-gray-500">产量 {f.curYield}{g.gongfa >= 3 ? '（收获另有加成）' : ''}</div>
+        <div className="text-xs text-gray-500">预计产量 {harvestYield(f.curYield!, g.gongfa)} 株</div>
         <Btn
           // 先记锚点再 dispatch：粒子/飘字定位到这块田（fx.ts，motion-pack.md §3.2）
           onClick={(e) => {
@@ -164,10 +162,10 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
             act({ type: 'HARVEST', fieldId: fid })
           }}
           disabled={g.ap < 1}
-          variant="gold"
+          variant={waiting ? 'secondary' : 'gold'}
           className="!py-1.5"
         >
-          收获 · 1 行动力
+          {waiting ? '提前收获，放弃相融' : '收获'} · 1 行动力
         </Btn>
         {g.ap < 1 && <div className="text-xs text-error-500">{REASON_TEXT.NO_AP}</div>}
       </div>
@@ -188,11 +186,10 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
     )
   }
 
-  // 卡片统一最小高度：取生长态内容高度（~250px）+ 余量，空田/生长/成熟切换不改变行高，避免播种瞬间整行跳动
   return (
-    <div className="relative bg-gray-50/90 border border-gray-50 rounded-2xl shadow-md min-h-65 p-3 hover:shadow-lg transition-shadow">
+    <div className={`relative bg-gray-50/90 border rounded-2xl shadow-md sm:min-h-60 p-3 flex flex-col hover:shadow-lg transition-shadow ${hybrid ? 'border-gold' : 'border-gray-50'}`}>
       {/* 田属性行（farming-depth.md §3.2/§3.3）：地力点 + 上茬记忆 + 喜阴相生徽章 */}
-      <div className="absolute top-4 left-4 text-xs text-gray-600 tracking-widest">
+      <div className="flex flex-wrap items-center gap-y-1 pr-14 text-xs text-gray-600">
         {fid} 号灵田
         <span className="ml-1.5 text-primary-600" title={`地力：${['贫瘠', '常沃', '肥沃'][f.fertility]}`}>
           {'●'.repeat(f.fertility)}{'○'.repeat(2 - f.fertility)}
@@ -207,8 +204,12 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
         )}
         {hybrid && <span className="ml-1 rounded-md border border-gold px-1 text-xs text-gold-ink">{readyHybrid ? '可相融' : '相融待成熟'}</span>}
       </div>
-      {body}
-      {hybrid && <p className="text-xs text-primary-700 text-center">{readyHybrid ? `两株已成熟，收获任意一株可获得${HERB_BY_ID[hybrid.id].name}种` : '相邻灵植可相融，请等两株都成熟后再收获'}</p>}
+      <div className="flex flex-1 items-center">{body}</div>
+      {hybrid && (
+        <p className="mt-2 text-xs text-gold-ink bg-gold-pale rounded-lg py-2 px-2 text-center">
+          {readyHybrid ? `与 ${readyHybrid.partnerId} 号田相融，收获可得${g.codex[readyHybrid.id].unlocked ? HERB_BY_ID[readyHybrid.id].name + '种子' : '新杂交种'}` : `与 ${hybrid.partnerId} 号田相邻，等两株成熟再收`}
+        </p>
+      )}
     </div>
   )
 }
@@ -217,19 +218,22 @@ function FieldCard({ fid, onPlant }: { fid: number; onPlant: () => void }) {
 function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
-  // 有种子的排前面、其余保持原顺序：高境界一次平铺 20 种，刚相融到手的杂交种不用翻到最底下找。
+  // 与图鉴一致，尚未发现的杂交种留待收获时揭晓。
+  const visible = HERBS.filter(h => !h.hybrid || g.codex[h.id].unlocked || g.seeds[h.id] > 0)
+  // 有种子的排前面，刚相融到手的杂交种不用翻到最底下找。
   // 只在开弹窗那一刻定序——就地买种后行位置不变，买完直接点同一行的播种
   const [listed] = useState(() => {
-    const unlocked = HERBS.filter((h) => g.realm >= h.realm)
+    const unlocked = visible.filter((h) => g.realm >= h.realm)
     return [...unlocked.filter((h) => g.seeds[h.id] > 0), ...unlocked.filter((h) => g.seeds[h.id] < 1)]
   })
-  const locked = HERBS.filter((h) => g.realm < h.realm)
+  const locked = visible.filter((h) => g.realm < h.realm).sort((a, b) => a.realm - b.realm)
+  const field = g.fields.find(f => f.id === fid)!
   const renderRow = (h: (typeof HERBS)[number]) => {
     const reason =
       g.realm < h.realm
         ? `需${REALM_NAMES[h.realm]}`
         : g.resources.qi < h.qi
-          ? `灵气不足（${g.resources.qi}/${h.qi}），${QI_SOURCES_TEXT}`
+          ? `灵气不足（${g.resources.qi}/${h.qi}），${qiSources(g)}`
           : g.seeds[h.id] < 1
             ? h.hybrid ? '种子库存不足 · 通过相邻灵植相融获得' : '种子库存不足 · 可在下方购买'
             : null
@@ -237,7 +241,10 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
     const traits = [
       h.nitrogen && '固氮', h.wet && '喜湿', h.shade && '喜阴', h.insectWard && '驱虫', h.deepRoot && '深根', h.allSeason && '灵韵',
     ].filter(Boolean).join(' · ')
-    const sAdj = seasonAdj(h.id, monthOf(g.day))
+    const estimate = plantEstimate(g, field, h.id)
+    const sAdj = estimate.season
+    const partner = hybridPartner(g.fields, fid, h.id)
+    const unlocked = g.realm >= h.realm
     const seasonTag = h.allSeason ? '全季' : sAdj > 0 ? '当令 +1' : '反季 −1'
     return (
       <div key={h.id}>
@@ -257,7 +264,14 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
                 特质：{traits}
               </div>
             )}
-            <div className="mt-1 text-xs leading-5 text-gray-600">灵气 {h.qi} · 生长 {effDays(h.id, g.gongfa)} 天<br />收获 {h.yield} 株 · 售价 {h.sell} 灵石</div>
+            <div className="mt-1 text-xs leading-5 text-gray-600">
+              灵气 {h.qi} · {effDays(h.id, g.gongfa)} 天 · 单价 {estimate.price} 灵石
+              {unlocked && <div className="font-medium text-primary-800">
+                预计 {estimate.yieldCount} 株 · {estimate.net === null ? `市值 ${estimate.value}` : `净收 ${estimate.net}`} 灵石
+              </div>}
+              {unlocked && estimate.shade > 0 && <div>高秆相生 +1</div>}
+              {unlocked && partner && <div className="text-gold-ink">可与 {partner.partnerId} 号田相融</div>}
+            </div>
           </div>
           <Btn onClick={() => { act({ type: 'PLANT', fieldId: fid, herb: h.id }); onClose() }} disabled={!!reason} className="!min-h-11 !px-3">
             播种
@@ -277,6 +291,9 @@ function PlantModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   return (
     <Modal title={`${fid} 号田 · 播种`} onClose={onClose}>
       <div className="flex flex-col gap-3">
+        <p className="text-xs text-gray-600">
+          {['贫瘠', '常沃', '肥沃'][field.fertility]} · 净收按现价扣除一颗种子成本，未计随机增减。
+        </p>
         {listed.map(renderRow)}
         {locked.length > 0 && (
           <details className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">

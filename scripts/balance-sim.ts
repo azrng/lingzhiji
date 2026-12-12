@@ -1,7 +1,9 @@
-// 平衡模拟器（PRD §14 / §16.9）：六策略 × N 局，统计筑基游戏日/现实日分布、逐月欠缴率、
-// 功法达成率、错词池规模与资源曲线；每局记录随机种子保证可复现。
+// 平衡模拟器（PRD §14 / §16.9）：多策略 × N 局，统计筑基游戏日/现实日分布、逐月欠缴率、
+// 功法达成率、到期词积压与资源曲线；每局记录随机种子保证可复现。
 // 运行：npm run sim（默认 500 局）；npm run sim -- --quick（50 局快验）；npm run sim -- --quick 20（快验并指定局数）
 import { createInitialState, applyAction, quotaConverted } from '../src/game/engine'
+import { accelerationPlan } from '../src/game/meditate'
+import { dueWordsForLib } from '../src/game/quiz'
 import { syncRealDay } from '../src/game/clock'
 import { autofillQuotaPlan, convertRate, seedPrice } from '../src/game/economy'
 import { ELIXIRS, FIELD_CAP, GONGFA_COST, HERB_BY_ID, HERBS, QUOTA_TARGET, REDEEM_COST } from '../src/game/constants'
@@ -25,10 +27,10 @@ interface Strategy {
   pick: 'steady' | 'aggressive' | 'rotate' // 稳健/学习起步只种青灵草；进取选标价最高；轮作青灵草⇄凝露花换茬
   gamesPerSession: number // 每 session 推进 N 个游戏日，session 结束跨 1 次现实日（入定或手动连推）
   alchemy?: boolean // 炼丹策略（DES-LINGZHIJI-ALCHEMY-001 §5）：可炼则炼（高境界优先），对照同节奏基线
-  pTrib?: number // 渡劫单题正确率（T83）：修为圆满 pending 即开劫，9 题按此概率二项作答；缺省 0.85，失败隔 1 游戏日重试
+  pTrib?: number // 渡劫单题正确率（T83）：修为圆满 pending 即开劫，9 题按此概率二项作答；缺省 0.85，失败下轮重试
 }
 
-// 前三档为「连推档」（入定玩法近似）：每 30 游戏日（= 1 个游戏月）为 1 个 session，对齐定额周期。
+// 前三档为「连推档」（按实际加速入口）：每 30 游戏日（= 1 个游戏月）为 1 个 session，对齐定额周期。
 // session1/2/3 = 每 session 推 1/2/3 个游戏日（每场只领一次测验资源，引擎按现实日锚自动生效）
 const STRATEGIES: Strategy[] = [
   { key: 'steady', label: '稳健·月度连推', pNew: 0.8, pReview: 0.95, pick: 'steady', gamesPerSession: 30 },
@@ -55,7 +57,7 @@ interface RunResult {
   finalRealm: number
   monthsUnpaid: boolean[] // 下标 0 = 第 1 月
   gongfa: number
-  wrongQueue: number
+  studyAt30: { due: number; seen: number } | null
   stonesAt: { day: number; stones: number }[]
   shortageDays: number
   sameDayRecoveryDays: number
@@ -147,10 +149,10 @@ function simDay(s: GameState, strat: Strategy, rng: ReturnType<typeof createRng>
   for (const f of s.fields.filter((x) => x.status === 'confiscated')) {
     if (s.resources.contribution >= REDEEM_COST) act({ type: 'RECLAIM', fieldId: f.id })
   }
-  // 任务堂（每游戏日先完成测验）
+  // 每个现实日只做一场功课，避免用额外加练掩盖到期词积压。
   // 按题型分流作答（M2 后 opts 语义随 kind 变化：w2c=释义组、c2w/listen=单词组、spell=拼写输入；
   // 旧写法对 c2w/listen 传 meaning、对 spell 传 undefined 均会 INVALID_TARGET 卡死不推进）
-  if (act({ type: 'QUIZ_BEGIN' }).ok) {
+  if (!s.quizDaily.done && act({ type: 'QUIZ_BEGIN' }).ok) {
     act({ type: 'QUIZ_LEARNED' })
     const session = s.quizDaily.session
     if (session) {
@@ -215,8 +217,14 @@ function simDay(s: GameState, strat: Strategy, rng: ReturnType<typeof createRng>
       if (act({ type: 'TUNA' }).ok) progressed = true
     }
   }
+  const plan = strat.gamesPerSession === 30 ? accelerationPlan(s) : null
+  if (plan && s.day + plan.days <= DAY_LIMIT + 1) {
+    act({ type: 'MEDITATE', days: plan.days })
+    if (s.encounter.pendingChoice) act({ type: 'ENCOUNTER_CHOOSE', option: 0 })
+  } else {
+    act({ type: 'END_DAY' })
+  }
   // 与清点面板使用相同的整数株组合，避免模拟器额外损耗库存。
-  act({ type: 'END_DAY' })
   if (s.phase === 'quota') {
     const plan = autofillQuotaPlan(s.inventory)
     const pay = quotaConverted(plan) >= QUOTA_TARGET
@@ -237,7 +245,7 @@ function runSim(strat: Strategy, seed: number): RunResult {
     finalRealm: 0,
     monthsUnpaid: [],
     gongfa: 1,
-    wrongQueue: 0,
+    studyAt30: null,
     stonesAt: [],
     shortageDays: 0,
     sameDayRecoveryDays: 0,
@@ -250,10 +258,19 @@ function runSim(strat: Strategy, seed: number): RunResult {
   while (s.day <= DAY_LIMIT && s.realm < 9) {
     const playedDay = s.day
     const emergency = simDay(s, strat, rng, act)
+    if (s.day <= playedDay) throw new Error(`模拟时间未推进，策略 ${strat.key}，种子 ${seed}，第 ${playedDay} 天`)
+    const completedDay = s.day - 1
+    const sessionNumber = Math.ceil(completedDay / strat.gamesPerSession)
+    if (sessionNumber === 30 && !res.studyAt30) {
+      res.studyAt30 = {
+        due: dueWordsForLib(s.learning.cards, s.realDay.today, 'cet4').length,
+        seen: Object.keys(s.learning.cards).length,
+      }
+    }
     if (emergency.shortage) res.shortageDays++
     if (emergency.shortage && emergency.recovered) res.sameDayRecoveryDays++
     // 筑基渡劫（T83）：修为圆满 pending 即当日开劫，9 题按 pTrib 二项作答；
-    // 失败/回避零损耗，下一循环（下一游戏日）自动再试；月末 quota 相引擎拒开（INVALID_PHASE），顺延到结算后
+    // 失败/回避零损耗，下一次推进结束时再试；月末 quota 相引擎拒开（INVALID_PHASE），顺延到结算后
     if (s.tribulation.status === 'pending' && s.phase === 'day' && act({ type: 'TRIB_START' }).ok) {
       while (s.tribulation.session) {
         const session = s.tribulation.session
@@ -263,12 +280,12 @@ function runSim(strat: Strategy, seed: number): RunResult {
       }
     }
     if (s.realm >= 9) {
-      res.foundationDay = playedDay
+      res.foundationDay = completedDay
       // 筑基发生在第 ceil(游戏日 / 每 session 游戏日数) 个 session（当日在推进中，按整 session 计）
-      res.foundationRealDay = Math.ceil(playedDay / strat.gamesPerSession)
+      res.foundationRealDay = sessionNumber
     }
     // session 结束跨 1 现实日（time-decouple.md）：晨露、测验奖励锚重置、连胜漏签检查均由引擎结算，模拟器不重复实现
-    gamesSinceSync++
+    gamesSinceSync += s.day - playedDay
     if (gamesSinceSync >= strat.gamesPerSession) {
       simNow += REAL_DAY_MS
       s = syncRealDay(s, simNow).state
@@ -279,13 +296,11 @@ function runSim(strat: Strategy, seed: number): RunResult {
       res.stonesAt.push({ day: SAMPLE_DAYS[sampleIdx], stones: s.resources.stones })
       sampleIdx++
     }
-    if (s.day === playedDay && s.realm < 9) throw new Error(`模拟未能推进：策略 ${strat.key}，种子 ${seed}，第 ${s.day} 天`)
   }
   res.finalRealm = s.realm
   res.gongfa = s.gongfa
   res.tribAttempts = s.tribulation.attempts
   res.tribBest = s.tribulation.best
-  res.wrongQueue = s.learning.libs.cet4.wrongQueue.length
   for (const entry of s.month.ledger) res.monthsUnpaid[entry.month - 1] = !entry.paid
   return res
 }
@@ -328,8 +343,8 @@ function report(strat: Strategy, results: RunResult[]): string {
     const n = results.filter((r) => r.gongfa >= lv).length
     lines.push(`- 功法 ≥Lv${lv}：${fmtPct(n, results.length)}`)
   }
-  const wq = results.reduce((a, r) => a + r.wrongQueue, 0) / results.length
-  lines.push(`- 错词池规模均值：${wq.toFixed(1)}（四级库）`)
+  const samples = results.flatMap(r => r.studyAt30 ? [r.studyAt30] : [])
+  if (samples.length) lines.push(`- 第 30 现实日功课后（四级库，${samples.length} 局）：仍到期词中位数 ${median(samples.map(x => x.due))}，累计接触词中位数 ${median(samples.map(x => x.seen))}`)
   const shortageRuns = results.filter((r) => r.shortageDays > 0).length
   const shortageDays = results.reduce((sum, r) => sum + r.shortageDays, 0)
   const recoveryDays = results.reduce((sum, r) => sum + r.sameDayRecoveryDays, 0)
@@ -373,7 +388,7 @@ function compareSection(strategies: Strategy[], byKey: Map<string, RunResult[]>)
   lines.push('|---|---|---|---|---|')
   for (const strat of strategies) {
     const m = stat(strat.key)
-    const pace = strat.gamesPerSession >= 30 ? `≈${strat.gamesPerSession}（入定连推近似）` : strat.gamesPerSession
+    const pace = strat.gamesPerSession >= 30 ? `${strat.gamesPerSession}（加速）` : strat.gamesPerSession
     const g = Number.isFinite(m.gMed) ? `${m.gMed} / ${m.gP90}` : '—'
     const s = Number.isFinite(m.sMed) ? `${m.sMed} / ${m.sP90}` : '—'
     lines.push(`| ${strat.label} | ${pace} | ${g} | ${s} | ${m.unpaid} |`)
@@ -397,10 +412,6 @@ function compareSection(strategies: Strategy[], byKey: Map<string, RunResult[]>)
     lines.push(`| ${strat.label} | ${fmtPct(paid, reached)} |`)
   }
   lines.push('')
-  const d3 = stat('daily3')
-  if (Number.isFinite(d3.sMed)) {
-    lines.push(`- 单 session 一茬体验：青灵草生长期 5 游戏日，session≥5 档一次入定即可 种→长→收；session1/2 档跨 2-3 个 session 一茬（较短周期为设计内取舍）`)
-  }
   lines.push(`- 月定额达成率目标 ≥95%：见上表；不足时按设计 §3.2 优先调 QUOTA_TARGET 与售价，不动 days 表`)
   lines.push('')
   return lines.join('\n')
@@ -418,9 +429,9 @@ const sections: string[] = [
   `- 局数：${runs}/策略；截止日：${DAY_LIMIT}；策略与规则对齐 PRD §14，session 口径见 time-decouple.md §3.2（T49 时间解耦）`,
   '- 随机种子：第 i 局为 i × 7919，i 从 1 开始；筑基后停止模拟，后续日期不再采样。',
   '- 资源耗尽指没有可种种子和在田作物，且灵石不足以购买可种种子；恢复指出售或应急领种后当日获得可种种子。',
-  '- session 口径：daily1/2/3 = 每 session 推进 1/2/3 个游戏日；稳健/进取/学习起步为入定连推近似（每 30 游戏日 = 1 session）。每 session 结束跨 1 现实日，由引擎 syncRealDay 结算晨露（灵石 +8 / 心得 +5，属设计内经济）、测验奖励锚重置与连胜漏签。',
+  '- session 口径：daily1/2/3 = 每 session 推进 1/2/3 个游戏日；各档每天一场功课。稳健/进取/学习起步按月加速，使用界面停止规则，机缘选第一项，不能加速时正常日结。每 session 结束跨 1 现实日，由引擎 syncRealDay 结算晨露（灵石 +8 / 心得 +5，属设计内经济）、测验奖励锚重置与连胜漏签。',
   '- 口径提示：T49 后生长期全表 ÷3、地力透支删除（事件率恒 0.3、收获修为不减半）、测验资源每现实日一次；与 T49 前的历史报告不可直接对比。',
-  '- 渡劫口径（T83）：修为圆满后 pending 当日开劫，9 题按策略 pTrib（缺省 0.85）二项作答、3 盏心灯容错，失败隔 1 游戏日零损耗重试；筑基线含渡劫重试天数。',
+  '- 渡劫口径（T83）：修为圆满后 pending 当日开劫，9 题按策略 pTrib（缺省 0.85）二项作答、3 盏心灯容错，失败后下次推进结束时零损耗重试；筑基线含渡劫重试天数。',
   `- 生成时间：${new Date().toISOString()}`,
   '',
 ]

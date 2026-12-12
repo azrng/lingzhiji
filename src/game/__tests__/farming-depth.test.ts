@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { EVENTS, HERBS, HERB_BY_ID } from '../constants'
 import { createInitialState, applyEvent, dispatch } from '../engine'
-import { applyDrought, neighborFields, seasonAdj } from '../farming'
+import { applyDrought, harvestYield, neighborFields, plantEstimate, seasonAdj } from '../farming'
 import { createRng } from '../rng'
 import { SAVE_VERSION, applyMigrations, validate, type SaveData } from '../save'
 import type { GameState } from '../types'
@@ -10,6 +10,30 @@ import type { GameState } from '../types'
 function started(seed = 7): GameState {
   return createInitialState(seed, Date.UTC(2026, 10, 17))
 }
+
+describe('播种收益预估', () => {
+  it('按当前行情估值，普通草扣种价，杂交种只报市值', () => {
+    const s = started()
+    expect(plantEstimate(s, s.fields[0], 'qingling')).toMatchObject({ yieldCount: 6, price: 4, net: 19 })
+    s.market.current = 'sectPurchase'
+    expect(plantEstimate(s, s.fields[0], 'qingling')).toMatchObject({ yieldCount: 6, price: 6, net: 31 })
+    expect(plantEstimate(s, s.fields[0], 'xuelu')).toMatchObject({ value: 220, net: null })
+  })
+
+  it('同一块田的季节、地力、相生、功法和折扣只结算一次', () => {
+    const s = started()
+    s.realm = 5
+    s.gongfa = 3
+    s.fields[0].fertility = 2
+    Object.assign(s.fields[1], { herb: 'chisui', status: 'growing' })
+    s.seeds.ziyun = 1
+    s.resources.qi = 2
+    const estimate = plantEstimate(s, s.fields[0], 'ziyun')
+    expect(estimate).toMatchObject({ season: -1, shade: 1, units: 4, yieldCount: 5, net: 139 })
+    const { state } = dispatch(s, { type: 'PLANT', herb: 'ziyun', fieldId: 1 })
+    expect(harvestYield(state.fields[0].curYield!, state.gongfa)).toBe(estimate.yieldCount)
+  })
+})
 
 describe('物候（farming-depth.md §3.4）', () => {
   it('季节映射 6 月循环：月 1-2 生发 / 3-4 长养 / 5-6 收藏，第 7 月回到生发', () => {

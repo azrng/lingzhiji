@@ -33,6 +33,7 @@ describe('炼丹坊：开炼校验序与扣除（DES-LINGZHIJI-ALCHEMY-001 §3.2
     s.resources.stones = 0 // 初始 50 灵石足以支付，先清零验证灵石判断
     expect(canBrew(s, 'ningshen')).toBe('NO_STONES')
     s.resources.stones = 30
+    s.resources.qi = 0
     expect(canBrew(s, 'ningshen')).toBe('NO_QI')
     s.resources.qi = 1
     expect(canBrew(s, 'ningshen')).toBeNull()

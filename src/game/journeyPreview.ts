@@ -22,8 +22,8 @@ export interface JourneyPreviewService {
 
 const FIRST_STEPS: FirstJourney[] = [
   { step: 1, total: 4, title: '先积攒灵气', description: '完成任务堂可获得灵气，答错也能得到一份奖励。', action: '前往任务堂' },
-  { step: 2, total: 4, title: '种下第一株灵草', description: '已有灵气和种子，点击一块空田，选择想种的灵植。', action: '去播种' },
-  { step: 3, total: 4, title: '等待灵草成熟', description: '灵草会随游戏日生长；也可以用加速时光，提前迎来收获。', action: '加速时光' },
+  { step: 1, total: 4, title: '种下第一株灵草', description: '点空田选种，播种不耗行动力。', action: '查看灵田' },
+  { step: 2, total: 4, title: '等待灵草成熟', description: '浇灌可防减产，加速时光可提前收获。', action: '查看时间' },
   { step: 3, total: 4, title: '收获成熟的灵草', description: '灵草已成熟，前往灵田收获。', action: '查看灵田' },
   { step: 4, total: 4, title: '为收成安排去处', description: '月末定额从仓库灵草中缴纳；留意储备后，可到坊市出售多余收成。', action: '知道了' },
 ]
@@ -32,7 +32,7 @@ const FIRST_STEPS: FirstJourney[] = [
 export const journeyPreviewService: JourneyPreviewService = {
   create: (preset) => ({
     scene: 'field',
-    step: preset === 'growing' ? 2 : preset === 'mature' ? 3 : preset === 'busy' ? 4 : 0,
+    step: preset === 'growing' ? 2 : preset === 'mature' ? 3 : preset === 'busy' ? 4 : 1,
     skipped: preset === 'busy' || preset.startsWith('foundation'),
     matureCount: preset === 'busy' ? 2 : preset === 'mature' ? 1 : 0,
     tips: preset === 'busy' ? [

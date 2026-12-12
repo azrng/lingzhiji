@@ -158,14 +158,81 @@ async function finishDailyQuiz(page: Page, mode: 'fullScore' | 'allWrong'): Prom
 }
 
 test.describe('灵植记 · 玩家旅程', () => {
+  test('窄屏开局不用答题，预览本田净收、最低境界，第一株可直接播种', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await startNewGame(page, 'finish')
+    const field = page.getByRole('button', { name: '1 号灵田，选择种子' })
+    await expect(field.getByText('＋ 选择种子')).toBeInViewport({ ratio: 1 })
+    await clickButton(field)
+    const dialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
+    await expect(dialog.getByText('预计 6 株 · 净收 19 灵石')).toBeVisible()
+    await expect(dialog.getByText(/最低需练气二层/)).toBeVisible()
+    await clickButton(dialog.getByRole('button', { name: '播种', exact: true }).first())
+    expect((await readSave(page)).resources.qi).toBe(0)
+    await expect(page.getByText(/预计产量 6 株/)).toBeVisible()
+    await accelerateUntilVisible(page, page.getByRole('button', { name: '收获 · 1 行动力' }))
+    await clickButton(page.getByRole('button', { name: '收获 · 1 行动力' }))
+    await expect(page.getByText('为收成安排去处')).toBeVisible()
+    expect((await readSave(page)).quizDone).toBe(false)
+  })
+
+  test('出售预览按行情计收入、按基础价计定额，取消清仓保留数量', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await startNewGame(page, 'skip')
+    await page.evaluate(key => {
+      const save = JSON.parse(localStorage.getItem(key)!)
+      save.game.inventory.qingling = 13
+      save.game.inventory.ninglu = 2
+      save.game.codex.qingling.unlocked = save.game.codex.ninglu.unlocked = true
+      save.game.market.current = 'sectPurchase'
+      localStorage.setItem(key, JSON.stringify(save))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    await clickButton(page.getByRole('button', { name: '坊市场景' }))
+    const market = page.locator('section[aria-label="坊市场景"]')
+    await clickButton(market.getByRole('button', { name: '出售', exact: true }))
+    await expect(market.getByText('留足定额可卖 2 株')).toBeVisible()
+    await expect(market.getByText('留足定额可卖 1 株')).toBeVisible()
+    await expect(market.getByText(/刚好达标，留意灵雀偷食/)).toBeVisible()
+    await clickButton(market.getByRole('button', { name: '青灵草数量设为最大' }))
+    await expect(market.getByText('可得 78 灵石 · 售后定额 4/15 · 还差 11')).toBeVisible()
+    await clickButton(market.getByRole('button', { name: '出售 ×13' }))
+    await clickButton(page.getByRole('button', { name: '取消' }))
+    await expect(market.getByRole('button', { name: '出售 ×13' })).toBeVisible()
+    await clickButton(market.getByRole('button', { name: '出售 ×1', exact: true }))
+    await expect(market.getByText('持有灵石 59')).toBeVisible()
+    await expect(market.getByText('留足定额可卖 0 株')).toHaveCount(2)
+  })
+
+  test('杂交父本一株先熟时避免误收，双成熟后才推荐收获', async ({ page }) => {
+    await startNewGame(page, 'skip')
+    await page.evaluate((key) => {
+      const data = JSON.parse(localStorage.getItem(key)!)
+      Object.assign(data.game, { realm: 3, cultivation: 80 })
+      Object.assign(data.game.fields[0], { status: 'mature', herb: 'ninglu', progress: 7, curYield: 3, dry: 0, halved: false })
+      Object.assign(data.game.fields[1], { status: 'growing', herb: 'chisui', progress: 10, curYield: 2, dry: 0, halved: false })
+      localStorage.setItem(key, JSON.stringify(data))
+    }, SAVE_KEY)
+    await page.reload()
+    await clickButton(page.getByRole('button', { name: '继续修行' }))
+    const tips = page.getByRole('region', { name: '当前要事' })
+    await expect(tips.getByText(/1 号田请等邻株成熟再收/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /提前收获，放弃相融/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: '加速时光' })).toBeEnabled()
+    await accelerateUntilVisible(page, tips.getByText(/号田可相融/))
+    await clickButton(page.getByRole('button', { name: '收获 · 1 行动力' }).first())
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.seeds.xuelu, SAVE_KEY)).toBe(2)
+  })
+
   test('完整一日：指引 → 满分答题 → 播种照料 → 加速时光推进进入次日', async ({ page }) => {
     await startNewGame(page, 'finish')
     const firstJourney = page.getByRole('region', { name: '首轮修行' })
-    await expect(firstJourney.getByText('先积攒灵气')).toBeVisible()
+    await expect(firstJourney.getByText('种下第一株灵草')).toBeVisible()
     await expect(page.getByText('第 1 月 · 第 1 天')).toBeVisible()
     await expect(page.getByRole('button', { name: /道心 0 今日未打卡/ })).toBeVisible()
 
-    const journeyEntry = firstJourney.getByRole('button', { name: '前往任务堂' })
+    const journeyEntry = page.getByRole('button', { name: /任务堂 · 今日可领奖励/ })
     await journeyEntry.click()
     await expect(page.getByRole('dialog', { name: '任务堂' })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -177,12 +244,12 @@ test.describe('灵植记 · 玩家旅程', () => {
     await expect(page.getByRole('button', { name: /道心 1 今日已打卡/ })).toBeVisible()
     const afterQuiz = await readSave(page)
     expect(afterQuiz.quizDone).toBe(true)
-    expect(afterQuiz.resources.qi).toBe(3)
+    expect(afterQuiz.resources.qi).toBe(4)
     expect(afterQuiz.resources.contribution).toBe(5)
     expect(afterQuiz.resources.insight).toBe(12)
     await expect(page.getByRole('region', { name: '首轮修行' }).getByText('种下第一株灵草')).toBeVisible()
 
-    // 播种：灵气 3 足够种一块青灵草（消耗 1 灵气，不占行动力）
+    // 播种：灵气 4 足够种一块青灵草（消耗 1 灵气，不占行动力）
     await clickButton(page.getByRole('button', { name: '1 号灵田，选择种子' }))
     const plantDialog = page.getByRole('dialog', { name: '1 号田 · 播种' })
     await expect(plantDialog).toBeVisible()
@@ -443,7 +510,7 @@ test.describe('灵植记 · 玩家旅程', () => {
     // 未合格奖励：灵气 +1、心得 +2、无贡献；打卡不看正确率
     const saved = await readSave(page)
     expect(saved.quizDone).toBe(true)
-    expect(saved.resources.qi).toBe(1)
+    expect(saved.resources.qi).toBe(2)
     expect(saved.resources.insight).toBe(2)
     expect(saved.resources.contribution).toBe(0)
     expect(saved.streakCount).toBe(1)
@@ -558,12 +625,14 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
     await expect(cave.getByText('炉位空闲 · 可开新炉')).toBeVisible()
 
+    await expect(cave.getByText(/开炼后定额储备/).first()).toBeVisible()
     // 开炼聚气丹：材料一次性扣除
     await clickButton(cave.getByRole('button', { name: '开炼' }).first())
     await expect(cave.getByText(/炼制中 · 聚气丹/)).toBeVisible()
     const brewing = await readSave(page)
     expect(brewing.alchemy?.brewing?.doneDay).toBe(brewing.day + 3)
 
+    await expect(cave.getByText('丹炉使用中').first()).toBeVisible()
     // 炉位互斥：炼制中全部开炼按钮禁用
     await expect(cave.getByRole('button', { name: '开炼' }).first()).toBeDisabled()
 
@@ -851,6 +920,13 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(dialog.getByRole('button', { name: '已看完，开始测验' }))
     await expect(hintBtn).toHaveText('💡 提示（剩 2）')
     await expect(dialog.locator('.grid button:disabled')).toHaveCount(0)
+    const beforePractice = await readSave(page)
+    for (let i = 0; i < 10; i++) {
+      await clickButton(dialog.locator('.grid button:not([disabled])').first())
+      await clickButton(dialog.getByRole('button', { name: /下一题|查看结果/ }))
+    }
+    await clickButton(dialog.getByRole('button', { name: '完成加练' }))
+    expect((await readSave(page)).resources).toEqual(beforePractice.resources)
   })
 
   test('筑基渡劫走查：雷云压顶开劫 → 三错失败零损耗 → 再渡金身筑基（DES-LINGZHIJI-TRIBULATION-001，T83）', async ({ page }) => {
@@ -938,5 +1014,6 @@ test.describe('灵植记 · 玩家旅程', () => {
     await clickButton(milestone.getByRole('button', { name: '回到灵田' }))
     await expect(milestone).toBeHidden()
     await expect(page.getByRole('heading', { name: '我的灵田' })).toBeVisible()
+    await expect(page.getByRole('region', { name: '当前要事' }).getByText(/杂交灵植已培育 0\/5。试着种下/)).toBeVisible()
   })
 })

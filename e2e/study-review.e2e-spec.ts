@@ -32,6 +32,7 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
       attempts: 3, distinctWords: ['ability'], firstCorrect: { hit: 1, total: 1 }, reviewCorrect: { hit: 1, total: 2 },
     })
     save.version = 14
+    Reflect.deleteProperty(game, 'meditationDays')
     localStorage.setItem(key, JSON.stringify(save))
     return { character: game.characterId, resources: game.resources, streak: game.streak }
   }, SAVE_KEY)
@@ -78,7 +79,8 @@ test('手机续档后查阅分库记录，单题专项退出或刷新后仍可�
   await expect(records.getByText('100%', { exact: true })).toHaveCount(2)
 
   const save: SaveData = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY)
-  expect(save.version).toBe(16)
+  expect(save.version).toBe(17)
+  expect(save.game.meditationDays).toBe(0)
   expect(save.game.characterId).toBe(oldSave.character)
   expect(save.game.resources).toEqual(oldSave.resources)
   expect(save.game.streak).toEqual(oldSave.streak)
@@ -119,7 +121,7 @@ test('存档冲突保护另一标签页的作答，键盘可载入新进度', as
     const load = conflict.getByRole('button', { name: '载入最新存档' })
     await expect(load).toBeFocused()
     // 模拟弹层出现时已有答题事件排队，存档保护仍应拦截旧会话。
-    await review.getByRole('button', { name: 'v. 忍受；遵守', exact: true }).evaluate((button) => button.click())
+    await review.getByRole('button', { name: 'v. 忍受；遵守', exact: true }).evaluate((button: HTMLButtonElement) => button.click())
     await expect(review.getByRole('status')).toHaveCount(0)
     expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(latest)
     await page.keyboard.press('Tab')

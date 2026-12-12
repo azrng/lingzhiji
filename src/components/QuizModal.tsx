@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { loadPrefs, playSfx, setBgmScene, speak } from '../audio'
-import { QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE } from '../game/constants'
-import { reviewQuota } from '../game/constants'
+import { QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE, REVIEW_LIMIT } from '../game/constants'
 import { canFormSession, entryOf, LIBS, normalize } from '../game/wordbank'
-import { dueWordsForLib, isCorrectChoice } from '../game/quiz'
+import { dueWordsForLib, isCorrectChoice, lessonReward, rewardText } from '../game/quiz'
 import { dueCount, dueInDays } from '../game/srs'
 import { REASON_TEXT } from './reasonText'
 import { useGameStore } from '../stores/useGameStore'
@@ -37,8 +36,8 @@ export default function QuizModal({ today }: { today: number }) {
 function Entry({ done, today }: { done: boolean; today: number }) {
   const g = useGameStore((s) => s.game)
   const act = useGameStore((s) => s.act)
-  const quota = reviewQuota(g.realm)
   const lib = g.learning.currentLib
+  const due = dueWordsForLib(g.learning.cards, today, lib).length
   const usable = canFormSession(lib, QUIZ_SIZE)
   const [error, setError] = useState<string | null>(null)
 
@@ -78,10 +77,10 @@ function Entry({ done, today }: { done: boolean; today: number }) {
             </button>
           ))}
         </div>
-        <div className="text-sm text-gray-700 mt-5">每次学习 {QUIZ_SIZE} 词，优先复习最多 {quota} 词；词量不足时补入其他可用单词。</div>
+        <div className="text-sm text-gray-700 mt-5">每场 {QUIZ_SIZE} 词，{due ? `优先复习 ${Math.min(due, REVIEW_LIMIT)} 个到期词，新词不足时用复习词补足` : '优先学习新词'}。</div>
         {/* 复习概览（srs-audio.md 口径）：错词池已退役（v4 由 FSRS 卡调度），此处展示到期数 */}
         <div className="text-sm text-gray-700 mt-3">
-          当前词库今日到期 <b className="text-primary-600">{dueWordsForLib(g.learning.cards, today, lib).length}</b> 词 · 全部词库到期 {dueCount(g.learning.cards, today)} 词 · 累计学过 {Object.keys(g.learning.cards).length} 词
+          当前词库今日到期 <b className="text-primary-600">{due}</b> 词 · 全部词库到期 {dueCount(g.learning.cards, today)} 词 · 累计学过 {Object.keys(g.learning.cards).length} 词
         </div>
       </div>
       <div className="flex justify-center">
@@ -177,14 +176,12 @@ function Result({ done }: { done: boolean }) {
     <div className="flex flex-col gap-5">
       <div className="text-center py-6 rounded-2xl bg-primary-50 border border-primary-100">
         <div className={`font-serif text-6xl ${pass ? 'text-success-500' : 'text-warning-500'}`}>{score}<span className="text-2xl text-gray-500">/{QUIZ_SIZE}</span></div>
-        <div className="text-sm text-gray-600 mt-2">{pass ? '合格 · 灵气充盈' : '未达合格线 · 错词已排入复习计划'}</div>
+        <div className="text-sm text-gray-600 mt-2">{pass ? (rewarded ? '合格' : '合格 · 加练完成') : '未达合格线 · 错词已排入复习计划'}</div>
       </div>
       <div className={`${pass ? 'bg-success-50 border-success-200' : 'bg-warning-50 border-warning-200'} border rounded-xl p-4 text-sm text-gray-700`}>
         {!rewarded
           ? '今日奖励已领（每现实日一次），本场只更新复习计划与统计'
-          : pass
-            ? `奖励：灵气 +${3 + (g.gongfa >= 4 ? 1 : 0)} · 贡献 +5 · 心得 +${8 + (score === QUIZ_SIZE ? 4 : 0)}${score === QUIZ_SIZE ? '（含满分加成）' : ''}`
-            : '奖励：灵气 +1 · 心得 +2'}
+          : `奖励：${rewardText(lessonReward(g, score))}${score === QUIZ_SIZE ? '（含满分加成）' : ''}`}
       </div>
       <QuizWrongWords wrongs={wrongs} />
       <div className="flex justify-center">
@@ -195,7 +192,7 @@ function Result({ done }: { done: boolean }) {
           if (!result.ok) return
           if (useGameStore.getState().game.streak.lastCheckinDay !== previousCheckin) playSfx('checkin')
           setQuizOpen(false)
-        }}>确认结果，领取奖励</Btn>
+        }}>{rewarded ? '确认结果，领取奖励' : '完成加练'}</Btn>
       </div>
     </div>
   )

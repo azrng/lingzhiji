@@ -171,16 +171,16 @@ export default function GameScreen() {
 
   return (
     // data-season 驱动 theme.css 物候三季底图切换（roadmap-assets.md #23，T78）；seasonOf 自带跨年取模
-    <div className="game-world min-h-screen px-4 py-5 sm:px-6 lg:px-10 lg:py-7" data-season={seasonOf(monthOf(game.day))}>
+    <div className="game-world min-h-screen px-2 min-[360px]:px-4 py-3 sm:px-6 lg:px-10 lg:py-5" data-season={seasonOf(monthOf(game.day))}>
       <div className="relative mx-auto max-w-[1440px]">
         <TopBar today={today} secondsLeft={secondsLeft} modalBlocking={modalBlocking} scenePause={scenePause} />
         <SceneNav today={today} />
         <div className="flex gap-5 flex-col lg:flex-row items-stretch">
-          <main className="flex-1 flex flex-col gap-5 min-w-0">
+          <main className="flex-1 flex flex-col gap-3 min-w-0">
             {effectiveScene === 'field' && <ActionPanel />}
             <div className="flex-1">
               <EventToasts />
-              <div className="flex flex-col gap-5">{sceneBody}</div>
+              <div className="flex flex-col gap-3">{sceneBody}</div>
             </div>
           </main>
           <DayLog />

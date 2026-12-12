@@ -46,7 +46,7 @@ export default function SceneNav({ today }: { today: number }) {
 
   return (
     // 窄屏：页签单行等分（图标压在文字上方）、任务堂独占一行；sm 起并成一行
-    <nav id="journey-global" tabIndex={-1} aria-label="场景切换" className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-3 py-2 mb-5 flex flex-wrap items-center gap-2">
+    <nav id="journey-global" tabIndex={-1} aria-label="场景切换" className="bg-gray-50/95 border border-gray-50 rounded-2xl shadow-lg px-3 py-2 mb-3 flex flex-wrap items-center gap-2">
       <div className="flex flex-1 gap-1 sm:flex-none sm:gap-2">
         {TABS.map((t) => (
           <button
@@ -77,7 +77,7 @@ export default function SceneNav({ today }: { today: number }) {
             event.currentTarget.focus({ preventScroll: true })
             setQuizOpen(true)
           }}
-          title="10 道背词题：合格 +3 灵气 +5 贡献 +8 心得（满分心得再 +4）；资源奖励每个现实日一次，加练只更新复习计划">
+          title={rewarded ? '今日奖励已领，可继续加练' : '每日首次完成功课可领取奖励'}>
           任务堂 {rewarded ? '· 今日奖励已领 ✓' : '· 今日可领奖励'}
           {!rewarded && due > 0 && (
             <span className="ml-2 text-xs bg-warning-50 text-warning-500 border border-warning-200 rounded-full px-2 py-0.5">

@@ -3,7 +3,7 @@
 // 全部函数在 engine 克隆的 draft 上就地修改，返回失败原因或 null
 import {
   FREEZE_CAP, FREEZE_GRANT_EVERY, MILESTONE_REWARD, MILESTONE_TITLES, QUIZ_DAILY_HINTS, QUIZ_PASS, QUIZ_SIZE,
-  REWARD_FAIL, REWARD_FULL, REWARD_PASS, STREAK_HISTORY_MAX, STREAK_MILESTONES, reviewQuota,
+  REWARD_FAIL, REWARD_FULL, REWARD_PASS, STREAK_HISTORY_MAX, STREAK_MILESTONES, REVIEW_LIMIT, passQi,
 } from './constants'
 import { addLog } from './log'
 import { buildQuestion, pickKind } from './question-types'
@@ -18,7 +18,7 @@ export function dueWordsForLib(cards: Learning['cards'], today: number, lib: Lib
 }
 
 // 抽题（quiz.md §3.2 + srs-audio.md §3.1）：
-// 复习配额按境界；候选顺序 = 到期词（due 升序）→ 新词（未见随机）→ 已学未到期词（稳定性升序兜底补足）
+// 候选顺序 = 到期词（due 升序）→ 新词（未见随机）→ 已学未到期词（稳定性升序兜底补足）
 // 进行中的会话不可重开；quizDaily.done 不再拦截——同现实日可加练多场（资源奖励每现实日一次，confirm 内判）
 export function beginSession(s: GameState, rng: Rng): ReasonCode | null {
   if (s.quizDaily.session) return 'ALREADY_DONE'
@@ -26,18 +26,21 @@ export function beginSession(s: GameState, rng: Rng): ReasonCode | null {
   const bank = LIBS[lib]
   if (bank.length < QUIZ_SIZE) return 'LIBRARY_INSUFFICIENT'
 
-  const quota = reviewQuota(s.realm)
   const cards = s.learning.cards
   const libWords = new Set(bank.map((w) => normalize(w.word)))
 
   // 复习候选：到期词按到期最早优先（v4 起调度由 cards 承担，旧错词池队列已迁移退役）
-  const chosen = dueWordsForLib(cards, s.realDay.today, lib).slice(0, quota)
+  const due = dueWordsForLib(cards, s.realDay.today, lib)
+  const chosen = due.slice(0, REVIEW_LIMIT)
   // 新词：当前库未学（无卡）随机
   let news = shuffled(
     rng,
     bank.map((w) => normalize(w.word)).filter((w) => !Object.hasOwn(cards, w) && !chosen.includes(w)),
   ).slice(0, QUIZ_SIZE - chosen.length)
-  // 补足链：新词不足 → 已学未到期词按稳定性升序补（最不稳优先，同场 10 词不重复）
+  // 新词不足时先补其余到期词，防止未到期的低稳定性词反复挤掉逾期词。
+  const missing = QUIZ_SIZE - chosen.length - news.length
+  if (missing > 0) chosen.push(...due.slice(REVIEW_LIMIT, REVIEW_LIMIT + missing))
+  // 仍然不足时再按稳定性升序补（最不稳优先，同场 10 词不重复）
   if (chosen.length + news.length < QUIZ_SIZE) {
     const filler = leastStable(cards)
       .filter((w) => libWords.has(w) && !chosen.includes(w) && !news.includes(w))
@@ -164,7 +167,21 @@ export function next(s: GameState): ReasonCode | null {
   return null
 }
 
-// 确认结果：判分、发奖、更新学习统计（quiz.md §3.5/§3.6）；SRS 评级已在 answer 时入账。
+// 预览和领奖按同一份规则计算，功法加成先算，实际入账受灵气上限约束。
+export function lessonReward(s: GameState, score: number) {
+  const pass = score >= QUIZ_PASS
+  const offered = pass ? passQi(s.gongfa) : REWARD_FAIL.qi
+  const qi = Math.min(offered, Math.max(0, qiCap(s.realm) - s.resources.qi))
+  const contribution = pass ? REWARD_PASS.contribution : 0
+  const insight = pass ? REWARD_PASS.insight + (score === QUIZ_SIZE ? REWARD_FULL.insight : 0) : REWARD_FAIL.insight
+  return { qi, overflow: offered - qi, contribution, insight }
+}
+
+export function rewardText(reward: ReturnType<typeof lessonReward>) {
+  const { qi, overflow, contribution, insight } = reward
+  return `灵气 +${qi}${overflow ? `（上限溢出 ${overflow}）` : ''}${contribution ? ` · 贡献 +${contribution}` : ''} · 心得 +${insight}`
+}
+
 // 确认即清空会话。资源奖励锚现实日（time-decouple.md §3.4）：本现实日首场照常发奖，
 // 同日加练只更新统计与 FSRS 卡、打卡照常只记一次，不再发资源
 export function confirm(s: GameState): ReasonCode | null {
@@ -210,24 +227,17 @@ export function confirm(s: GameState): ReasonCode | null {
       title: `任务堂 ${score}/${QUIZ_SIZE}`,
       text: '今日奖励已领（每现实日一次），本场只更新复习计划与统计',
     })
-  } else if (pass) {
-    const gain = REWARD_PASS.qi + (s.gongfa >= 4 ? 1 : 0)
-    const before = s.resources.qi
-    s.resources.qi = Math.min(qiCap(s.realm), before + gain)
-    const overflow = before + gain - s.resources.qi
-    s.resources.contribution += REWARD_PASS.contribution
-    s.resources.insight += REWARD_PASS.insight + (score === QUIZ_SIZE ? REWARD_FULL.insight : 0)
+  } else {
+    const reward = lessonReward(s, score)
+    s.resources.qi += reward.qi
+    s.resources.contribution += reward.contribution
+    s.resources.insight += reward.insight
     addLog(s, {
       kind: 'settle',
-      icon: '✅',
+      icon: pass ? '✅' : '📘',
       title: `任务堂 ${score}/${QUIZ_SIZE}`,
-      text: `灵气 +${gain}${overflow > 0 ? `（溢出 ${overflow}）` : ''}、贡献 +${REWARD_PASS.contribution}、心得 +${REWARD_PASS.insight + (score === QUIZ_SIZE ? REWARD_FULL.insight : 0)}`,
+      text: rewardText(reward) + (pass ? '' : '；错词已排入复习计划'),
     })
-  } else {
-    s.resources.insight += REWARD_FAIL.insight
-    const before = s.resources.qi
-    s.resources.qi = Math.min(qiCap(s.realm), before + REWARD_FAIL.qi)
-    addLog(s, { kind: 'settle', icon: '📘', title: `任务堂 ${score}/${QUIZ_SIZE}`, text: `灵气 +${REWARD_FAIL.qi}、心得 +${REWARD_FAIL.insight}；错词已排入复习计划` })
   }
   s.quizDaily.done = true
   // 打卡（real-day.md §3.4）：确认结果即算，不看正确率；同现实日多次完成测验只记一次

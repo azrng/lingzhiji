@@ -1,6 +1,8 @@
 // 任务堂单测：抽题比例与补题链、错词池、首答计分、跨库记录、奖励（PRD §8/§16.5/§16.7）
 import { describe, expect, it, vi } from 'vitest'
 import { dispatch, createInitialState } from '../engine'
+import { lessonReward, rewardText } from '../quiz'
+import { grade } from '../srs'
 import * as wordbankMod from '../wordbank'
 import type { GameState } from '../types'
 
@@ -61,7 +63,29 @@ function answerAll(s: GameState, pickIdx = 0): GameState {
   return s
 }
 
+it('功法加成、满分和未合格都只展示实际到账，明确灵气溢出', () => {
+  const g = createInitialState(7)
+  g.realm = 8
+  g.gongfa = 4
+  g.resources.qi = 8
+  const full = lessonReward(g, 10)
+  expect(full).toEqual({ qi: 1, overflow: 3, contribution: 5, insight: 12 })
+  expect(rewardText(full)).toContain('灵气 +1（上限溢出 3）')
+  g.resources.qi = 9
+  expect(lessonReward(g, 3)).toEqual({ qi: 0, overflow: 1, contribution: 0, insight: 2 })
+})
+
 describe('抽题与补足链', () => {
+  it('新词耗尽时先补其余到期词，再考虑未到期的薄弱词', () => {
+    const g = createInitialState(7)
+    const today = g.realDay.today
+    MOCK_BANK.forEach(({ word }, i) => {
+      g.learning.cards[word] = { ...grade({}, word, today - 10, true), stability: 12 - i, due: today + i - 9 }
+    })
+    const session = dispatch(g, { type: 'QUIZ_BEGIN' }).state.quizDaily.session!
+    expect(session.questions.map(q => q.word).sort()).toEqual(MOCK_BANK.slice(0, 10).map(q => q.word).sort())
+  })
+
   it('首场全部为新词（无错词与已见词）', () => {
     let s = createInitialState(7)
     const r = dispatch(s, { type: 'QUIZ_BEGIN' })
@@ -148,7 +172,7 @@ describe('错词池与奖励', () => {
     expect(wrongCard.due).toBe(s.realDay.today + 1)
     s.realDay.today += 1 // 模拟次日
     s = dispatch(s, { type: 'END_DAY' }).state
-    // 第二场：到期词优先进复习配额（练气一层配额 3，题序第一词 due 最早必入选）
+    // 第二场：到期词优先进复习配额（题序第一词 due 最早必入选）
     s = dispatch(s, { type: 'QUIZ_BEGIN' }).state
     s = dispatch(s, { type: 'QUIZ_LEARNED' }).state
     const q2 = s.quizDaily.session!
@@ -176,7 +200,7 @@ describe('错词池与奖励', () => {
     s = dispatch(s, { type: 'QUIZ_CONFIRM' }).state
     expect(s.quizDaily.done).toBe(true)
     expect(s.resources.insight).toBe(2)
-    expect(s.resources.qi).toBe(1)
+    expect(s.resources.qi).toBe(2) // 开局 1 加未合格奖励 1
   })
 
   it('满分额外 +4 心得；灵气超出上限溢出丢弃', () => {

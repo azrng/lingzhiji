@@ -56,12 +56,16 @@ export default function AlchemyContent() {
         📦 定额储备折算 <span className={`font-medium tabular-nums ${stockConverted < QUOTA_TARGET ? 'text-warning-500' : 'text-gray-700'}`}>{stockConverted}</span>/{QUOTA_TARGET} 株 · 开炼扣料会降低储备
       </p>
 
-      {/* 丹方列表：境界锁行灰显；禁用按钮的 title 说明缺什么 */}
+      {/* 丹方列表：境界锁行灰显；可开炼时预估剩余定额，禁用时直接说明原因 */}
       <div className="flex flex-col gap-2">
         {ELIXIRS.map((def) => {
           const locked = g.realm < def.realm
           const blocker = canBrew(g, def.id)
           const ok = blocker === null
+          const reason = blocker === 'ALREADY_DONE' ? (done ? '请先领取成丹' : '丹炉使用中') : blocker && REASON_TEXT[blocker]
+          const after = stockConverted - Object.entries(def.herbs).reduce(
+            (sum, [id, n]) => sum + convertRate(HERB_BY_ID[id as keyof typeof HERB_BY_ID]) * (n ?? 0), 0,
+          )
           return (
             <div
               key={def.id}
@@ -91,7 +95,13 @@ export default function AlchemyContent() {
                 })}
                   <span>· {def.stones} 灵石 · {def.qi} 灵气</span>
               </div>
-              <div className="flex items-center justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {!locked && (
+                  <span className={`mr-auto text-xs ${ok && after < QUOTA_TARGET ? 'text-warning-500' : 'text-gray-600'}`}>
+                    {reason ?? `开炼后定额储备 ${after}/${QUOTA_TARGET}${after < QUOTA_TARGET ? ' · 需补足' : ''}`}
+                    {ok && after === QUOTA_TARGET && <span className="block text-warning-500">刚好达标，留意灵雀偷食，可多留一两株。</span>}
+                  </span>
+                )}
                 {locked ? (
                   <span className="text-xs text-gray-400">{REASON_TEXT.REALM_LOCKED}</span>
                 ) : (
@@ -99,7 +109,7 @@ export default function AlchemyContent() {
                     className="sm:min-h-9"
                     variant={ok ? 'primary' : 'secondary'}
                     disabled={!ok}
-                    title={ok ? '开炼后材料与灵石灵气一次性扣除，中途不可撤销' : (blocker && REASON_TEXT[blocker]) || '条件不足'}
+                    title={ok ? '开炼后材料与灵石灵气一次性扣除，中途不可撤销' : reason ?? '条件不足'}
                     onClick={() => act({ type: 'ALCHEMY_BREW', recipe: def.id })}
                   >
                     开炼

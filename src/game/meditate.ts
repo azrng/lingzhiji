@@ -6,7 +6,7 @@
 import { HERB_BY_ID, MEDITATE_QI_EVERY, MONTH_DAYS } from './constants'
 import { dayInMonth, monthOf } from './economy'
 import { runMeditationBatch, type MeditateRunInfo } from './engine'
-import { effDays } from './farming'
+import { effDays, harvestStatus } from './farming'
 import { qiCap } from './progression'
 import { createRng } from './rng'
 import type { GameState } from './types'
@@ -70,9 +70,40 @@ export function meditatePreview(g: GameState, days: number): MeditatePreviewInfo
     if (f.status !== 'growing') continue
     if (f.days - f.progress <= days) matured.push({ field: f.field, herbName: f.herbName })
   }
-  const qiDue = Math.floor(days / MEDITATE_QI_EVERY)
+  const qiDue = Math.floor((g.meditationDays + days) / MEDITATE_QI_EVERY)
   const qiGain = Math.min(qiDue, Math.max(0, qiCap(g.realm) - g.resources.qi))
   return { newMonthDay, stoppedAtMonthEnd: newMonthDay >= MONTH_DAYS, matured, qiGain }
+}
+
+// 只在本月的准备日之前加速，提前成熟的父本可以继续等待另一株。
+export function accelerationBlock(g: GameState) {
+  if (g.encounter.pendingChoice) return '请先处理待决机缘'
+  if (dayInMonth(g.day) >= MONTH_DAYS - 1) return '已接近月末，请准备后继续'
+  const { ready } = harvestStatus(g.fields)
+  if (!ready.length) return null
+  return g.ap ? `请先收获 ${ready.join('、')} 号田` : '请先进入次日恢复行动力，再收获成熟灵草'
+}
+
+// 玩家和模拟器共用停止规则。提前停止时重新按实际天数预演，避免把后续事件的收益算进来。
+export function accelerationPlan(g: GameState) {
+  if (accelerationBlock(g)) return null
+  const span = Math.min(3, MONTH_DAYS - 1 - dayInMonth(g.day))
+  const preview = meditateRunInfo(g, span)
+  if (!preview) return null
+  const doneDay = g.alchemy.brewing?.doneDay
+  const stop = preview.perDay.find(day => day.matured.length ||
+    (doneDay && doneDay > g.day && day.day >= doneDay) ||
+    day.pendingChoice)
+  let reason = dayInMonth(g.day) + span === MONTH_DAYS - 1 ? '接近月末' : '已达单次上限'
+  if (stop) {
+    if (stop.matured.length) reason = '灵草成熟'
+    else if (doneDay && doneDay > g.day && stop.day >= doneDay) reason = '丹成可领'
+    else reason = '出现待决机缘'
+  }
+  const days = stop?.dayOffset ?? span
+  const actual = days === span ? preview : meditateRunInfo(g, days)!
+  const remaining = MEDITATE_QI_EVERY - ((g.meditationDays + days) % MEDITATE_QI_EVERY)
+  return { days, reason, remaining, qiGain: actual.qiGain, capped: g.meditationDays + days >= MEDITATE_QI_EVERY && !actual.qiGain }
 }
 
 // 结果轨迹：在状态副本上跑引擎同一条入定管线（mulberry32 由 rngState 播种，确定性一致）；

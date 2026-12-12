@@ -93,8 +93,8 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     })
   }
 
-  it('SAVE_VERSION 升至 16，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
-    expect(SAVE_VERSION).toBe(16)
+  it('SAVE_VERSION 升至 17，SAVE_KEY 保持 v1 键名（键名与版本号解耦防丢档）', () => {
+    expect(SAVE_VERSION).toBe(17)
     expect(SAVE_KEY).toBe('lingzhiji.save.v1')
   })
 
@@ -111,10 +111,12 @@ describe('存档 v1 → v2 迁移（real-day.md §3.6）', () => {
     expect(game.log).toHaveLength(LOG_MAX)
     expect(importCode(exportCode(game)).state).toEqual(game)
 
-    const old = { version: 15, savedAt: 10, game: { ...game, log: [...game.log, game.log[49]] } }
+    const { meditationDays, ...legacy } = game
+    expect(meditationDays).toBe(1)
+    const old = { version: 15, savedAt: 10, game: { ...legacy, log: [...game.log, game.log[49]] } }
     stubStorage({ [SAVE_KEY]: JSON.stringify(old) })
-    expect(load().state).toEqual(game)
-    expect(importCode(encode(old)).state).toEqual(game)
+    expect(load().state).toEqual({ ...game, meditationDays: 0 })
+    expect(importCode(encode(old)).state).toEqual({ ...game, meditationDays: 0 })
     old.game.log[50] = { ...game.log[49], day: -1 }
     expect(importCode(encode(old)).reason).toBe('BAD_SHAPE')
   })

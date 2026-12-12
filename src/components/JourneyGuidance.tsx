@@ -12,29 +12,29 @@ interface JourneyGuidanceProps {
 // 只负责呈现建议；引导进度和行动由调用方提供。
 export default function JourneyGuidance({ firstJourney, tips, onFirstAction, onSkip, onTipAction }: JourneyGuidanceProps) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       {firstJourney && (
-        <section aria-label="首轮修行" className="rounded-3xl border border-primary-200 bg-gray-50/95 px-5 py-5 shadow-lg sm:px-7">
+        <section aria-label="首轮修行" className="rounded-3xl border border-primary-200 bg-gray-50/95 px-4 py-2 shadow-lg sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs tracking-widest text-primary-700">首轮修行 · {firstJourney.step} / {firstJourney.total}</div>
             <button type="button" onClick={onSkip} className="min-h-11 px-2 text-sm text-gray-600 underline">跳过引导</button>
           </div>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="font-serif text-xl tracking-wide text-primary-900">{firstJourney.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-700">{firstJourney.description}</p>
+              <h2 className="font-serif text-lg tracking-wide text-primary-900">{firstJourney.title}</h2>
+              <p className="text-sm leading-5 text-gray-700">{firstJourney.description}</p>
             </div>
-            <Btn className="min-h-11" onClick={(event) => onFirstAction(event.currentTarget)}>{firstJourney.action}</Btn>
+            <Btn className="min-h-11 shrink-0 !px-3" onClick={(event) => onFirstAction(event.currentTarget)}>{firstJourney.action}</Btn>
           </div>
         </section>
       )}
       {/* 无事项时收成一行；有事项才展开成卡片 */}
-      <section
+      {(!firstJourney || tips.length > 0) && <section
         aria-label="当前要事"
         className={
           tips.length === 0
             ? 'rounded-3xl border border-primary-200 bg-gray-50/95 px-5 py-2.5 shadow-lg sm:px-7 flex flex-wrap items-baseline gap-x-2'
-            : 'rounded-3xl border border-primary-200 bg-gray-50/95 px-5 py-5 shadow-lg sm:px-7'
+            : 'rounded-3xl border border-primary-200 bg-gray-50/95 px-4 py-2 shadow-lg sm:px-5'
         }
       >
         {tips.length === 0 ? (
@@ -58,7 +58,7 @@ export default function JourneyGuidance({ firstJourney, tips, onFirstAction, onS
             </ul>
           </>
         )}
-      </section>
+      </section>}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 // 灵田种植（farming.md + farming-depth.md）：全部函数在 engine 已克隆的 draft 上就地修改，返回失败原因或 null
 import { DAILY_AP, FIELD_CAP, HARVEST_PRIME_BONUS, HARVEST_PRIME_CHANCE, HERB_BY_ID, HERB_ROOTS, HYBRIDS, MUTATION_RATE, TUNA_INSPIRED_CHANCE, seasonOf } from './constants'
-import { monthOf, sellPrice } from './economy'
+import { monthOf, seedPrice, sellPrice } from './economy'
 import { addLog } from './log'
 import { gainCultivation, qiCap } from './progression'
 import type { Rng } from './rng'
@@ -22,9 +22,35 @@ export function hybridForField(fields: Field[], fieldId: number, matureOnly = fa
   const field = fields.find((f) => f.id === fieldId)
   if (!field?.herb || (field.status !== 'growing' && field.status !== 'mature')) return undefined
   if (matureOnly && field.status !== 'mature') return undefined
-  return HYBRIDS.find((recipe) => recipe.parents.includes(field.herb!) && neighborFields(fields, fieldId).some((neighbor) =>
-    neighbor.herb && recipe.parents.includes(neighbor.herb) && neighbor.herb !== field.herb &&
-    (matureOnly ? neighbor.status === 'mature' : neighbor.status === 'growing' || neighbor.status === 'mature')))
+  return hybridPartner(fields, fieldId, field.herb, matureOnly)
+}
+
+// 配方顺序决定优先级，左右两边都有同一父本时优先配已成熟的田。
+export function hybridPartner(fields: Field[], fieldId: number, herb: HerbId, matureOnly = false) {
+  const neighbors = neighborFields(fields, fieldId)
+  for (const recipe of HYBRIDS) {
+    if (!recipe.parents.includes(herb)) continue
+    const other = recipe.parents.find(id => id !== herb)
+    const matches = neighbors.filter(n => n.herb === other && (n.status === 'mature' || (!matureOnly && n.status === 'growing')))
+    const partner = matches.find(n => n.status === 'mature') ?? matches[0]
+    if (partner) return { ...recipe, partnerId: partner.id }
+  }
+}
+
+export function harvestStatus(fields: Field[]) {
+  const ready: number[] = []
+  const waiting: number[] = []
+  const paired: number[] = []
+  for (const field of fields) {
+    if (field.status !== 'mature') continue
+    if (hybridForField(fields, field.id, true)) paired.push(field.id)
+    else if (hybridForField(fields, field.id)) {
+      waiting.push(field.id)
+      continue
+    }
+    ready.push(field.id)
+  }
+  return { ready, waiting, paired }
 }
 
 // 物候修正：适季 +1 / 反季 −1 / 灵韵全季 0（§3.4）
@@ -58,6 +84,22 @@ export function gainHerb(s: GameState, herb: HerbId, n: number): void {
   s.codex[herb].unlocked = true
 }
 
+export function harvestYield(units: number, gongfa: number) {
+  return Math.ceil(units * (gongfa >= 3 ? 1.15 : 1))
+}
+
+// 播种前后都按本田的地力、当季与邻作快照计算。随机增减和未来行情不计入估值。
+export function plantEstimate(s: GameState, field: Field, herb: HerbId) {
+  const def = HERB_BY_ID[herb]
+  const season = seasonAdj(herb, monthOf(s.day))
+  const shade = shadeAdj(s.fields, field.id, herb)
+  const units = Math.max(1, def.yield + fertilityAdj(field.fertility) + season + shade)
+  const yieldCount = harvestYield(units, s.gongfa)
+  const price = sellPrice(s, herb)
+  const value = yieldCount * price
+  return { units, season, shade, yieldCount, price, value, net: def.hybrid ? null : value - seedPrice(s, herb) }
+}
+
 // 播种：校验顺序固定（空田→境界→灵气→种子），任一失败零消耗（PRD §16.6）
 export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode | null {
   const field = s.fields.find((f) => f.id === fieldId)
@@ -72,10 +114,9 @@ export function plant(s: GameState, fieldId: number, herb: HerbId): ReasonCode |
   field.herb = herb
   field.progress = 0
   // 产量三源修正（farming-depth.md §3.2）：地力 + 物候 + 邻作，播种时快照，最低 1
-  const sAdj = seasonAdj(herb, monthOf(s.day))
-  const aAdj = shadeAdj(s.fields, fieldId, herb)
+  const { season: sAdj, shade: aAdj, units } = plantEstimate(s, field, herb)
   field.shadeBoost = aAdj > 0
-  field.curYield = Math.max(1, def.yield + fertilityAdj(field.fertility) + sAdj + aAdj)
+  field.curYield = units
   field.dry = 0
   field.halved = false
   delete field.mutationGuaranteed // 异变保底不跨茬继承（encounters.md §5：换茬即灵气散去）
@@ -115,8 +156,7 @@ export function harvest(s: GameState, fieldId: number, rng: Rng): ReasonCode | n
   if (s.ap < 1) return 'NO_AP'
   s.ap -= 1
   const def = HERB_BY_ID[field.herb!]
-  const bonus = s.gongfa >= 3 ? 1.15 : 1
-  const base = Math.ceil(field.curYield! * bonus)
+  const base = harvestYield(field.curYield!, s.gongfa)
   const prime = rng.next() < HARVEST_PRIME_CHANCE ? HARVEST_PRIME_BONUS : 0
   // 稀有变异（herb-codex.md §3.2，T56）：逐株独立判定 3% 出变异株（每株收获量 +1 即时兑现，
   // 存档 rngState 确定性）；灵田异变奇遇保底至少 1。田对象收获时整体重建，保底标记随之清除

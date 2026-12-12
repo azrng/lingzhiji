@@ -1,3 +1,4 @@
+import { REVIEW_LIMIT } from '../game/constants'
 import { useState } from 'react'
 import type { LibId, LibStat, QuizSession } from '../game/types'
 import { Btn } from './ui'
@@ -90,11 +91,11 @@ export default function StudyRecords({ records, initialLib, session, onReview }:
   )
 }
 
-export function LibraryLessonCard({ rewarded, lib, due, quota, onOpen }: {
+export function LibraryLessonCard({ rewarded, lib, due, passReward, onOpen }: {
   lib: LibId
   rewarded: boolean
   due: number
-  quota: number
+  passReward: string
   onOpen: () => void
 }) {
   return (
@@ -110,7 +111,7 @@ export function LibraryLessonCard({ rewarded, lib, due, quota, onOpen }: {
           <span className="text-xs text-gray-500 ml-2">（仍可加练，只更新复习计划）</span>
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          合格：灵气 +3 · 贡献 +5 · 心得 +8（满分心得再 +4）；{libraries[lib]}今日到期 <b className="text-primary-600">{due}</b> 词 · 单场复习配额 {quota} 词
+          {!rewarded && <>合格奖励 {passReward}<br /></>}{libraries[lib]}今日到期 <b className="text-primary-600">{due}</b> 词 · 新词充足时，每场最多复习 {REVIEW_LIMIT} 词
         </p>
       </div>
       <Btn className="!min-h-11 !px-4" variant={rewarded ? 'secondary' : 'primary'}
@@ -118,7 +119,7 @@ export function LibraryLessonCard({ rewarded, lib, due, quota, onOpen }: {
           event.currentTarget.focus({ preventScroll: true })
           onOpen()
         }}
-        title="10 道背词题：合格 +3 灵气 +5 贡献 +8 心得（满分心得再 +4）；资源奖励每个现实日一次，加练只更新复习计划">
+        title={rewarded ? '今日奖励已领，可继续加练' : '每日首次完成功课可领取奖励'}>
         进入任务堂
       </Btn>
     </div>

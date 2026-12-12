@@ -233,6 +233,7 @@ export interface GameState {
   ap: number
   wateredToday: boolean
   tunaUsedToday: boolean
+  meditationDays: number // 距上次聚灵已累计的加速天数，普通日不计入
   pendingTomorrow: {
     infusionDouble?: boolean // 上次日终已结算的灌注翻倍，持续到本次日终
     infusionCharm?: boolean // 今天已购买，日终才转成翻倍效果

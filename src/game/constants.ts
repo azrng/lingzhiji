@@ -111,12 +111,12 @@ export const QUIZ_SIZE = 10
 // 与 DAILY_AP=3 同节奏口径，跨现实日由 clock.syncRealDay 随 quizDaily.done 一并清零
 export const QUIZ_DAILY_HINTS = 3
 export const REWARD_PASS = { qi: 3, contribution: 5, insight: 8 }
+// 启动页也使用通用提示，奖励公式与词库加载分开。
+export const passQi = (gongfa: number) => REWARD_PASS.qi + (gongfa >= 4 ? 1 : 0)
 export const REWARD_FULL = { insight: 4 } // 满分额外心得
 export const REWARD_FAIL = { qi: 1, insight: 2 }
-// 复习配额按境界（练气一至三层 / 四至六层 / 七层及以后）
-export function reviewQuota(realm: number): number {
-  return realm < 3 ? 3 : realm < 6 ? 4 : 5
-}
+// 保留两个新词席位，词库将尽时允许用已学词补足。
+export const REVIEW_LIMIT = QUIZ_SIZE - 2
 
 // 随机事件（PRD §11；正 56 / 负 41 / 行情 1）。效果以 effect 描述驱动（2026-11-15 数据化），
 // 新增事件只加数据条目，engine.applyEvent 通用执行；新事件无素材位，用 icon emoji 兜底（TASK.md T24）
@@ -353,7 +353,7 @@ export const COMMISSION_OFFERS = 2
 export const COMMISSION_QUOTA_EQUIV = 6
 export const COMMISSION_SEED_REWARD = 2
 
-// 闭关纳灵（T54 实玩修复，time-decouple.md §3.7）：入定每满 3 天出关聚 1 点灵气（上限截断）。
+// 闭关纳灵（T54 实玩修复，time-decouple.md §3.7）：入定累计每满 3 天出关聚 1 点灵气（上限截断）。
 // 动机：灵气来源锚现实日（任务堂），连玩玩家入定快进后无灵气补种 → session 死局（T43 实玩发现 #2）
 export const MEDITATE_QI_EVERY = 3
 
@@ -370,6 +370,7 @@ export const STREAK_HISTORY_MAX = 370 // 打卡历史环形保留条数（日历
 
 // 开局家当（PRD §3）
 export const INITIAL = {
+  qi: 1,
   stones: 50,
   fields: 3,
   seeds: {

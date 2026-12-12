@@ -3,7 +3,7 @@ import { syncRealDay } from '../clock'
 import { QUIZ_SIZE, REWARD_FULL, REWARD_PASS } from '../constants'
 import { createInitialState, dispatch } from '../engine'
 import { isCorrectChoice } from '../quiz'
-import { applyMigrations, exportCode, importCode, validate, type SaveData } from '../save'
+import { applyMigrations, exportCode, importCode, SAVE_VERSION, validate, type SaveData } from '../save'
 import { grade } from '../srs'
 import type { GameAction, GameState, LibId, QuizQuestion } from '../types'
 import { entryOf, LIBS, normalize } from '../wordbank'
@@ -31,6 +31,18 @@ function correctChoice(question: QuizQuestion) {
 }
 
 describe('藏经阁到期词复习', () => {
+  it.each([0, 3, 8, 12])('日常功课按真实到期量 %i 优先复习，最多八个，足够时至少保留两个新词', (n) => {
+    const g = createInitialState(1, now)
+    const words = exclusiveWords('cet4').slice(0, n)
+    words.forEach((w, i) => setDue(g, w, -i))
+    setDue(g, exclusiveWords('cet6')[0], -60)
+    const { questions } = act(g, { type: 'QUIZ_BEGIN' }).quizDaily.session!
+    expect(questions).toHaveLength(10)
+    expect(questions.filter(q => q.from === 'review').map(q => normalize(q.word)).sort())
+      .toEqual(words.slice(-8).sort())
+    expect(questions.filter(q => q.from === 'new')).toHaveLength(10 - Math.min(8, n))
+  })
+
   it('空词库不会开场，候选按指定库和到期顺序截取十题', () => {
     const game = createInitialState(1, now)
     const words = exclusiveWords('cet6').slice(0, QUIZ_SIZE + 2)
@@ -127,7 +139,7 @@ describe('藏经阁到期词复习', () => {
     const { mode: _mode, ...session } = lesson.quizDaily.session!
     const v14 = { version: 14, savedAt: now, game: { ...lesson, quizDaily: { ...lesson.quizDaily, session } } }
     const migrated = applyMigrations(v14 as SaveData)
-    expect(migrated).toEqual({ version: 16, savedAt: now, game: lesson })
+    expect(migrated).toEqual({ version: SAVE_VERSION, savedAt: now, game: lesson })
     expect(validate(migrated.game)).toBeNull()
     expect(applyMigrations({ version: 14, savedAt: now, game }).game.quizDaily.session).toBeNull()
   })

@@ -52,16 +52,16 @@ export default function MarketContent() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-2xl bg-primary-50/95 border border-primary-100 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div><p className="font-serif text-lg tracking-wider text-primary-900">灵物往来</p><p className="mt-1 text-sm text-gray-600">种子与灵草，在这里各得其所。</p></div>
+      <div className="rounded-2xl bg-primary-50/95 border border-primary-100 px-4 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="text-sm text-primary-800">持有灵石 <b className="text-lg">{g.resources.stones}</b></div>
+        <div className="text-sm text-gray-700">定额储备 <b>{inventoryValue}/{QUOTA_TARGET}</b></div>
       </div>
       {marketEv && (
-        <div className="text-xs rounded-lg px-3 py-2 mb-4 border bg-primary-50 border-primary-100 text-primary-800">
+        <div className="text-xs rounded-lg px-3 py-2 border bg-primary-50 border-primary-100 text-primary-800">
           📣 本月行情：{marketEv.name}——{marketEv.desc}，{marketTargets}卖价 ×{marketEv.mult}（15 日预告下月行情）
         </div>
       )}
-      <div className="flex gap-2 mb-4" role="group" aria-label="坊市交易类型">
+      <div className="flex gap-2" role="group" aria-label="坊市交易类型">
         {(['buy', 'sell'] as const).map((t) => (
           <button
             key={t}
@@ -135,7 +135,6 @@ export default function MarketContent() {
 
       {tab === 'sell' && (
         <div className="flex flex-col gap-2.5">
-          <div className="rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-gray-700">当前库存可折算 <b>{inventoryValue}</b> 株，月末定额为 {QUOTA_TARGET} 株；出售后库存会减少。</div>
           {HERBS.filter((h) => g.inventory[h.id] > 0).length === 0 && (
             <div className="text-sm text-gray-600 text-center py-8">暂无灵草可出售 · 去灵田收获吧</div>
           )}
@@ -145,10 +144,12 @@ export default function MarketContent() {
             const stock = g.inventory[h.id]
             const q = Math.min(sellQty[h.id] ?? 1, stock)
             const setQ = (n: number) => setSellQty((s) => ({ ...s, [h.id]: Math.max(1, Math.min(stock, n)) }))
-            // 步进到最大且清仓致定额不足 → 先确认（沿 T54 保定额口径，范围扩大到任意数量）；
+            // 收益跟随行情，定额只按基础折算。可售量基于当前全部库存，切换数量不影响其他行。
+            const rate = convertRate(h)
+            const after = inventoryValue - rate * q
+            const surplus = Math.max(0, Math.min(stock, Math.floor((inventoryValue - QUOTA_TARGET) / rate)))
             // 确认前不重置数量：用户取消确认时保留已选步进，避免重新点加
             const sell = () => {
-              const after = inventoryValue - convertRate(h) * q
               if (after < QUOTA_TARGET) {
                 setConfirmSell({ herb: h.id, count: q })
                 return
@@ -159,9 +160,10 @@ export default function MarketContent() {
             return (
               <div key={h.id} className="flex flex-wrap items-center gap-3 bg-gray-100 rounded-xl px-3 py-2.5">
                 <Sprite sheet="market-goods-sheet.webp" cols={4} rows={2} col={3} row={1} size={38} />
-                <div className="flex-1">
+                <div className="flex-1 min-w-40">
                   <div className="text-sm font-medium text-gray-800">{h.name} ×{stock}</div>
-                  <div className="text-xs text-gray-500">单价 {unit} 灵石{m !== 1 ? `（行情 ×${m}）` : ''} · 折算定额 {convertRate(h)}</div>
+                  <div className="text-xs text-gray-500">单价 {unit} 灵石{m !== 1 ? `（行情 ×${m}）` : ''} · 每株 {rate} 当量</div>
+                  <div className="mt-1 text-xs text-primary-800">{inventoryValue < QUOTA_TARGET ? `定额还差 ${QUOTA_TARGET - inventoryValue} 当量` : `留足定额可卖 ${surplus} 株`}</div>
                 </div>
                 {/* 数量步进（T61 P1-b：批量出售不再逐次点「卖 1」）；按钮 44×44、间距 8px，避免移动端误触 */}
                 <div className="flex items-center gap-2" role="group" aria-label={`${h.name}出售数量`}>
@@ -171,10 +173,14 @@ export default function MarketContent() {
                   <button aria-label={`${h.name}数量设为最大`} className="!min-h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 text-xs text-gray-600" onClick={() => setQ(stock)}>最大</button>
                 </div>
                 <Btn variant="secondary" className="!py-1.5" onClick={sell}>出售 ×{q}</Btn>
+                <p aria-live="polite" className={`basis-full text-sm ${after < QUOTA_TARGET ? 'text-warning-500' : 'text-primary-800'}`}>
+                  可得 {unit * q} 灵石 · 售后定额 {after}/{QUOTA_TARGET}{after < QUOTA_TARGET && ` · 还差 ${QUOTA_TARGET - after}`}
+                  {after === QUOTA_TARGET && <span className="block text-xs text-warning-500">刚好达标，留意灵雀偷食，可多留一两株。</span>}
+                </p>
               </div>
             )
           })}
-          <p className="text-xs text-warning-500 mt-1">提示：缴纳定额按折算值计，出售前先确认月末需求。</p>
+          {inventoryValue > 0 && <p className="text-xs text-gray-700 rounded-xl bg-gray-50/95 px-3 py-2">每种灵草的可售量单独估算，成交后会重新计算。</p>}
         </div>
       )}
 

@@ -1,7 +1,7 @@
 // 存档（save.md）：版本校验、Base64 导码、损坏恢复。
 // 存档读写默认使用 localStorage，测试可传入内存实现。
 import { realDayIndex } from './clock'
-import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
+import { CHOICE_ENCOUNTER_IDS, DAILY_AP, ELIXIR_BY_ID, ENCOUNTERS, FREEZE_CAP, HERB_BY_ID, HERBS, LOG_MAX, MARKET_EVENTS, MEDITATE_QI_EVERY, QUIZ_DAILY_HINTS, QUIZ_SIZE, STREAK_HISTORY_MAX, STREAK_MILESTONES } from './constants'
 import { isCorrectChoice } from './quiz'
 import { SAVE_KEY } from './saveStorage'
 import { grade } from './srs'
@@ -9,7 +9,7 @@ import type { EncounterId, GameState, HerbId, ReasonCode } from './types'
 import { normalize } from './wordbank'
 
 export { SAVE_KEY } from './saveStorage'
-export const SAVE_VERSION = 16
+export const SAVE_VERSION = 17
 
 // 奇遇 id 白名单（encounters.md §3.5，v7 校验用）；限次记录只收传说档
 const ENCOUNTER_IDS = ENCOUNTERS.map((e) => e.id)
@@ -174,6 +174,7 @@ export function validate(game: unknown): ReasonCode | null {
     nonNegInt(g.day) && g.day >= 1 &&
     (g.phase === 'day' || g.phase === 'quota') &&
     nonNegInt(g.ap) && g.ap <= DAILY_AP &&
+    nonNegInt(g.meditationDays) && g.meditationDays < MEDITATE_QI_EVERY &&
     isBool(g.wateredToday) && isBool(g.tunaUsedToday) &&
     typeof g.pendingTomorrow === 'object' && g.pendingTomorrow !== null &&
     (g.pendingTomorrow.infusionCharm === undefined || isBool(g.pendingTomorrow.infusionCharm)) &&
@@ -677,6 +678,10 @@ export const migrations: ((data: SaveData) => SaveData)[] = [
     }
     return { ...data, version: 16, game }
   },
+  // 旧档没有记录未满三天的加速余数，不能从游戏日期推算。
+  (data) => data.version === 16
+    ? { ...data, version: 17, game: { ...data.game, meditationDays: 0 } }
+    : data,
 ]
 
 export function applyMigrations(data: SaveData): SaveData {

@@ -34,8 +34,9 @@ export function createInitialState(seed: number, nowMs: number = Date.now()): Ga
     ap: DAILY_AP,
     wateredToday: false,
     tunaUsedToday: false,
+    meditationDays: 0,
     pendingTomorrow: {},
-    resources: { stones: INITIAL.stones, contribution: 0, qi: 0, insight: 0 },
+    resources: { stones: INITIAL.stones, contribution: 0, qi: INITIAL.qi, insight: 0 },
     cultivation: 0,
     realm: 0,
     gongfa: 1,
@@ -326,10 +327,11 @@ function advanceDay(s: GameState, rng: Rng): void {
 
 // ---- 入定批量结算（time-decouple.md §3.1，T49 时间解耦）----
 
-// 逐日轨迹：出关结果面板按天展示（meditate.ts 消费）；预演不走此路径（只给确定性汇总）
+// 逐日轨迹用于加速预演和出关摘要，停止原因按结构化事件判定。
 export interface MeditateDayTrace {
   day: number // 推进后落在的游戏日
   dayOffset: number // 入定第几天（1 起）
+  pendingChoice?: EncounterId // 当天出现的待决机缘
   events: { name: string; desc: string; neg?: boolean }[]
   matured: { field: number; herbName: string }[]
 }
@@ -369,7 +371,10 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
     // 挂起的机缘标「机缘待决」——不结算，出关摘要提示玩家抉择
     if (trace.encounter) {
       entry.events.push({ name: trace.encounterPending ? `机缘待决·${trace.encounter.name}` : `奇遇·${trace.encounter.name}`, desc: trace.encounter.desc })
-      if (trace.encounterPending) pendingEncounterId = trace.encounter.id
+      if (trace.encounterPending) {
+        entry.pendingChoice = trace.encounter.id
+        pendingEncounterId = trace.encounter.id
+      }
     }
     for (const b of before) {
       const f = state.fields.find((x) => x.id === b.id)!
@@ -407,7 +412,10 @@ export function runMeditationBatch(state: GameState, rng: Rng, days: number): Me
   const breaks = added.filter((l) => l.kind === 'breakthrough').length
   // 闭关纳灵（T54）：每满 MEDITATE_QI_EVERY 天聚 1 点灵气，走 gainQi 统一上限截断；
   // 实际入账 = 应得 − 溢出，供摘要与出关面板展示
-  const qiDue = Math.floor(perDay.length / MEDITATE_QI_EVERY)
+  // 只计实际走过的加速日。即使灵气已满，也消耗本次完整周期，避免日后重复补领。
+  const accumulated = state.meditationDays + perDay.length
+  const qiDue = Math.floor(accumulated / MEDITATE_QI_EVERY)
+  state.meditationDays = accumulated % MEDITATE_QI_EVERY
   const qiGain = qiDue - farming.gainQi(state, qiDue)
   const summary: LogEntry = {
     day: state.day,

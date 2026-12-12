@@ -196,7 +196,7 @@ describe('事件效果解释器与月度灵潮（core-loop.md §3.4 / PRD §11�
     applyEvent(s, eventOf('dream'), createRng(1))
     expect(s.resources.insight).toBe(5)
     applyEvent(s, eventOf('surge'), createRng(1))
-    expect(s.resources.qi).toBe(2) // 上限 5 内正常入账
+    expect(s.resources.qi).toBe(3) // 开局 1 加事件 2
     s.resources.qi = 4
     applyEvent(s, eventOf('surge'), createRng(1))
     expect(s.resources.qi).toBe(5) // 溢出丢弃
@@ -316,7 +316,7 @@ describe('缺水减产（farming.md）', () => {
     let s = started()
     // 固定为不触发随机事件，单独验证缺水而非虫害等事件的影响。
     const noEventSeed = Array.from({ length: 100 }, (_, i) => i).find((i) => createRng(i).next() >= EVENT_CHANCE)!
-    s.resources.qi = 5 // 开局灵气 0，先给足播种灵气
+    s.resources.qi = 5 // 给足播种灵气
     s = dispatch(s, { type: 'PLANT', fieldId: 1, herb: 'qingling' }).state // curYield 5
     s = finishQuiz(s)
     // 连续 3 天不浇灌
@@ -381,12 +381,15 @@ describe('入定批量结算（time-decouple.md §3.1 + T54 闭关收益）', ()
     const b = batch.state!
     // 差异①闭关纳灵：floor(5/3) = 1 点灵气（手动线无；种田消耗后 qi<5，1 点足额入账）
     expect(b.resources.qi).toBe(manual.resources.qi + 1)
+    expect(b.meditationDays).toBe(2)
+    expect(manual.meditationDays).toBe(0)
     // 差异②灵泉阵护田：入定线生长中田无缺水累计、无减产
     for (const f of b.fields) if (f.status === 'growing') { expect(f.halved).toBe(false); expect(f.dry).toBe(0) }
     // 其余一致：归一化两处差异（qi 清零、生长中田干旱痕迹清零）后全等——含 day/rngState/quizDaily/streak 等
     const strip = (s: GameState) => {
       const c = structuredClone(s)
       c.resources.qi = 0
+      c.meditationDays = 0
       for (const f of c.fields) {
         // 干旱痕迹在生长/成熟两态都可能残留（减半后成熟停驻），归一化口径统一清零
         if (f.herb) { f.dry = 0; f.halved = false; f.curYield = 0 }

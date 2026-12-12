@@ -158,7 +158,7 @@ export function offerItems(offer: CommissionOffer): { herb: HerbId; count: numbe
 }
 
 // 筹备时区分库存、在田和种子。田中产量受缺水等影响，收获前不抵扣缺口。
-function herbGap(s: GameState, herb: HerbId, count: number) {
+export function herbGap(s: GameState, herb: HerbId, count: number) {
   const missing = Math.max(0, count - s.inventory[herb])
   const fields = s.fields.filter(f => f.herb === herb && (f.status === 'growing' || f.status === 'mature'))
   const expected = fields.reduce((sum, f) => sum + fieldEstimate(f, s.gongfa), 0)

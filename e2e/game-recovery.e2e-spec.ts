@@ -47,6 +47,37 @@ test('载入另一页的月末库存后清空预填和欠缴确认，按新库�
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).game.inventory.ninglu, SAVE_KEY)).toBe(0)
 })
 
+test('载入另一页的药材库存后撤销旧开炉确认', async ({ page, context }) => {
+  await start(page)
+  await page.evaluate(key => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    save.game.day = 60
+    save.game.inventory.qingling = 15
+    save.game.resources.qi = 1
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await resume(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('洞府场景').click()
+  await button('炼丹坊页').click()
+  const brew = page.getByRole('group', { name: '聚气丹' }).getByRole('button', { name: '开炼' })
+  await brew.click()
+  await expect(page.getByRole('alertdialog', { name: '开炼聚气丹' })).toBeVisible()
+  const other = await context.newPage()
+  await other.goto('/lingzhiji/')
+  await other.evaluate(key => {
+    const save: SaveData = JSON.parse(localStorage.getItem(key)!)
+    save.game.inventory.qingling = 20
+    localStorage.setItem(key, JSON.stringify(save))
+  }, SAVE_KEY)
+  await button('载入最新存档').click()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(page.getByText(/开炼后定额储备 15\/15 当量/)).toBeVisible()
+  await brew.click()
+  await expect(page.getByRole('status').filter({ hasText: '炼制中' })).toBeVisible()
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game.inventory.qingling, SAVE_KEY)).toBe(15)
+})
+
 test('当前词库无到期词时仍可看到其他词库的总数', async ({ page }) => {
   await start(page)
   await page.evaluate((key) => {

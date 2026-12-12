@@ -53,6 +53,7 @@ export default function SceneNav({ today }: { today: number }) {
             key={t.id}
             type="button"
             aria-label={`${t.label}场景`}
+            aria-description={t.id === 'cave' && alchemyDone ? '丹成可领' : undefined}
             aria-current={active === t.id ? 'true' : undefined}
             disabled={quota}
             onClick={() => setScene(t.id)}

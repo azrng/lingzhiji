@@ -683,6 +683,12 @@ test.describe('灵植记 · 玩家旅程', () => {
     const cave = page.locator('section[aria-label="洞府场景"]')
     await clickButton(cave.getByRole('button', { name: '炼丹坊页' }))
     await expect(cave.getByText('将用掉委托材料 青灵草 5 株')).toBeVisible()
+    await clickButton(cave.getByRole('button', { name: '开炼' }).first())
+    const confirm = page.getByRole('alertdialog', { name: '开炼聚气丹' })
+    await expect(confirm).toContainText('将用掉委托材料 青灵草 5 株')
+    await clickButton(confirm.getByRole('button', { name: '取消' }))
+    await expect(confirm).toBeHidden()
+    expect(await stock()).toBe(5)
   })
 
   test('加速快进：种下青灵草推进至成熟，田块可收获（T49 时间解耦 + T79 加速时光）', async ({ page }) => {
@@ -961,10 +967,10 @@ test.describe('灵植记 · 玩家旅程', () => {
     expect(saved.commissions.active.id).toBe('fair-55-dawn')
   })
 
-  test('月末合收后对比预填，保留霜月草跨月筹办', async ({ page }) => {
+  async function prepareLanternFair(page: Page, forBrew = false) {
     await page.setViewportSize({ width: 320, height: 640 })
     await startNewGame(page, 'skip')
-    await page.evaluate(key => {
+    await page.evaluate(({ key, forBrew }) => {
       const data = JSON.parse(localStorage.getItem(key)!)
       const g = data.game
       Object.assign(g, { day: 1710, rngState: 2, realm: 9, cultivation: 3324, milestoneShown: true, gongfa: 5, ap: 2 })
@@ -977,15 +983,77 @@ test.describe('灵植记 · 玩家旅程', () => {
         reward: { kind: 'dew', fair: 'lantern', amount: 8, month: 55 },
       }
       g.inventory.shuangyue = 1
+      if (forBrew) {
+        Object.assign(g.inventory, { qingling: 15, shuangyue: 2, xiaoguang: 2 })
+        Object.assign(g.resources, { stones: 1200, qi: 2 })
+      }
       for (const f of g.fields.slice(0, 2)) {
         Object.assign(f, { status: 'mature', herb: 'ninglu', progress: 6, dry: 0, halved: false, curYield: 3 })
       }
       localStorage.setItem(key, JSON.stringify(data))
-    }, SAVE_KEY)
+    }, { key: SAVE_KEY, forBrew })
     await page.reload()
     const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true })
     const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).game, SAVE_KEY)
     await clickButton(button('继续修行'))
+    return { button, saved }
+  }
+
+  test('月末开炉留花预览可取消，确认只扣一次，补收后跨月领取', async ({ page }) => {
+    const { button, saved } = await prepareLanternFair(page, true)
+    const cave = page.getByRole('region', { name: '洞府场景' })
+    await clickButton(button('洞府场景'))
+    await clickButton(button('炼丹坊页'))
+    const recipe = cave.getByRole('group', { name: '聚气丹' })
+    const brew = recipe.getByRole('button', { name: '开炼' })
+    await expect(cave).toContainText('已留出花材 110 当量')
+    await expect(cave).toContainText('田中预计 8 株')
+    await expect(recipe).toContainText('下月第 2 天成丹')
+    await expect(recipe).toContainText('开炼后定额储备 10/15，还差 5 当量')
+    await expect(recipe).toContainText('「一河灯火」费用将差 10 灵石')
+    const before = await saved()
+    await clickButton(brew)
+    const confirm = page.getByRole('alertdialog', { name: '开炼聚气丹' })
+    await expect(confirm).toContainText('余 1190 灵石')
+    await expect(confirm.getByRole('button', { name: '取消' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(brew).toBeFocused()
+    const cancelled = await saved()
+    expect(cancelled.inventory).toEqual(before.inventory)
+    expect(cancelled.resources).toEqual(before.resources)
+    expect(cancelled.alchemy.brewing).toBeNull()
+
+    await clickButton(brew)
+    await clickButton(button('仍要开炼'))
+    await expect(brew).toBeDisabled()
+    await expect(cave.getByRole('status')).toContainText('下月第 2 天成丹 · 剩 2 天')
+    const started = await saved()
+    expect(started.inventory).toMatchObject({ qingling: 10, xiaoguang: 2, shuangyue: 2 })
+    expect(started.resources).toMatchObject({ stones: 1190, qi: 1 })
+    expect(started.alchemy.brewing).toEqual({ recipe: 'juqi', doneDay: 1712 })
+
+    await clickButton(button('灵田场景'))
+    await clickButton(button('收获 · 1 行动力').first())
+    await clickButton(button('收获 · 1 行动力'))
+    await clickButton(button('准备好了，结算定额'))
+    await clickButton(button(/自动预填/))
+    await clickButton(button('确认缴纳'))
+    // 窄屏只显示火苗，读屏说明保留完整状态。
+    await accelerateUntilVisible(page, button('洞府场景').getByText('🔥'))
+    await expect(button('洞府场景')).toHaveAccessibleDescription('丹成可领')
+    const ready = await saved()
+    expect(ready.day).toBe(1712)
+    expect(ready.inventory).toMatchObject({ xiaoguang: 2, shuangyue: 2 })
+    expect(ready.commissions.active.id).toBe('fair-55-lantern')
+    await clickButton(button('洞府场景'))
+    await clickButton(button('炼丹坊页'))
+    await clickButton(button('领取'))
+    await expect(cave.getByRole('status')).toContainText('已服用聚气丹 · 修为 +10')
+    expect((await saved()).cultivation).toBe(ready.cultivation + 10)
+  })
+
+  test('月末合收后对比预填，保留霜月草跨月筹办', async ({ page }) => {
+    const { button, saved } = await prepareLanternFair(page)
     const tasks = page.getByRole('region', { name: '当前要事' })
     await expect(tasks).toContainText('今天收 1、2 号田，共需 2 点行动力')
     await clickButton(button('收获 · 1 行动力').first())

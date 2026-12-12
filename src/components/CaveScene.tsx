@@ -16,6 +16,7 @@ const TABS: { id: CaveTab; label: string; desc: string }[] = [
 ]
 
 export default function CaveScene() {
+  const loadRevision = useGameStore((s) => s.loadRevision)
   const tab = useUiStore((s) => s.caveTab)
   const setTab = useUiStore((s) => s.setCaveTab)
   const g = useGameStore((s) => s.game)
@@ -33,7 +34,7 @@ export default function CaveScene() {
             aria-label={`${t.label}页`}
             aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
-            title={t.desc}
+            title={t.id === 'alchemy' && brewing ? (alchemyDone ? '丹成可领' : `还有 ${brewing.doneDay - g.day} 天成丹`) : t.desc}
             className={`min-h-11 px-3 py-1.5 rounded-xl text-sm font-medium border flex items-center gap-1.5 ${
               tab === t.id ? 'bg-primary-500 text-gray-50 border-primary-500' : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-150'
             }`}
@@ -48,7 +49,7 @@ export default function CaveScene() {
       <div className="mt-4">
         {tab === 'codex' && <CodexContent />}
         {tab === 'warehouse' && <WarehouseContent />}
-        {tab === 'alchemy' && <AlchemyContent />}
+        {tab === 'alchemy' && <AlchemyContent key={loadRevision} />}
       </div>
     </SceneFrame>
   )

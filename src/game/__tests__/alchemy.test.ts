@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { gainCultivation, realmProgress } from '../progression'
-import { brew, brewDays, canBrew, defaultAlchemy, materialsText } from '../alchemy'
+import { brew, brewDays, brewPreview, canBrew, defaultAlchemy, materialsText } from '../alchemy'
+import { quotaReserve } from '../economy'
+import { fairOffers, letterOffer } from '../storyLetters'
 import { ELIXIRS } from '../constants'
 import { applyAction, createInitialState, runMeditationBatch } from '../engine'
 import { applyMigrations, SAVE_VERSION, validate, type SaveData } from '../save'
@@ -64,6 +66,81 @@ describe('炼丹坊：开炼校验序与扣除（DES-LINGZHIJI-ALCHEMY-001 §3.2
     expect(s.resources.qi).toBe(before.qi)
     s.phase = 'quota'
     expect(applyAction(s, { type: 'ALCHEMY_COLLECT' }).reason).toBe('INVALID_TARGET')
+  })
+})
+
+describe('炼丹坊：开炉前的材料和费用风险', () => {
+  it('留出花材后按可缴当量计算，预览无扣除，实扣与预览一致', () => {
+    const s = brewable()
+    s.day = 360
+    s.inventory.qingling = 15
+    s.inventory.xiaoguang = s.inventory.shuangyue = 2
+    s.resources.stones = 1200
+    s.commissions.active = {
+      id: 'fair-12-lantern', herb: 'xiaoguang', count: 2, extra: { herb: 'shuangyue', count: 2 },
+      reward: { kind: 'dew', amount: 8, fair: 'lantern', month: 12 },
+    }
+    const before = structuredClone(s)
+    const plan = brewPreview(s, 'juqi')!
+    expect(plan).toMatchObject({ before: 15, after: 10, feeGap: 10, feeName: '「一河灯火」', used: '', confirm: true })
+    expect(s).toEqual(before)
+    expect(brew(s, 'juqi')).toBeNull()
+    expect(quotaReserve(s).usable).toBe(plan.after)
+    expect(s.resources.stones).toBe(plan.stones)
+    expect(s.inventory).toMatchObject({ xiaoguang: 2, shuangyue: 2, qingling: 10 })
+    expect(brewPreview(s, 'juqi')).toBeNull()
+  })
+
+  it('首月免罚，之后从足额变为不足或护仓期加深缺口才确认', () => {
+    const s = brewable()
+    s.inventory.qingling = 15
+    s.day = 30
+    expect(brewPreview(s, 'juqi')?.confirm).toBe(false)
+    s.day = 31
+    expect(brewPreview(s, 'juqi')?.confirm).toBe(true)
+    s.inventory.qingling = 14
+    s.day = 50
+    expect(brewPreview(s, 'juqi')?.confirm).toBe(false)
+    s.day++
+    expect(brewPreview(s, 'juqi')?.confirm).toBe(true)
+    s.inventory.qingling = 20
+    expect(brewPreview(s, 'juqi')).toMatchObject({ after: 15, confirm: false })
+  })
+
+  it('只提示本炉动用的委托材料，不能开炉时不给预览', () => {
+    const s = brewable()
+    s.day = 31
+    s.inventory.qingling = 8
+    s.commissions.active = { id: 'one', herb: 'qingling', count: 5, reward: { kind: 'stones', amount: 40 } }
+    expect(brewPreview(s, 'juqi')).toMatchObject({ used: '青灵草 2 株', confirm: true })
+    s.inventory.qingling = 10
+    expect(brewPreview(s, 'juqi')).toMatchObject({ used: '', confirm: false })
+    s.resources.qi = 0
+    expect(brewPreview(s, 'juqi')).toBeNull()
+  })
+
+  it('回信、初办、新主题和重办按各自费用计算，原已不足时只更新提示', () => {
+    const s = brewable()
+    s.day = 451
+    s.inventory.qingling = 30
+    function verify(price: number) {
+      s.resources.stones = price + 10
+      expect(brewPreview(s, 'juqi')).toMatchObject({ feeGap: 0, confirm: false })
+      s.resources.stones--
+      expect(brewPreview(s, 'juqi')).toMatchObject({ feeGap: 1, confirm: true })
+      s.resources.stones -= 10
+      expect(brewPreview(s, 'juqi')).toMatchObject({ feeGap: 11, confirm: false })
+    }
+    s.storyArts = ['night', 'moon', 'crane', 'seasons', 'river']
+    s.commissions.active = letterOffer(s)
+    verify(200)
+    s.storyReplies = [...s.storyArts, ...s.storyArts]
+    s.commissions.active = fairOffers(s).find(o => o.reward.kind === 'dew' && o.reward.fair === 'lantern')!
+    verify(1200)
+    s.storyFairs = ['dawn']
+    verify(2200)
+    s.storyFairs.push('lantern')
+    verify(1600)
   })
 })
 
